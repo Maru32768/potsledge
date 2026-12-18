@@ -10,6 +10,8 @@ public final class PotPhysicsState {
     public PlaneBasis plane;
     public double angle, omega, length = 1, extensionSpeed;
     public double targetU = 1, targetV;
+    // The mouse's smoothed speed in sensitivity-scaled counts per second, and the same value held after a flick.
+    public double mouseSpeed, flickSpeed;
 
     public PotPhysicsState(double x, double y, double z, double yaw) {
         originX = x;

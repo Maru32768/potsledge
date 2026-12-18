@@ -3,14 +3,36 @@ package dev.marulabs.gettingoverit.physics;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
 
+// Masses are in units of the hammer's mass, so forces are in hammer masses x blocks/s^2.
 public record PhysicsParams(
         double mouseSensitivity,
-        double stoneFriction
+        double stoneFriction,
+        double headGrip,
+        double gravity,
+        double airDrag,
+        double bodyMass,
+        double swingSpeed,
+        double swingGain,
+        double swingForce,
+        double extendSpeed,
+        double extendReach,
+        double extendForce,
+        double cursorSlowGain,
+        double cursorFastGain,
+        double cursorGainSpeed,
+        double cursorReturn,
+        double returnSlowSpeed,
+        double returnFastSpeed,
+        double flickHold
 ) {
-    public static final PhysicsParams DEFAULT = new PhysicsParams(1.5, 1.0);
+    public static final PhysicsParams DEFAULT = new PhysicsParams(
+            1.5, .8, 5, 24, .22, 7, 800, 20, 750, 40, 1.77, 470, .3, 4.7, 12000, 15, 2500, 4000, .1);
 
     // {min, max} per component, in declaration order.
-    private static final double[][] RANGES = {{.1, 2.4}, {0, 20}};
+    private static final double[][] RANGES = {
+            {.1, 2.4}, {0, 2}, {0, 20}, {5, 60}, {0, 2}, {2, 20}, {100, 1500}, {1, 60}, {0, 3000},
+            {5, 80}, {.3, 4}, {0, 3000}, {0, 10}, {.1, 10}, {1000, 40000}, {0, 60}, {0, 20000}, {100, 40000},
+            {.01, .5}};
 
     private static final RecordComponent[] COMPONENTS = PhysicsParams.class.getRecordComponents();
 

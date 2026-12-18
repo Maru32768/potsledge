@@ -10,13 +10,74 @@ public final class HammerPhysics {
     public static final double STEP_DT = .05 / STEPS;
     public static final double MAX_POT_SPEED = 120.0;
 
+    // The mouse speed is averaged over this long, which hides how a frame's counts were split into substeps.
+    private static final double MOUSE_SMOOTHING = .03;
+    // The cursor's direction means nothing at the shoulder, so the swing fades out between these distances.
+    private static final double SWING_FADE_START = .1, SWING_FADE_END = .4;
+
     public record Impact(float speed, float scrape) {}
 
     private HammerPhysics() {}
 
     public static Impact substep(PotPhysicsState state, List<Box> terrain,
                                  double mouseCountsU, double mouseCountsV, PhysicsParams params) {
-        throw new UnsupportedOperationException("not implemented");
+        double dt = STEP_DT;
+        double moveU = mouseCountsU * params.mouseSensitivity(), moveV = mouseCountsV * params.mouseSensitivity();
+        state.mouseSpeed += (hypot(moveU, moveV) / dt - state.mouseSpeed) * -expm1(-dt / MOUSE_SMOOTHING);
+        // A flick ends long before the hammer has swung to where it sent the cursor, so its speed lingers
+        // and keeps the cursor from being pulled back in the meantime.
+        state.flickSpeed = max(state.mouseSpeed, state.flickSpeed * exp(-dt / params.flickHold()));
+        double gain = params.cursorSlowGain() + (params.cursorFastGain() - params.cursorSlowGain())
+                * min(1, state.mouseSpeed / params.cursorGainSpeed());
+        state.moveCursor(moveU * gain / 1000, moveV * gain / 1000);
+
+        double length = state.length, cos = cos(state.angle), sin = sin(state.angle);
+        double distance = hypot(state.targetU, state.targetV);
+        double near = smoothstep((distance - SWING_FADE_START) / (SWING_FADE_END - SWING_FADE_START));
+        double error = near > 0 ? IEEEremainder(atan2(state.targetV, state.targetU) - state.angle, 2 * PI) : 0;
+        double maxSwing = toRadians(params.swingSpeed());
+        double swing = clamp(params.swingGain() * error, -maxSwing, maxSwing) * near;
+        double aligned = max(0, cos(error));
+        double reach = (distance - length) / params.extendReach();
+        // Quadratic in the error: a small offset creeps and so arrives at the end of the travel without
+        // yanking the head off the ground, while a far cursor still drives at full speed.
+        double extend = signum(reach) * min(1, reach * reach) * params.extendSpeed()
+                * (1 - near * (1 - aligned * aligned));
+
+        var solver = new Solver(terrain, params.bodyMass(), dt);
+        solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
+        solver.place(Solver.HAMMER, state.headU(), state.headV(),
+                state.vu + state.extensionSpeed * cos - state.omega * length * sin,
+                state.vv + state.extensionSpeed * sin + state.omega * length * cos);
+        Impact impact = solver.step(cos, sin, length, swing * length, params.swingForce() * dt,
+                extend, params.extendForce() * dt, params);
+
+        double du = solver.px[Solver.BODY] - state.u, dv = solver.py[Solver.BODY] - state.v;
+        state.u = solver.px[Solver.BODY];
+        state.v = solver.py[Solver.BODY];
+        state.vu = solver.vx[Solver.BODY];
+        state.vv = solver.vy[Solver.BODY];
+        state.setHeadOffset(solver.px[Solver.HAMMER] - state.u, solver.py[Solver.HAMMER] - state.v - SHOULDER);
+        // A jammed hammer can stay outside the travel; anything smaller than that is rounding.
+        if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) state.length = clamp(state.length, MIN, MAX);
+        double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;
+        cos = cos(state.angle);
+        sin = sin(state.angle);
+        state.extensionSpeed = relU * cos + relV * sin;
+        state.omega = (relV * cos - relU * sin) / state.length;
+
+        // The cursor is pinned to the world, so it shifts against the body's own motion before it drifts back.
+        double cursorU = state.targetU - du, cursorV = state.targetV - dv;
+        double fast = smoothstep((state.flickSpeed - params.returnSlowSpeed())
+                / max(1e-9, params.returnFastSpeed() - params.returnSlowSpeed()));
+        double back = -expm1(-params.cursorReturn() * (1 - fast) * dt);
+        state.aim(cursorU + (state.headRelU() - cursorU) * back, cursorV + (state.headRelV() - cursorV) * back);
+        return impact;
+    }
+
+    private static double smoothstep(double x) {
+        double t = clamp(x, 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     public static void fitToPlane(PotPhysicsState state, CollisionWorld world) {
