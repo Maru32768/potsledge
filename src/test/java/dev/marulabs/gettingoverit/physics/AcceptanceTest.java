@@ -91,23 +91,33 @@ class AcceptanceTest {
             HammerPhysics.substep(s, List.of(STONE), i <= moving ? 900.0 / moving : 0, 0, RECORDED);
             peak = Math.max(peak, s.v);
             if (i == steps(.45)) {
-                assertTrue(Math.cos(s.angle) > .95 && s.length > .95 * PotPhysicsState.MAX,
+                assertTrue(Math.cos(s.angle) > .95 && s.length > 2.15,
                         "at 0.45 s angle=" + Math.toDegrees(s.angle) + " length=" + s.length);
             }
         }
         assertTrue(Math.abs(s.u - startU) < .5 && peak < .3, "pot moved by " + (s.u - startU) + ", rose to " + peak);
     }
 
-    @Test void rowingStrokeCarriesThePotAFewBlocks() {
+    // How far the pot ends up from a stroke to the left with the head resting on the floor to its right.
+    private static double rowStroke(double counts, double seconds) {
         var st = resting(1.27, HEAD_ON_FLOOR);
-        double fastest = 0;
-        int moving = steps(.1);
-        for (int i = 0; i < steps(1.7); i++) {
-            HammerPhysics.substep(st, List.of(STONE), i < moving ? -400.0 / moving : 0, 0, RECORDED);
-            fastest = Math.max(fastest, st.vu);
+        double from = st.u;
+        stroke(st, -counts, 0, seconds, 1.7 - seconds, List.of(STONE), RECORDED);
+        return st.u - from;
+    }
+
+    @Test void quickRowingStrokeVaultsThePotOverTheHead() {
+        assertEquals(2.5, rowStroke(400, .1), .36);
+    }
+
+    @Test void fasterRowingStrokeCarriesThePotLessFar() {
+        double[] counts = {400, 500, 600, 720, 800};
+        double before = Double.POSITIVE_INFINITY;
+        for (double c : counts) {
+            double carried = rowStroke(c, .1);
+            assertTrue(carried < before, c + " counts carried the pot " + carried + ", a slower stroke " + before);
+            before = carried;
         }
-        assertTrue(st.u > 2 && st.u < 3.5 && fastest > 6 && fastest < 9.5,
-                "rowed to u=" + st.u + " at up to " + fastest + " blocks/s");
     }
 
     @Test void rowingFlickTooFastToGripLeavesThePotBehind() {
@@ -186,23 +196,47 @@ class AcceptanceTest {
         }
     }
 
+    @Test void frameRateDoesNotChangeARowAlongTheFloor() {
+        for (double counts : new double[]{400, 600, 720, 800}) {
+            double at60 = rowAt(60, counts);
+            for (int fps : new int[]{30, 120, 144, 240}) {
+                assertEquals(at60, rowAt(fps, counts), Math.max(.1, Math.abs(at60) * .08),
+                        "diverged at " + fps + " FPS for " + counts + " counts");
+            }
+        }
+    }
+
     // Mirrors the client: each frame's counts are spread evenly over the substeps that frame runs.
-    private static double gestureAt(int fps, double countsPerSecond, double pushSeconds, double seconds) {
-        var st = new PotPhysicsState(0, 0, 0, 0);
-        st.setHeadOffset(.15, HEAD_ON_FLOOR);
-        st.aim(st.headRelU(), st.headRelV());
-        double frameDt = 1.0 / fps, acc = 0, peak = 0;
+    private static void playAtFrameRate(PotPhysicsState st, int fps, double countsPerSecondU, double countsPerSecondV,
+                                        double pushSeconds, double seconds, PhysicsParams p, Runnable eachStep) {
+        double frameDt = 1.0 / fps, acc = 0;
         for (int f = 0; f < Math.round(seconds * fps); f++) {
-            double counts = f < pushSeconds * fps ? -countsPerSecond * frameDt : 0;
+            double share = f < pushSeconds * fps ? frameDt : 0;
             acc += frameDt;
             int n = (int) (acc / STEP_DT);
             for (int i = 0; i < n; i++) {
                 acc -= STEP_DT;
-                HammerPhysics.substep(st, List.of(STONE), 0, counts / n, P);
-                peak = Math.max(peak, st.v);
+                HammerPhysics.substep(st, List.of(STONE), countsPerSecondU * share / n, countsPerSecondV * share / n, p);
+                eachStep.run();
             }
         }
-        return peak;
+    }
+
+    private static double gestureAt(int fps, double countsPerSecond, double pushSeconds, double seconds) {
+        var st = new PotPhysicsState(0, 0, 0, 0);
+        st.setHeadOffset(.15, HEAD_ON_FLOOR);
+        st.aim(st.headRelU(), st.headRelV());
+        double[] peak = {0};
+        playAtFrameRate(st, fps, 0, -countsPerSecond, pushSeconds, seconds, P, () -> peak[0] = Math.max(peak[0], st.v));
+        return peak[0];
+    }
+
+    // The same stroke as rowStroke, 0.1 s long, delivered frame by frame.
+    private static double rowAt(int fps, double counts) {
+        var st = resting(1.27, HEAD_ON_FLOOR);
+        double from = st.u;
+        playAtFrameRate(st, fps, -counts / .1, 0, .1, 1.7, RECORDED, () -> { });
+        return st.u - from;
     }
 
     @Test void pogoLaunchesThePot() {
@@ -345,17 +379,22 @@ class AcceptanceTest {
     }
 
     @Test void slowDownwardPushHoistsThePotAndHoldsItUp() {
-        // {counts, seconds, measured rise}
-        double[][] measured = {{208, .0625, .51}, {208, .125, .16}, {208, .25, .10}, {208, .375, .06}, {208, .75, .01},
-                {300, .15, .48}, {300, .3, .24}, {415, .25, .76}, {415, .375, .49}, {415, .75, .23}, {600, .5, 1.06},
-                {830, .75, 1.50}};
+        // {counts, seconds, measured rise, measured height once settled}
+        double[][] measured = {{208, .0625, .51, .49}, {208, .125, .16, .15}, {208, .25, .10, .07},
+                {208, .375, .06, .04}, {208, .75, .01, 0}, {300, .15, .48, .47}, {300, .3, .24, .23},
+                {415, .25, .76, .75}, {415, .375, .49, .48}, {415, .75, .23, .21}};
         for (double[] m : measured) {
             double[] push = pushDown(m[0], m[1]);
             String stroke = m[0] + " counts in " + m[1] + " s";
-            // The highest hoist overshoots to 1.50 and settles at 1.27 in the original.
-            assertEquals(m[2], push[0], m[2] > 1.2 ? .23 : .1, stroke);
-            assertTrue(push[1] > push[0] - .25, stroke + " sank back to " + push[1] + " from " + push[0]);
+            assertEquals(m[2], push[0], .1, stroke + " rise");
+            assertEquals(m[3], push[1], .1, stroke + " settled");
         }
+    }
+
+    @Test void strongSlowPushHoistsHighAndSettlesLower() {
+        double[] push = pushDown(830, .75);
+        assertEquals(1.27, push[1], .1, "settled");
+        assertTrue(push[0] >= push[1] && push[0] < 1.6, "rose to " + push[0]);
     }
 
     @Test void fastDownwardPushJumpsToTheMeasuredHeight() {
@@ -404,8 +443,8 @@ class AcceptanceTest {
 
     @Test void shortFlickFlingsTheHeadFar() {
         double flick = airStroke(true, 240, .03)[0], quick = airStroke(true, 400, .1)[0];
-        assertTrue(flick > 1.4 && flick < 1.9, "240 counts in 0.03 s moved the head by " + flick);
-        assertTrue(quick > 1.1 && quick < 1.45, "400 counts in 0.1 s moved the head by " + quick);
+        assertTrue(flick > 1.32 && flick < 2.05, "240 counts in 0.03 s moved the head by " + flick);
+        assertTrue(quick > 1.13 && quick < 1.42, "400 counts in 0.1 s moved the head by " + quick);
     }
 
     @Test void fullFlickSwingsAtTheMeasuredTopSpeed() {

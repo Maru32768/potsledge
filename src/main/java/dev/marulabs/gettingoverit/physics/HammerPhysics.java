@@ -18,6 +18,9 @@ public final class HammerPhysics {
     // The cursor's direction means nothing at the shoulder, so the swing fades out between these distances.
     private static final double SWING_FADE_START = .1, SWING_FADE_END = .4;
     private static final double OPPOSITE = .1;
+    // How sharply reaching out waits for the shaft to face the cursor. A hammer swung under the pot stays
+    // short until it has come round; one that reached out early would plant its head and vault the pot away.
+    private static final double EXTEND_FOCUS = 8;
 
     public record Impact(float speed, float scrape) {}
 
@@ -57,7 +60,7 @@ public final class HammerPhysics {
         // and still saturates when it is far. A cursor behind the shoulder pulls the hammer in instead, so
         // it swings across short and reaches out only once it faces the cursor.
         double extend = (facing >= 0 ? clamp(reach * abs(reach), -1, 1) : -1)
-                * facing * facing * params.extendSpeed();
+                * (reach > 0 && facing > 0 ? pow(facing, EXTEND_FOCUS) : facing * facing) * params.extendSpeed();
 
         var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), dt);
         solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
