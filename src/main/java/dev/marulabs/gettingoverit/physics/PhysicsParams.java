@@ -21,18 +21,16 @@ public record PhysicsParams(
         double cursorFastGain,
         double cursorGainSpeed,
         double cursorReturn,
-        double returnSlowSpeed,
-        double returnFastSpeed,
+        double returnFadeSpeed,
         double flickHold
 ) {
     public static final PhysicsParams DEFAULT = new PhysicsParams(
-            1.5, .8, 5, 24, .22, 7, 800, 20, 750, 40, 1.77, 470, .3, 4.7, 12000, 15, 2500, 4000, .1);
+            1.5, .8, 5, 24, .22, 7, 800, 20, 750, 40, 1.77, 470, .3, 4.7, 12000, 300, 900, .13);
 
     // {min, max} per component, in declaration order.
     private static final double[][] RANGES = {
             {.1, 2.4}, {0, 2}, {0, 20}, {5, 60}, {0, 2}, {2, 20}, {100, 1500}, {1, 60}, {0, 3000},
-            {5, 80}, {.3, 4}, {0, 3000}, {0, 10}, {.1, 10}, {1000, 40000}, {0, 60}, {0, 20000}, {100, 40000},
-            {.01, .5}};
+            {5, 80}, {.3, 4}, {0, 3000}, {0, 10}, {.1, 10}, {1000, 40000}, {0, 1000}, {100, 10000}, {.01, .5}};
 
     private static final RecordComponent[] COMPONENTS = PhysicsParams.class.getRecordComponents();
 

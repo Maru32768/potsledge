@@ -14,6 +14,7 @@ public final class HammerPhysics {
     private static final double MOUSE_SMOOTHING = .03;
     // The cursor's direction means nothing at the shoulder, so the swing fades out between these distances.
     private static final double SWING_FADE_START = .1, SWING_FADE_END = .4;
+    private static final double OPPOSITE = .1;
 
     public record Impact(float speed, float scrape) {}
 
@@ -35,6 +36,9 @@ public final class HammerPhysics {
         double distance = hypot(state.targetU, state.targetV);
         double near = smoothstep((distance - SWING_FADE_START) / (SWING_FADE_END - SWING_FADE_START));
         double error = near > 0 ? IEEEremainder(atan2(state.targetV, state.targetU) - state.angle, 2 * PI) : 0;
+        // Straight across the shoulder both ways round are equally long and rounding would pick one, so the
+        // hammer goes underneath.
+        if (abs(error) > PI - OPPOSITE) error = copySign(abs(error), -cos);
         double maxSwing = toRadians(params.swingSpeed());
         double swing = clamp(params.swingGain() * error, -maxSwing, maxSwing) * near;
         double aligned = max(0, cos(error));
@@ -68,9 +72,7 @@ public final class HammerPhysics {
 
         // The cursor is pinned to the world, so it shifts against the body's own motion before it drifts back.
         double cursorU = state.targetU - du, cursorV = state.targetV - dv;
-        double fast = smoothstep((state.flickSpeed - params.returnSlowSpeed())
-                / max(1e-9, params.returnFastSpeed() - params.returnSlowSpeed()));
-        double back = -expm1(-params.cursorReturn() * (1 - fast) * dt);
+        double back = -expm1(-params.cursorReturn() * exp(-state.flickSpeed / params.returnFadeSpeed()) * dt);
         state.aim(cursorU + (state.headRelU() - cursorU) * back, cursorV + (state.headRelV() - cursorV) * back);
         return impact;
     }

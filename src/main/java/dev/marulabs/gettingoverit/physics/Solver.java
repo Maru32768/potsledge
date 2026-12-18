@@ -10,8 +10,8 @@ import static java.lang.Double.POSITIVE_INFINITY;
 import static java.lang.Math.*;
 
 // The body (pot and torso) and the hammer as two point masses, the hammer's sitting at its head, joined
-// along the shaft by the two motors and the travel limits. One substep solves their velocities together with the terrain contacts,
-// then sweeps each mass to its new place.
+// along the shaft by the two motors and the travel limits. One substep solves their velocities together
+// with the terrain contacts, then sweeps each mass to its new place.
 final class Solver {
     static final int BODY = 0, HAMMER = 1;
 
@@ -104,8 +104,8 @@ final class Solver {
             scrape = max(scrape, abs(vy[HAMMER] * nx - vx[HAMMER] * ny));
         }
         for (int mass = BODY; mass <= HAMMER; mass++) {
-            // Vertical first, so that a mass resting on a floor is level with the next block's top before it
-            // moves sideways and cannot catch on the seam.
+            // Vertical first: a mass rising past a block's top edge then moves sideways clear of the corner
+            // instead of catching on it.
             double want = vy[mass] * dt, free = sweep(mass, want, true);
             py[mass] += free;
             if (free != want) {
