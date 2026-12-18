@@ -17,6 +17,8 @@ class HammerPhysicsTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
     private static final PhysicsParams LIMP = P.with("swingForce", 0).with("extendForce", 0);
     private static final Box FLOOR = new Box(-50, -1, 50, 0, P.stoneFriction());
+    // The shaft's angle when a hammer 1.6 long rests its head on the floor the pot stands on.
+    private static final double HEAD_ON_FLOOR_ANGLE = Math.asin((HEAD - SHOULDER) / 1.6);
 
     private static double headVu(PotPhysicsState s) {
         return s.vu + s.extensionSpeed * Math.cos(s.angle) - s.omega * s.length * Math.sin(s.angle);
@@ -51,16 +53,47 @@ class HammerPhysicsTest {
         return s;
     }
 
-    private static boolean overlaps(Box b, double left, double bottom, double right, double top, double slack) {
-        return Math.min(right, b.right()) - Math.max(left, b.left()) > slack
-                && Math.min(top, b.top()) - Math.max(bottom, b.bottom()) > slack;
+    // A mass may round a block's corner within one substep, so only a crossing made while this squarely
+    // level with the block is a pass through it.
+    private static final double LEVEL = .05;
+
+    // {left, bottom, right, top} of the pot, the torso and the head.
+    private static double[][] shapes(PotPhysicsState s) {
+        return new double[][]{
+                {s.u - WIDTH / 2, s.v, s.u + WIDTH / 2, s.v + HEIGHT},
+                {s.u - TORSO_WIDTH / 2, s.v + HEIGHT, s.u + TORSO_WIDTH / 2, s.v + TORSO_TOP},
+                {s.headU() - HEAD, s.headV() - HEAD, s.headU() + HEAD, s.headV() + HEAD}};
+    }
+
+    // How far the shape would have to move along one axis to be clear of the box. Measuring the overlap
+    // instead would miss a box of no width, which overlaps nothing however far inside a shape it is.
+    private static double depth(Box b, double[] shape, boolean vertical) {
+        return vertical ? Math.min(shape[3] - b.bottom(), b.top() - shape[1])
+                : Math.min(shape[2] - b.left(), b.right() - shape[0]);
     }
 
     // Whether the pot, the torso or the head is more than slack deep inside the box.
     private static boolean inside(PotPhysicsState s, Box b, double slack) {
-        return overlaps(b, s.u - WIDTH / 2, s.v, s.u + WIDTH / 2, s.v + HEIGHT, slack)
-                || overlaps(b, s.u - TORSO_WIDTH / 2, s.v + HEIGHT, s.u + TORSO_WIDTH / 2, s.v + TORSO_TOP, slack)
-                || overlaps(b, s.headU() - HEAD, s.headV() - HEAD, s.headU() + HEAD, s.headV() + HEAD, slack);
+        for (double[] shape : shapes(s)) {
+            if (depth(b, shape, false) > slack && depth(b, shape, true) > slack) return true;
+        }
+        return false;
+    }
+
+    // Whether a shape went from one side of the box to the other while level with it, which a thin box
+    // lets happen between two poses that are both outside it.
+    private static boolean passedThrough(double[][] before, double[][] after, Box b) {
+        for (int i = 0; i < before.length; i++) {
+            for (int axis = 0; axis < 2; axis++) {
+                double low = axis == 0 ? b.left() : b.bottom(), high = axis == 0 ? b.right() : b.top();
+                boolean swapped = before[i][axis + 2] <= low + 1e-6 && after[i][axis] >= high - 1e-6
+                        || before[i][axis] >= high - 1e-6 && after[i][axis + 2] <= low + 1e-6;
+                if (swapped && depth(b, before[i], axis == 0) > LEVEL && depth(b, after[i], axis == 0) > LEVEL) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // A floor with ledges, walls, ice and the zero-width slivers PlaneBasis.sliceAabb produces, none of
@@ -136,7 +169,8 @@ class HammerPhysicsTest {
                     assertEquals(0, free.extensionSpeed, free.omega * free.omega * end * STEP_DT + 1e-9,
                             "still moving along the shaft at step " + i);
                 }
-                if (free.length == end) arrived = true;
+                // The last step onto the end can round to either side of it.
+                if (Math.abs(free.length - end) < 1e-12) arrived = true;
             }
             assertTrue(arrived, "never reached " + end);
         }
@@ -169,12 +203,15 @@ class HammerPhysicsTest {
     }
 
     @Property(tries = 120)
-    void nothingEntersTerrain(@ForAll long seed, @ForAll @DoubleRange(min = 0, max = 80) double fallSpeed) {
+    void nothingEntersTerrain(@ForAll long seed, @ForAll @DoubleRange(min = 0, max = 118) double speed) {
         var random = new Random(seed);
         var s = pose(random.nextDouble(0, 6), random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));
         var terrain = clutter(random, s);
-        s.vu = random.nextDouble(-30, 30);
-        s.vv = -fallSpeed;
+        // Near the pot's top speed a substep carries the head further than its own size, which is what it
+        // takes to clear a thin block between two poses.
+        double heading = random.nextDouble(-Math.PI, Math.PI);
+        s.vu = speed * Math.cos(heading);
+        s.vv = speed * Math.sin(heading);
         double countsU = 0, countsV = 0;
         for (int i = 0; i < 1280; i++) {
             if (i % 25 == 0) {
@@ -182,14 +219,95 @@ class HammerPhysicsTest {
                 countsU = still ? 0 : random.nextDouble(-80, 80);
                 countsV = still ? 0 : random.nextDouble(-80, 80);
             }
+            double[][] before = shapes(s);
             var impact = HammerPhysics.substep(s, terrain, countsU, countsV, P);
             for (Box box : terrain) {
-                assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i + ": pot=(" + s.u + "," + s.v
-                        + ") head=(" + s.headU() + "," + s.headV() + ")");
+                String where = box + " at step " + i + ": pot=(" + s.u + "," + s.v + ") head=(" + s.headU() + ","
+                        + s.headV() + ")";
+                assertFalse(inside(s, box, 1e-6), "inside " + where);
+                assertFalse(passedThrough(before, shapes(s), box), "passed through " + where);
             }
             assertTrue(Math.hypot(s.vu, s.vv) <= HammerPhysics.MAX_POT_SPEED + 1e-9);
             assertTrue(impact.speed() >= 0 && impact.speed() <= 160 && impact.scrape() >= 0 && impact.scrape() <= 160);
         }
+    }
+
+    // One substep at this speed would carry the head, whole, to the far side of the sliver in front of it,
+    // which is the one crossing that leaves no pose inside the block to be caught.
+    @Test void aFastHeadDoesNotJumpABlockOfNoWidth() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1.5, 0);
+        s.aim(1.5, 0);
+        s.vu = 115;
+        var sliver = new Box(1.66, .5, 1.66, 1.6, P.stoneFriction());
+        double[][] before = shapes(s);
+        HammerPhysics.substep(s, List.of(sliver), 0, 0, P);
+        assertFalse(inside(s, sliver, 1e-6), "head at " + s.headU());
+        assertFalse(passedThrough(before, shapes(s), sliver), "head at " + s.headU());
+    }
+
+    @Test void aHeadStoppedByTerrainCannotPushThePotPastItsTopSpeed() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1, 0);
+        s.vu = 72;
+        s.vv = -96;
+        HammerPhysics.substep(s, List.of(new Box(1.2, -.2, 2.2, .8, .8)), 0, 0, P);
+        assertTrue(Math.hypot(s.vu, s.vv) <= HammerPhysics.MAX_POT_SPEED + 1e-9, "speed " + Math.hypot(s.vu, s.vv));
+    }
+
+    // The head skims an ice block at full reach while the falling body drags it in, and the torso ends up
+    // under a second block, so no move along the shaft can bring it back to its length.
+    @Test void aShaftThatTerrainWillNotLetBackToItsLengthStaysInsideItsTravel() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(.35, 2.3435);
+        s.aim(.35, 2.3435);
+        s.vv = -22;
+        s.omega = 13;
+        var terrain = List.of(new Box(-.5, 2.5, 1, 3.263, 0), new Box(.255, 1.58, 1.5, 2.5, .8));
+        for (int i = 0; i < 320; i++) {
+            HammerPhysics.substep(s, terrain, 0, 0, P);
+            assertTrue(s.length >= MIN && s.length <= MAX, "length " + s.length + " at step " + i);
+            for (Box box : terrain) assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i);
+        }
+    }
+
+    @Test void aHeadThatClearsACornerWithinTheSubstepDoesNotTouchIt() {
+        var rising = new PotPhysicsState(0, 0, 0, 0);
+        rising.setHeadOffset(1, 0);
+        rising.vu = 10;
+        rising.vv = 20;
+        var impact = HammerPhysics.substep(rising, List.of(new Box(1.16, 0, 2.16, .921, 0)), 0, 0, P);
+        assertEquals(0f, impact.speed());
+        assertEquals(0f, impact.scrape());
+        assertTrue(rising.vu > 9.9, "slowed to " + rising.vu);
+
+        var runningOff = new PotPhysicsState(0, 3, 0, 0);
+        runningOff.setHeadOffset(1, 0);
+        runningOff.vu = 10;
+        runningOff.vv = -20;
+        impact = HammerPhysics.substep(runningOff, List.of(new Box(.5, 3.5, .861, 3.9, 0)), 0, 0, P);
+        assertEquals(0f, impact.speed());
+        assertEquals(0f, impact.scrape());
+        assertTrue(runningOff.vv < -19.9, "slowed to " + runningOff.vv);
+    }
+
+    @Test void aSkimmingHeadRubsEvenWhenASlowOneDoesNot() {
+        double[] speed = new double[2];
+        for (int i = 0; i < 2; i++) {
+            var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
+            s.aim(s.headRelU(), s.headRelV() - .5);
+            s.vu = 3 * P.gripSpeed();
+            var p = P.with("headGrip", 0).with("headSlip", i * 10);
+            for (int step = 0; step < 8; step++) HammerPhysics.substep(s, List.of(FLOOR), 0, 0, p);
+            speed[i] = s.vu;
+        }
+        assertTrue(speed[1] < speed[0] - .5, "skimmed at " + speed[1] + " with slip, " + speed[0] + " without");
+    }
+
+    @Test void aBrokenMouseReportIsIgnored() {
+        var s = pose(0, 0, 1.5);
+        HammerPhysics.substep(s, List.of(FLOOR), Double.NaN, Double.POSITIVE_INFINITY, P);
+        assertTrue(Double.isFinite(s.targetU + s.targetV + s.u + s.v + s.angle + s.length + s.mouseSpeed));
     }
 
     @Test void aRestingPotStaysPut() {

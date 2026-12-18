@@ -10,7 +10,10 @@ public final class HammerPhysics {
     public static final double STEP_DT = .05 / STEPS;
     public static final double MAX_POT_SPEED = 120.0;
 
-    // The mouse speed is averaged over this long, which hides how a frame's counts were split into substeps.
+    // A frame's counts arrive split over however many substeps that frame ran, one or two at 240 FPS, so the
+    // counts of one substep jump even while the mouse moves evenly. Spreading them over this long first
+    // keeps the gain and the return, neither of which is linear in the speed, from seeing those jumps.
+    private static final double MOUSE_LAG = .01;
     private static final double MOUSE_SMOOTHING = .03;
     // The cursor's direction means nothing at the shoulder, so the swing fades out between these distances.
     private static final double SWING_FADE_START = .1, SWING_FADE_END = .4;
@@ -23,7 +26,12 @@ public final class HammerPhysics {
     public static Impact substep(PotPhysicsState state, List<Box> terrain,
                                  double mouseCountsU, double mouseCountsV, PhysicsParams params) {
         double dt = STEP_DT;
-        double moveU = mouseCountsU * params.mouseSensitivity(), moveV = mouseCountsV * params.mouseSensitivity();
+        // One bad report from the mouse would otherwise turn the whole state into NaN for good.
+        if (!Double.isFinite(mouseCountsU + mouseCountsV)) mouseCountsU = mouseCountsV = 0;
+        double spread = -expm1(-dt / MOUSE_LAG);
+        state.mouseU += (mouseCountsU * params.mouseSensitivity() / dt - state.mouseU) * spread;
+        state.mouseV += (mouseCountsV * params.mouseSensitivity() / dt - state.mouseV) * spread;
+        double moveU = state.mouseU * dt, moveV = state.mouseV * dt;
         state.mouseSpeed += (hypot(moveU, moveV) / dt - state.mouseSpeed) * -expm1(-dt / MOUSE_SMOOTHING);
         // A flick ends long before the hammer has swung to where it sent the cursor, so its speed lingers
         // and keeps the cursor from being pulled back in the meantime.
@@ -63,7 +71,7 @@ public final class HammerPhysics {
         state.vu = solver.vx[Solver.BODY];
         state.vv = solver.vy[Solver.BODY];
         state.setHeadOffset(solver.px[Solver.HAMMER] - state.u, solver.py[Solver.HAMMER] - state.v - SHOULDER);
-        // A jammed hammer can stay outside the travel; anything smaller than that is rounding.
+        // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
         if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) state.length = clamp(state.length, MIN, MAX);
         double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;
         cos = cos(state.angle);

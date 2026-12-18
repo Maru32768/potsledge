@@ -12,6 +12,8 @@ public final class PotPhysicsState {
     public double targetU = 1, targetV;
     // The mouse's smoothed speed in sensitivity-scaled counts per second, and the same value held after a flick.
     public double mouseSpeed, flickSpeed;
+    // The mouse's velocity in the same units, spread over a few substeps.
+    public double mouseU, mouseV;
 
     public PotPhysicsState(double x, double y, double z, double yaw) {
         originX = x;

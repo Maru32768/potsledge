@@ -42,8 +42,10 @@ final class Solver {
     private final double bodyMass, balance, pairMass, headShare;
     private final double[] pairImpulse = new double[4];
     private final double[] gap = new double[8], depth = new double[8], friction = new double[8];
+    // How far along the face the mass has to travel, backwards or forwards, to be past the end of it.
+    private final double[] clearBack = new double[8], clearAhead = new double[8];
     private final double[] normalImpulse = new double[8], tangentImpulse = new double[8], grip = new double[8];
-    private final boolean[] held = new boolean[2];
+    private final boolean[] held = new boolean[2], passing = new boolean[8];
 
     // balance is how far along the shaft the hammer's unit mass sits: 1 puts all of it in the head.
     Solver(List<Box> terrain, double bodyMass, double balance, double dt) {
@@ -72,6 +74,8 @@ final class Solver {
     Impact step(double cos, double sin, double length, double swingSpeed, double swingImpulse,
                 double extendSpeed, double extendImpulse, PhysicsParams params) {
         double approachX = vx[HAMMER], approachY = vy[HAMMER];
+        double[] startX = px.clone(), startY = py.clone();
+        double startOutside = outsideTravel();
         // The same decay on both masses leaves the centre of mass on the path it would take without the hammer.
         double keep = exp(-params.airDrag() * dt);
         for (int mass = BODY; mass <= HAMMER; mass++) {
@@ -79,14 +83,14 @@ final class Solver {
             vy[mass] = (vy[mass] - params.gravity() * dt) * keep;
         }
         Arrays.fill(gap, POSITIVE_INFINITY);
-        collect(BODY, 0);
-        collect(HAMMER, params.headGrip());
+        collect(BODY);
+        collect(HAMMER);
         // A head that arrives skimming a face slides along it almost freely and only bites once it has
         // slowed, so a hammer swung under the pot grazes the floor instead of stopping dead on it.
         for (int slot = HAMMER * 4; slot < 8; slot++) {
             double sliding = abs(approachY * NORMAL_X[slot & 3] - approachX * NORMAL_Y[slot & 3]);
             double skim = clamp(sliding / params.gripSpeed() - 1, 0, 1);
-            friction[slot] *= 1 - skim * (1 - params.headSlip() / max(params.headGrip(), 1e-9));
+            friction[slot] *= params.headGrip() + skim * (params.headSlip() - params.headGrip());
         }
 
         // The projection after the sweep owns any length outside the travel; correcting it through the
@@ -95,7 +99,7 @@ final class Solver {
         // Friction whose limit follows the normal impulse of the same solve can feed on itself: a head pulled
         // along a wall by the shaft presses harder the more it rubs, and the passes then diverge. So the
         // limits come from a first solve without friction and stay fixed during the second.
-        for (int round = 0; round < 2; round++) {
+        for (int round = 0; ; round++) {
             for (int pass = 0; pass < MAX_PASSES; pass++) {
                 double moved = pair(0, -sin, cos, swingSpeed, -swingImpulse, swingImpulse)
                         + pair(1, cos, sin, extendSpeed, -extendImpulse, extendImpulse)
@@ -104,13 +108,25 @@ final class Solver {
                 for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
                 if (moved < SETTLED) break;
             }
-            for (int slot = 0; slot < 8; slot++) grip[slot] = friction[slot] * normalImpulse[slot];
+            if (round == 0) {
+                for (int slot = 0; slot < 8; slot++) grip[slot] = friction[slot] * normalImpulse[slot];
+                continue;
+            }
+            // A mass that travels past the end of a face within this substep never meets it: the sweep takes
+            // it round the corner, so a contact that held it back would stop it at a block it only brushes
+            // past. A face is let go only after a settled solve and stays let go, because deciding it pass
+            // by pass can flip for ever and leave the motors loaded against a contact that is gone.
+            boolean released = false;
+            for (int slot = 0; slot < 8; slot++) {
+                if (passing[slot] || normalImpulse[slot] <= 0) continue;
+                int mass = slot >> 2;
+                double along = (NORMAL_X[slot & 3] != 0 ? vy[mass] : vx[mass]) * dt;
+                passing[slot] = along > clearAhead[slot] || -along > clearBack[slot];
+                released |= passing[slot];
+            }
+            if (!released) break;
         }
-        double potSpeed = hypot(vx[BODY], vy[BODY]);
-        if (potSpeed > HammerPhysics.MAX_POT_SPEED) {
-            vx[BODY] *= HammerPhysics.MAX_POT_SPEED / potSpeed;
-            vy[BODY] *= HammerPhysics.MAX_POT_SPEED / potSpeed;
-        }
+        capPotSpeed();
 
         double hit = 0, scrape = 0;
         for (int slot = 0; slot < 8; slot++) {
@@ -124,16 +140,30 @@ final class Solver {
         for (int mass = BODY; mass <= HAMMER; mass++) {
             // Vertical first: a mass rising past a block's top edge then moves sideways clear of the corner
             // instead of catching on it.
-            double want = vy[mass] * dt, free = sweep(mass, want, true);
-            py[mass] += free;
-            if (free != want) {
+            double wantX = vx[mass] * dt, wantY = vy[mass] * dt;
+            double freeY = sweep(mass, wantY, true);
+            py[mass] += freeY;
+            double freeX = sweep(mass, wantX, false);
+            if (freeY != wantY || freeX != wantX) {
+                // Sideways first is the other way round a corner: it lets a mass run off the end of a face
+                // it would otherwise land on.
+                py[mass] -= freeY;
+                double firstX = sweep(mass, wantX, false);
+                px[mass] += firstX;
+                double thenY = sweep(mass, wantY, true);
+                px[mass] -= firstX;
+                if (firstX == wantX && thenY == wantY) {
+                    freeX = wantX;
+                    freeY = wantY;
+                }
+                py[mass] += freeY;
+            }
+            px[mass] += freeX;
+            if (freeY != wantY) {
                 if (mass == HAMMER) hit = max(hit, abs(vy[mass]));
                 stop(mass, 0, 1);
             }
-            want = vx[mass] * dt;
-            free = sweep(mass, want, false);
-            px[mass] += free;
-            if (free != want) {
+            if (freeX != wantX) {
                 if (mass == HAMMER) hit = max(hit, abs(vx[mass]));
                 stop(mass, 1, 0);
             }
@@ -145,6 +175,14 @@ final class Solver {
         }
         double bodyWas = py[BODY], headWas = py[HAMMER];
         keepWithinTravel();
+        if (outsideTravel() > startOutside + 1e-12) {
+            // Terrain left no way to bring the shaft back to its length, so the substep did not happen:
+            // the pose it started from fits both the travel and the terrain.
+            System.arraycopy(startX, 0, px, 0, 2);
+            System.arraycopy(startY, 0, py, 0, 2);
+            Arrays.fill(vx, 0);
+            Arrays.fill(vy, 0);
+        }
         // Moving a pressed mass back onto its arc can lift weight that no speed paid for, which is the one
         // way a substep could add energy. The speeds give that much back.
         double lifted = params.gravity()
@@ -160,13 +198,28 @@ final class Solver {
                 vy[mass] *= kept;
             }
         }
+        // A head stopped by the sweep hands its blow to the body after the first cap.
+        capPotSpeed();
         return new Impact((float) min(160, hit), (float) min(160, scrape));
+    }
+
+    private void capPotSpeed() {
+        double speed = hypot(vx[BODY], vy[BODY]);
+        if (speed > HammerPhysics.MAX_POT_SPEED) {
+            vx[BODY] *= HammerPhysics.MAX_POT_SPEED / speed;
+            vy[BODY] *= HammerPhysics.MAX_POT_SPEED / speed;
+        }
+    }
+
+    private double outsideTravel() {
+        double length = hypot(px[HAMMER] - px[BODY], py[HAMMER] - py[BODY] - SHOULDER);
+        return abs(length - clamp(length, MIN, MAX));
     }
 
     // Finds, for each direction, the nearest face that this mass's shapes already overlap side-on. A block
     // that is diagonally away is left to the sweep, because which of its faces gets hit depends on the
     // velocities this solve has yet to produce.
-    private void collect(int mass, double headGrip) {
+    private void collect(int mass) {
         for (double[] shape : SHAPES[mass]) {
             double left = px[mass] + shape[0], bottom = py[mass] + shape[1];
             double right = px[mass] + shape[2], top = py[mass] + shape[3];
@@ -180,12 +233,21 @@ final class Solver {
                 int slot = mass * 4 + direction;
                 double distance = vertical ? gapY : gapX;
                 // Only the pot's bottom rubs; its sides and the torso slide freely.
-                double rub = mass == HAMMER ? box.friction() * headGrip
-                        : shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() : 0;
+                double rub = mass == HAMMER || shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() : 0;
+                double back = vertical ? right - box.left() : top - box.bottom();
+                double ahead = vertical ? box.right() - left : box.top() - bottom;
                 if (distance < -TOUCH) depth[slot] = max(depth[slot], -distance);
                 distance = max(distance, 0);
-                if (distance < gap[slot] - TOUCH) friction[slot] = rub;
-                else if (distance <= gap[slot] + TOUCH) friction[slot] = max(friction[slot], rub);
+                if (distance < gap[slot] - TOUCH) {
+                    friction[slot] = rub;
+                    clearBack[slot] = back;
+                    clearAhead[slot] = ahead;
+                } else if (distance <= gap[slot] + TOUCH) {
+                    // Blocks at the same distance are one face, as long as the longest of them.
+                    friction[slot] = max(friction[slot], rub);
+                    clearBack[slot] = max(clearBack[slot], back);
+                    clearAhead[slot] = max(clearAhead[slot], ahead);
+                }
                 gap[slot] = min(gap[slot], distance);
             }
         }
@@ -212,7 +274,7 @@ final class Solver {
         int mass = slot >> 2, nx = NORMAL_X[slot & 3], ny = NORMAL_Y[slot & 3];
         double own = inverse[mass][mass];
         double closing = vx[mass] * nx + vy[mass] * ny;
-        double sum = max(0, normalImpulse[slot] + (-gap[slot] / dt - closing) / own);
+        double sum = passing[slot] ? 0 : max(0, normalImpulse[slot] + (-gap[slot] / dt - closing) / own);
         double normal = sum - normalImpulse[slot];
         normalImpulse[slot] = sum;
         for (int point = BODY; point <= HAMMER; point++) {
@@ -220,7 +282,8 @@ final class Solver {
             vy[point] += normal * inverse[mass][point] * ny;
         }
         double sliding = vy[mass] * nx - vx[mass] * ny;
-        sum = clamp(tangentImpulse[slot] - sliding / own, -grip[slot], grip[slot]);
+        double limit = passing[slot] ? 0 : grip[slot];
+        sum = clamp(tangentImpulse[slot] - sliding / own, -limit, limit);
         double tangent = sum - tangentImpulse[slot];
         tangentImpulse[slot] = sum;
         for (int point = BODY; point <= HAMMER; point++) {
