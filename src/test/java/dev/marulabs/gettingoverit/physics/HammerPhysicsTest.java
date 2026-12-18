@@ -1,0 +1,184 @@
+package dev.marulabs.gettingoverit.physics;
+
+import static dev.marulabs.gettingoverit.physics.HammerPhysics.STEP_DT;
+import static dev.marulabs.gettingoverit.physics.PotPhysicsState.*;
+import static org.junit.jupiter.api.Assertions.*;
+import dev.marulabs.gettingoverit.physics.CollisionWorld.Box;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.DoubleRange;
+import org.junit.jupiter.api.Test;
+
+// The invariants docs/physics-spec.md lists under "体とハンマーの動き", over random poses, terrain and input.
+class HammerPhysicsTest {
+    private static final PhysicsParams P = PhysicsParams.DEFAULT;
+    private static final PhysicsParams LIMP = P.with("swingForce", 0).with("extendForce", 0);
+    private static final Box FLOOR = new Box(-50, -1, 50, 0, P.stoneFriction());
+
+    private static double headVu(PotPhysicsState s) {
+        return s.vu + s.extensionSpeed * Math.cos(s.angle) - s.omega * s.length * Math.sin(s.angle);
+    }
+
+    private static double headVv(PotPhysicsState s) {
+        return s.vv + s.extensionSpeed * Math.sin(s.angle) + s.omega * s.length * Math.cos(s.angle);
+    }
+
+    private static double energy(PotPhysicsState s, PhysicsParams p) {
+        return .5 * p.bodyMass() * (s.vu * s.vu + s.vv * s.vv)
+                + .5 * (headVu(s) * headVu(s) + headVv(s) * headVv(s))
+                + p.gravity() * (p.bodyMass() * s.v + s.headV());
+    }
+
+    // The pot stands at least this high above the floor, raised further if the head would otherwise be in it.
+    private static PotPhysicsState pose(double height, double angle, double length) {
+        var s = new PotPhysicsState(0, height + Math.max(0, HEAD - SHOULDER - length * Math.sin(angle)), 0, 0);
+        s.setHeadOffset(length * Math.cos(angle), length * Math.sin(angle));
+        s.aim(s.headRelU(), s.headRelV());
+        return s;
+    }
+
+    private static boolean overlaps(Box b, double left, double bottom, double right, double top, double slack) {
+        return Math.min(right, b.right()) - Math.max(left, b.left()) > slack
+                && Math.min(top, b.top()) - Math.max(bottom, b.bottom()) > slack;
+    }
+
+    // Whether the pot, the torso or the head is more than slack deep inside the box.
+    private static boolean inside(PotPhysicsState s, Box b, double slack) {
+        return overlaps(b, s.u - WIDTH / 2, s.v, s.u + WIDTH / 2, s.v + HEIGHT, slack)
+                || overlaps(b, s.u - TORSO_WIDTH / 2, s.v + HEIGHT, s.u + TORSO_WIDTH / 2, s.v + TORSO_TOP, slack)
+                || overlaps(b, s.headU() - HEAD, s.headV() - HEAD, s.headU() + HEAD, s.headV() + HEAD, slack);
+    }
+
+    // A floor with ledges, walls, ice and the zero-width slivers PlaneBasis.sliceAabb produces, none of
+    // them touching the starting pose.
+    private static List<Box> clutter(Random random, PotPhysicsState start) {
+        var boxes = new ArrayList<Box>(List.of(FLOOR));
+        for (int i = 0; i < 14; i++) {
+            double left = random.nextDouble(-6, 6), bottom = random.nextDouble(-.5, 5);
+            double width = random.nextInt(5) == 0 ? 0 : random.nextDouble(.1, 3);
+            var box = new Box(left, bottom, left + width, bottom + random.nextDouble(.1, 3),
+                    random.nextBoolean() ? P.stoneFriction() : 0);
+            if (!inside(start, box, -.05)) boxes.add(box);
+        }
+        return boxes;
+    }
+
+    @Property(tries = 60)
+    void aLimpOrBrakingHammerNeverGainsEnergy(@ForAll long seed, @ForAll boolean braking) {
+        var random = new Random(seed);
+        var s = pose(random.nextDouble(.5, 6), random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));
+        var terrain = random.nextBoolean() ? List.<Box>of() : clutter(random, s);
+        s.vu = random.nextDouble(-8, 8);
+        s.vv = random.nextDouble(-8, 8);
+        s.omega = random.nextDouble(-8, 8);
+        s.extensionSpeed = random.nextDouble(-8, 8);
+        PhysicsParams p = braking ? P : LIMP;
+        double before = energy(s, p), scale = Math.abs(before) + 100;
+        for (int i = 0; i < 960; i++) {
+            // Re-aiming at the head keeps both motors' target speeds at zero.
+            if (braking) s.aim(s.headRelU(), s.headRelV());
+            HammerPhysics.substep(s, terrain, 0, 0, p);
+            double after = energy(s, p);
+            assertTrue(after <= before + 1e-9 * scale, "gained " + (after - before) + " at step " + i);
+            before = after;
+        }
+    }
+
+    @Property(tries = 60)
+    void theShaftStaysInsideItsTravelAndStopsDeadAtTheEnds(@ForAll long seed) {
+        var random = new Random(seed);
+        var s = pose(random.nextDouble(0, 4), random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));
+        var terrain = clutter(random, s);
+        double countsU = 0, countsV = 0;
+        for (int i = 0; i < 1600; i++) {
+            if (i % 40 == 0) {
+                boolean still = random.nextInt(3) == 0;
+                countsU = still ? 0 : random.nextDouble(-60, 60);
+                countsV = still ? 0 : random.nextDouble(-60, 60);
+            }
+            HammerPhysics.substep(s, terrain, countsU, countsV, P);
+            assertTrue(s.length >= MIN && s.length <= MAX, "length " + s.length + " at step " + i);
+        }
+
+        for (double end : new double[]{MAX, MIN}) {
+            var free = pose(20, random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));
+            double reach = end == MAX ? CONTROL - .3 : .5;
+            boolean arrived = false;
+            for (int i = 0; i < 640; i++) {
+                free.aim(reach * Math.cos(free.angle), reach * Math.sin(free.angle));
+                HammerPhysics.substep(free, List.of(), 0, 0, P);
+                // The substep that arrives still reports the speed it arrived with.
+                if (arrived) {
+                    assertEquals(end, free.length, 1e-12, "left the end of the travel at step " + i);
+                    // A turning shaft carries one substep's worth of its old tangent, which the limit takes out again.
+                    assertEquals(0, free.extensionSpeed, free.omega * free.omega * end * STEP_DT + 1e-9,
+                            "still moving along the shaft at step " + i);
+                }
+                if (free.length == end) arrived = true;
+            }
+            assertTrue(arrived, "never reached " + end);
+        }
+    }
+
+    @Property(tries = 60)
+    void swingingInTheAirLeavesTheCentreOfMassOnItsPath(@ForAll long seed) {
+        var random = new Random(seed);
+        var s = pose(50, random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));
+        s.vu = random.nextDouble(-10, 10);
+        s.vv = random.nextDouble(-10, 10);
+        double total = P.bodyMass() + 1, keep = Math.exp(-P.airDrag() * STEP_DT);
+        double u = (P.bodyMass() * s.u + s.headU()) / total, v = (P.bodyMass() * s.v + s.headV()) / total;
+        double vu = s.vu, vv = s.vv;
+        double countsU = 0, countsV = 0;
+        for (int i = 0; i < 640; i++) {
+            if (i % 30 == 0) {
+                countsU = random.nextDouble(-60, 60);
+                countsV = random.nextDouble(-60, 60);
+            }
+            HammerPhysics.substep(s, List.of(), countsU, countsV, P);
+            // Gravity and drag alone, whatever the motors did.
+            vu *= keep;
+            vv = (vv - P.gravity() * STEP_DT) * keep;
+            u += vu * STEP_DT;
+            v += vv * STEP_DT;
+            assertEquals(u, (P.bodyMass() * s.u + s.headU()) / total, 1e-7, "centre of mass u at step " + i);
+            assertEquals(v, (P.bodyMass() * s.v + s.headV()) / total, 1e-7, "centre of mass v at step " + i);
+        }
+    }
+
+    @Property(tries = 120)
+    void nothingEntersTerrain(@ForAll long seed, @ForAll @DoubleRange(min = 0, max = 80) double fallSpeed) {
+        var random = new Random(seed);
+        var s = pose(random.nextDouble(0, 6), random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));
+        var terrain = clutter(random, s);
+        s.vu = random.nextDouble(-30, 30);
+        s.vv = -fallSpeed;
+        double countsU = 0, countsV = 0;
+        for (int i = 0; i < 1280; i++) {
+            if (i % 25 == 0) {
+                boolean still = random.nextInt(3) == 0;
+                countsU = still ? 0 : random.nextDouble(-80, 80);
+                countsV = still ? 0 : random.nextDouble(-80, 80);
+            }
+            var impact = HammerPhysics.substep(s, terrain, countsU, countsV, P);
+            for (Box box : terrain) {
+                assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i + ": pot=(" + s.u + "," + s.v
+                        + ") head=(" + s.headU() + "," + s.headV() + ")");
+            }
+            assertTrue(Math.hypot(s.vu, s.vv) <= HammerPhysics.MAX_POT_SPEED + 1e-9);
+            assertTrue(impact.speed() >= 0 && impact.speed() <= 160 && impact.scrape() >= 0 && impact.scrape() <= 160);
+        }
+    }
+
+    @Test void aRestingPotStaysPut() {
+        var s = pose(0, 0, 1.5);
+        for (int i = 0; i < 3200; i++) HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P);
+        assertEquals(0, s.u, 1e-9);
+        assertEquals(0, s.v, 1e-9);
+        assertEquals(0, s.angle, 1e-6);
+        assertEquals(1.5, s.length, 1e-6);
+    }
+}
