@@ -12,7 +12,7 @@ import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class PhysicsConfigStore {
-    private static final int SCHEMA_VERSION = 3;
+    private static final int SCHEMA_VERSION = 4;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile PhysicsParams current = PhysicsParams.DEFAULT;
 

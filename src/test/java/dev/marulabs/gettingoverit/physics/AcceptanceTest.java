@@ -33,6 +33,14 @@ class AcceptanceTest {
         idle(st, thenSeconds, terrain, p);
     }
 
+    private static PotPhysicsState resting(double headRelU, double headRelV) {
+        var st = new PotPhysicsState(0, 0, 0, 0);
+        st.setHeadOffset(headRelU, headRelV);
+        st.aim(st.headRelU(), st.headRelV());
+        idle(st, .5, List.of(STONE), RECORDED);
+        return st;
+    }
+
     private void holdShoulderTarget(double relU, double relV, double seconds, Box... boxes) {
         for (int i = 0; i < steps(seconds); i++) {
             s.aim(relU, relV);
@@ -90,16 +98,16 @@ class AcceptanceTest {
         assertTrue(Math.abs(s.u - startU) < .5 && peak < .3, "pot moved by " + (s.u - startU) + ", rose to " + peak);
     }
 
-    @Test void rowingAlongTheFloorMovesAtAWalkingPace() {
-        s.setHeadOffset(1.3, HEAD_ON_FLOOR);
+    @Test void rowingStrokeCarriesThePotAFewBlocks() {
+        var st = resting(1.27, HEAD_ON_FLOOR);
         double fastest = 0;
-        for (int i = 0; i < 4 * steps(.8); i++) {
-            boolean reach = i % steps(.8) < steps(.4);
-            s.aim(reach ? 1.3 : -.4, HEAD_ON_FLOOR - .1);
-            HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
-            fastest = Math.max(fastest, Math.hypot(s.vu, s.vv));
+        int moving = steps(.1);
+        for (int i = 0; i < steps(1.7); i++) {
+            HammerPhysics.substep(st, List.of(STONE), i < moving ? -400.0 / moving : 0, 0, RECORDED);
+            fastest = Math.max(fastest, st.vu);
         }
-        assertTrue(s.u > 3 && s.u < 7 && fastest < 11, "rowed to u=" + s.u + " at up to " + fastest + " blocks/s");
+        assertTrue(st.u > 2 && st.u < 3.5 && fastest > 6 && fastest < 9.5,
+                "rowed to u=" + st.u + " at up to " + fastest + " blocks/s");
     }
 
     @Test void pullingUpOntoAStepLandsNearItsEdge() {
@@ -315,6 +323,119 @@ class AcceptanceTest {
             HammerPhysics.substep(st, List.of(), 0, 0, P);
         }
         return st.u;
+    }
+
+    // {highest point, height once everything has settled} for a straight-down push with the head at the feet.
+    private static double[] pushDown(double counts, double seconds) {
+        var st = resting(.2, HEAD_ON_FLOOR);
+        int moving = steps(seconds);
+        double peak = 0;
+        for (int i = 0; i < steps(2.3); i++) {
+            HammerPhysics.substep(st, List.of(STONE), 0, i < moving ? -counts / moving : 0, RECORDED);
+            peak = Math.max(peak, st.v);
+        }
+        return new double[]{peak, st.v};
+    }
+
+    @Test void slowDownwardPushHoistsThePotAndHoldsItUp() {
+        // {counts, seconds, measured rise}
+        double[][] measured = {{208, .0625, .51}, {208, .125, .16}, {208, .25, .10}, {208, .375, .06}, {208, .75, .01},
+                {415, .25, .76}, {415, .375, .49}, {415, .75, .23}, {830, .75, 1.50}};
+        for (double[] m : measured) {
+            double[] push = pushDown(m[0], m[1]);
+            String stroke = m[0] + " counts in " + m[1] + " s";
+            assertEquals(m[2], push[0], .1, stroke);
+            assertTrue(push[1] > push[0] - .25, stroke + " sank back to " + push[1] + " from " + push[0]);
+        }
+    }
+
+    @Test void fastDownwardPushJumpsToTheMeasuredHeight() {
+        // {counts, seconds, measured apex}
+        double[][] measured = {{415, .0625, 4.01}, {830, .0625, 4.14}, {830, .125, 3.99}, {830, .25, 3.87}};
+        for (double[] m : measured) {
+            double[] push = pushDown(m[0], m[1]);
+            String stroke = m[0] + " counts in " + m[1] + " s";
+            assertEquals(m[2], push[0], .26, stroke);
+            assertEquals(0, push[1], .01, stroke + " did not land");
+        }
+    }
+
+    // {head travel, seconds until the head has covered half of it} for a stroke with the hammer held up in the air.
+    private static double[] airStroke(boolean around, double counts, double seconds) {
+        double h = 1.62 * Math.sqrt(.5);
+        var st = resting(h, h);
+        double du = (around ? -1 : 1) * Math.sqrt(.5), dv = Math.sqrt(.5);
+        double fromU = st.headRelU(), fromV = st.headRelV();
+        int moving = steps(seconds), total = steps(seconds + 1);
+        double[] travel = new double[total];
+        for (int i = 0; i < total; i++) {
+            HammerPhysics.substep(st, List.of(STONE), i < moving ? du * counts / moving : 0,
+                    i < moving ? dv * counts / moving : 0, RECORDED);
+            travel[i] = Math.hypot(st.headRelU() - fromU, st.headRelV() - fromV);
+        }
+        int half = 0;
+        while (travel[half] < travel[total - 1] / 2) half++;
+        return new double[]{travel[total - 1], (half + 1) * STEP_DT};
+    }
+
+    @Test void headFollowsAStrokeInTheAirAsMeasured() {
+        // {1 = around the shoulder / 0 = outward, counts, seconds, measured head travel, measured half time}
+        // The half times have the recording's 0.05 s display delay taken off.
+        double[][] measured = {{1, 200, .05, .46, .055}, {1, 200, .1, .28, .088}, {1, 400, .2, .65, .132},
+                {1, 400, .8, .38, .472}, {1, 800, .4, 1.38, .244}, {0, 200, .2, .10, .180}, {0, 400, .4, .27, .312}};
+        for (double[] m : measured) {
+            double[] head = airStroke(m[0] == 1, m[1], m[2]);
+            String stroke = (m[0] == 1 ? "around " : "outward ") + m[1] + " counts in " + m[2] + " s";
+            assertEquals(m[3], head[0], .08, stroke + " travel");
+            assertEquals(m[4], head[1], .03, stroke + " half time");
+        }
+    }
+
+    @Test void fullFlickSwingsAtTheMeasuredTopSpeed() {
+        double h = 1.62 * Math.sqrt(.5);
+        var st = resting(h, h);
+        double fastest = 0, before = st.angle;
+        int moving = steps(.05);
+        for (int i = 0; i < steps(.3); i++) {
+            HammerPhysics.substep(st, List.of(STONE), i < moving ? -800.0 * Math.sqrt(.5) / moving : 0,
+                    i < moving ? 800.0 * Math.sqrt(.5) / moving : 0, RECORDED);
+            fastest = Math.max(fastest, Math.abs(Math.IEEEremainder(st.angle - before, 2 * Math.PI)) / STEP_DT);
+            before = st.angle;
+        }
+        assertEquals(15.5, fastest, 1.5, "rad/s");
+    }
+
+    @Test void shortestHammerSweepsUnderThePotWithoutTouchingTheFloor() {
+        double highest = 0;
+        for (int i = 0; i < steps(1.5); i++) {
+            double a = Math.toRadians(-46 - 87 * Math.min(1, i * STEP_DT));
+            s.aim(.5 * Math.cos(a), .5 * Math.sin(a));
+            if (i == 0) s.setHeadOffset(PotPhysicsState.MIN * Math.cos(a), PotPhysicsState.MIN * Math.sin(a));
+            HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
+            highest = Math.max(highest, s.v);
+        }
+        assertTrue(Math.toDegrees(s.angle) < -130, "angle=" + Math.toDegrees(s.angle));
+        assertEquals(0, highest, .005);
+    }
+
+    @Test void swingingInTheAirShiftsThePotByTheHammersSmallShare() {
+        var st = new PotPhysicsState(0, 40, 0, 0);
+        st.setHeadOffset(2, 0);
+        double from = st.headRelU();
+        for (int i = 0; i < steps(.4); i++) {
+            st.aim(-2, 0);
+            HammerPhysics.substep(st, List.of(), 0, 0, P);
+        }
+        double share = st.u / (from - st.headRelU());
+        assertTrue(share > .06 && share < .08, "pot moved by " + share + " of the head's travel");
+    }
+
+    @Test void potFallsAtTheMeasuredGravity() {
+        var st = new PotPhysicsState(0, 40, 0, 0);
+        st.setHeadOffset(0, -PotPhysicsState.MAX);
+        st.aim(0, -PotPhysicsState.MAX);
+        idle(st, .3, List.of(), P);
+        assertTrue(st.vv < -22 * .3 && st.vv > -25 * .3, "fell at " + st.vv + " blocks/s after 0.3 s");
     }
 
     @Test void onlyTheHeadCollidesNotTheShaft() {

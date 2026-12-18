@@ -3,7 +3,7 @@ package dev.marulabs.gettingoverit.physics;
 public final class PotPhysicsState {
     public static final double WIDTH = .75, HEIGHT = .85, HEAD = .14;
     public static final double SHOULDER = 1.06, TORSO_WIDTH = .51, TORSO_TOP = 1.61;
-    public static final double MIN = .93, MAX = 2.37;
+    public static final double MIN = .89, MAX = 2.37;
     public static final double CONTROL = 2.8, CONTROL_CENTER_V = -.28;
 
     public double u, v, vu, vv, originX, originZ;

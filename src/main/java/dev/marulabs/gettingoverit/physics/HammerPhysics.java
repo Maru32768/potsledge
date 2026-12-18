@@ -33,11 +33,9 @@ public final class HammerPhysics {
         state.mouseV += (mouseCountsV * params.mouseSensitivity() / dt - state.mouseV) * spread;
         double moveU = state.mouseU * dt, moveV = state.mouseV * dt;
         state.mouseSpeed += (hypot(moveU, moveV) / dt - state.mouseSpeed) * -expm1(-dt / MOUSE_SMOOTHING);
-        // A flick ends long before the hammer has swung to where it sent the cursor, so its speed lingers
-        // and keeps the cursor from being pulled back in the meantime.
-        state.flickSpeed = max(state.mouseSpeed, state.flickSpeed * exp(-dt / params.flickHold()));
-        double gain = params.cursorSlowGain() + (params.cursorFastGain() - params.cursorSlowGain())
-                * min(1, state.mouseSpeed / params.cursorGainSpeed());
+        double quick = clamp((state.mouseSpeed - params.cursorGainStart())
+                / max(1, params.cursorGainSpeed() - params.cursorGainStart()), 0, 1);
+        double gain = params.cursorSlowGain() + (params.cursorFastGain() - params.cursorSlowGain()) * quick;
         state.moveCursor(moveU * gain / 1000, moveV * gain / 1000);
 
         double length = state.length, cos = cos(state.angle), sin = sin(state.angle);
@@ -48,13 +46,15 @@ public final class HammerPhysics {
         // hammer goes underneath.
         if (abs(error) > PI - OPPOSITE) error = copySign(abs(error), -cos);
         double maxSwing = toRadians(params.swingSpeed());
-        double swing = clamp(params.swingGain() * error, -maxSwing, maxSwing) * near;
+        // Below swingSoft the pull fades with the error, so the head eases onto the cursor instead of snapping.
+        double swing = clamp(params.swingGain() * error * min(1, abs(error) / params.swingSoft()), -maxSwing, maxSwing)
+                * near;
         double facing = 1 - near * (1 - cos(error));
         double reach = (distance - length) / params.extendReach();
-        // The cube is flat near the cursor, so the head settles there without the motor's force chattering,
+        // The square is flat near the cursor, so the head settles there without the motor's force chattering,
         // and still saturates when it is far. A cursor behind the shoulder pulls the hammer in instead, so
         // it swings across short and reaches out only once it faces the cursor.
-        double extend = (facing >= 0 ? clamp(reach * reach * reach, -1, 1) : -1)
+        double extend = (facing >= 0 ? clamp(reach * abs(reach), -1, 1) : -1)
                 * facing * facing * params.extendSpeed();
 
         var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), dt);
@@ -79,10 +79,14 @@ public final class HammerPhysics {
         state.extensionSpeed = relU * cos + relV * sin;
         state.omega = (relV * cos - relU * sin) / state.length;
 
-        // The cursor is pinned to the world, so it shifts against the body's own motion before it drifts back.
+        // The cursor is pinned to the world, so it shifts against the body's own motion before it drifts back
+        // to the head. Only a cursor near the head drifts: one flung far ahead stays there until the head
+        // has swung most of the way to it.
         double cursorU = state.targetU - du, cursorV = state.targetV - dv;
-        double back = -expm1(-params.cursorReturn() * exp(-state.flickSpeed / params.returnFadeSpeed()) * dt);
-        state.aim(cursorU + (state.headRelU() - cursorU) * back, cursorV + (state.headRelV() - cursorV) * back);
+        double gapU = state.headRelU() - cursorU, gapV = state.headRelV() - cursorV;
+        double far = (gapU * gapU + gapV * gapV) / (params.cursorReturnReach() * params.cursorReturnReach());
+        double back = -expm1(-params.cursorReturn() * exp(-far) * dt);
+        state.aim(cursorU + gapU * back, cursorV + gapV * back);
         return impact;
     }
 
