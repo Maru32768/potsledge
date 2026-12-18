@@ -73,6 +73,59 @@ class AcceptanceTest {
         assertTrue(deg > 15 && deg < 60, "angle=" + deg);
     }
 
+    @Test void swingingUnderThePotOnFlatGroundBarelyMovesIt() {
+        s.setHeadOffset(-2.3, 0);
+        s.aim(-2.3, 0);
+        idle(s, .5, List.of(STONE), RECORDED);
+        double startU = s.u, peak = s.v;
+        int moving = steps(.12);
+        for (int i = 1; i <= steps(1); i++) {
+            HammerPhysics.substep(s, List.of(STONE), i <= moving ? 900.0 / moving : 0, 0, RECORDED);
+            peak = Math.max(peak, s.v);
+            if (i == steps(.45)) {
+                assertTrue(Math.cos(s.angle) > .95 && s.length > .95 * PotPhysicsState.MAX,
+                        "at 0.45 s angle=" + Math.toDegrees(s.angle) + " length=" + s.length);
+            }
+        }
+        assertTrue(Math.abs(s.u - startU) < .5 && peak < .3, "pot moved by " + (s.u - startU) + ", rose to " + peak);
+    }
+
+    @Test void rowingAlongTheFloorMovesAtAWalkingPace() {
+        s.setHeadOffset(1.3, HEAD_ON_FLOOR);
+        double fastest = 0;
+        for (int i = 0; i < 4 * steps(.8); i++) {
+            boolean reach = i % steps(.8) < steps(.4);
+            s.aim(reach ? 1.3 : -.4, HEAD_ON_FLOOR - .1);
+            HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
+            fastest = Math.max(fastest, Math.hypot(s.vu, s.vv));
+        }
+        assertTrue(s.u > 3 && s.u < 7 && fastest < 11, "rowed to u=" + s.u + " at up to " + fastest + " blocks/s");
+    }
+
+    @Test void pullingUpOntoAStepLandsNearItsEdge() {
+        double fastest = 0;
+        double[][] targets = {{.5, 3.6}, {2.0, 2.6}, {2.0, 2.0}, {2.2, .2}};
+        for (double[] target : targets) {
+            for (int i = 0; i < steps(.5); i++) {
+                s.aim(target[0] - s.u, target[1] - (s.v + PotPhysicsState.SHOULDER));
+                HammerPhysics.substep(s, List.of(STONE, STEP), 0, 0, P);
+                fastest = Math.max(fastest, Math.hypot(s.vu, s.vv));
+            }
+        }
+        for (int i = 0; i < steps(1.5); i++) {
+            s.aim(i < steps(.5) ? -.6 : 1.0, i < steps(.5) ? -1.4 : 0);
+            HammerPhysics.substep(s, List.of(STONE, STEP), 0, 0, P);
+            fastest = Math.max(fastest, Math.hypot(s.vu, s.vv));
+        }
+        assertEquals(2.0, s.v, .001, "pot did not climb onto the step: u=" + s.u);
+        assertTrue(s.u < 5 && fastest < 12, "landed at u=" + s.u + " after moving at up to " + fastest + " blocks/s");
+    }
+
+    @Test void quickDownwardPushLaunchesHigh() {
+        double peak = mousePush(-533, .0625);
+        assertTrue(peak > 3.5, "quick push peak " + peak);
+    }
+
     @Test void sensitivityMultipliesRawCounts() {
         var doubled = new PotPhysicsState(0, 0, 0, 0);
         var plain = new PotPhysicsState(0, 0, 0, 0);
