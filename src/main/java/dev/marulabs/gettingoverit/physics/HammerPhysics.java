@@ -41,14 +41,15 @@ public final class HammerPhysics {
         if (abs(error) > PI - OPPOSITE) error = copySign(abs(error), -cos);
         double maxSwing = toRadians(params.swingSpeed());
         double swing = clamp(params.swingGain() * error, -maxSwing, maxSwing) * near;
-        double aligned = max(0, cos(error));
+        double facing = 1 - near * (1 - cos(error));
         double reach = (distance - length) / params.extendReach();
-        // Quadratic in the error: a small offset creeps and so arrives at the end of the travel without
-        // yanking the head off the ground, while a far cursor still drives at full speed.
-        double extend = signum(reach) * min(1, reach * reach) * params.extendSpeed()
-                * (1 - near * (1 - aligned * aligned));
+        // The cube is flat near the cursor, so the head settles there without the motor's force chattering,
+        // and still saturates when it is far. A cursor behind the shoulder pulls the hammer in instead, so
+        // it swings across short and reaches out only once it faces the cursor.
+        double extend = (facing >= 0 ? clamp(reach * reach * reach, -1, 1) : -1)
+                * facing * facing * params.extendSpeed();
 
-        var solver = new Solver(terrain, params.bodyMass(), dt);
+        var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), dt);
         solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
         solver.place(Solver.HAMMER, state.headU(), state.headV(),
                 state.vu + state.extensionSpeed * cos - state.omega * length * sin,

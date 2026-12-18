@@ -26,10 +26,21 @@ class HammerPhysicsTest {
         return s.vv + s.extensionSpeed * Math.sin(s.angle) + s.omega * s.length * Math.cos(s.angle);
     }
 
+    // The hammer's unit mass sits hammerBalance of the way from the shoulder to the head.
+    private static double hammerU(PotPhysicsState s, PhysicsParams p) {
+        return s.u + p.hammerBalance() * s.headRelU();
+    }
+
+    private static double hammerV(PotPhysicsState s, PhysicsParams p) {
+        return s.v + SHOULDER + p.hammerBalance() * s.headRelV();
+    }
+
     private static double energy(PotPhysicsState s, PhysicsParams p) {
+        double c = p.hammerBalance();
+        double hammerVu = (1 - c) * s.vu + c * headVu(s), hammerVv = (1 - c) * s.vv + c * headVv(s);
         return .5 * p.bodyMass() * (s.vu * s.vu + s.vv * s.vv)
-                + .5 * (headVu(s) * headVu(s) + headVv(s) * headVv(s))
-                + p.gravity() * (p.bodyMass() * s.v + s.headV());
+                + .5 * (hammerVu * hammerVu + hammerVv * hammerVv)
+                + p.gravity() * (p.bodyMass() * s.v + hammerV(s, p));
     }
 
     // The pot stands at least this high above the floor, raised further if the head would otherwise be in it.
@@ -87,6 +98,14 @@ class HammerPhysicsTest {
         }
     }
 
+    // These seeds hang the body under an ice block while the head skims along its top, which the random
+    // tries reach only about once in a thousand: the first needs the arc correction to be paid for out of
+    // the speeds, the second needs the solve to run until it has settled.
+    @Test void aHeadSkimmingIceAboveAHangingBodyGainsNoEnergy() {
+        aLimpOrBrakingHammerNeverGainsEnergy(-1605220553506042561L, false);
+        aLimpOrBrakingHammerNeverGainsEnergy(-1933836315237160629L, false);
+    }
+
     @Property(tries = 60)
     void theShaftStaysInsideItsTravelAndStopsDeadAtTheEnds(@ForAll long seed) {
         var random = new Random(seed);
@@ -130,7 +149,7 @@ class HammerPhysicsTest {
         s.vu = random.nextDouble(-10, 10);
         s.vv = random.nextDouble(-10, 10);
         double total = P.bodyMass() + 1, keep = Math.exp(-P.airDrag() * STEP_DT);
-        double u = (P.bodyMass() * s.u + s.headU()) / total, v = (P.bodyMass() * s.v + s.headV()) / total;
+        double u = (P.bodyMass() * s.u + hammerU(s, P)) / total, v = (P.bodyMass() * s.v + hammerV(s, P)) / total;
         double vu = s.vu, vv = s.vv;
         double countsU = 0, countsV = 0;
         for (int i = 0; i < 640; i++) {
@@ -144,8 +163,8 @@ class HammerPhysicsTest {
             vv = (vv - P.gravity() * STEP_DT) * keep;
             u += vu * STEP_DT;
             v += vv * STEP_DT;
-            assertEquals(u, (P.bodyMass() * s.u + s.headU()) / total, 1e-7, "centre of mass u at step " + i);
-            assertEquals(v, (P.bodyMass() * s.v + s.headV()) / total, 1e-7, "centre of mass v at step " + i);
+            assertEquals(u, (P.bodyMass() * s.u + hammerU(s, P)) / total, 1e-7, "centre of mass u at step " + i);
+            assertEquals(v, (P.bodyMass() * s.v + hammerV(s, P)) / total, 1e-7, "centre of mass v at step " + i);
         }
     }
 
