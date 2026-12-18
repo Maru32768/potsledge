@@ -12,7 +12,7 @@ public final class HammerPhysics {
 
     // A frame's counts arrive split over however many substeps that frame ran, one or two at 240 FPS, so the
     // counts of one substep jump even while the mouse moves evenly. Spreading them over this long first
-    // keeps the gain and the return, neither of which is linear in the speed, from seeing those jumps.
+    // keeps the gain, which is not linear in the speed, from seeing those jumps.
     private static final double MOUSE_LAG = .01;
     private static final double MOUSE_SMOOTHING = .006;
     // The cursor's direction means nothing at the shoulder, so the swing fades out between these distances.
