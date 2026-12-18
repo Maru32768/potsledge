@@ -14,7 +14,7 @@ public final class HammerPhysics {
     // counts of one substep jump even while the mouse moves evenly. Spreading them over this long first
     // keeps the gain and the return, neither of which is linear in the speed, from seeing those jumps.
     private static final double MOUSE_LAG = .01;
-    private static final double MOUSE_SMOOTHING = .03;
+    private static final double MOUSE_SMOOTHING = .006;
     // The cursor's direction means nothing at the shoulder, so the swing fades out between these distances.
     private static final double SWING_FADE_START = .1, SWING_FADE_END = .4;
     private static final double OPPOSITE = .1;
@@ -33,9 +33,11 @@ public final class HammerPhysics {
         state.mouseV += (mouseCountsV * params.mouseSensitivity() / dt - state.mouseV) * spread;
         double moveU = state.mouseU * dt, moveV = state.mouseV * dt;
         state.mouseSpeed += (hypot(moveU, moveV) / dt - state.mouseSpeed) * -expm1(-dt / MOUSE_SMOOTHING);
-        double quick = clamp((state.mouseSpeed - params.cursorGainStart())
-                / max(1, params.cursorGainSpeed() - params.cursorGainStart()), 0, 1);
-        double gain = params.cursorSlowGain() + (params.cursorFastGain() - params.cursorSlowGain()) * quick;
+        // The steep power leaves slow strokes proportional to their counts and lets only a flick fling the
+        // cursor far.
+        double quick = min(1, state.mouseSpeed / params.cursorGainSpeed());
+        double gain = params.cursorSlowGain()
+                + (params.cursorFastGain() - params.cursorSlowGain()) * quick * quick * sqrt(quick);
         state.moveCursor(moveU * gain / 1000, moveV * gain / 1000);
 
         double length = state.length, cos = cos(state.angle), sin = sin(state.angle);
