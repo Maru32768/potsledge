@@ -46,6 +46,7 @@ public final class ClientPotController implements ClientModInitializer {
     private static State prevSubstepPose, currSubstepPose;
     private static List<CollisionWorld.Box> cachedSlice = List.of();
     private static boolean sliceValid;
+    private static double sliceU, sliceV;
 
     @Override public void onInitializeClient() {
         PhysicsConfigStore.load();
@@ -103,8 +104,12 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static List<CollisionWorld.Box> frameSlice(Minecraft mc, PotEntity pot, PotPhysicsState target) {
-        if (!sliceValid) {
+        // The slice spans 4.1 blocks around the shoulder; within a block of travel it still holds the full reach,
+        // but a fast fall in one slow frame would leave it.
+        if (!sliceValid || Math.abs(target.u - sliceU) > 1 || Math.abs(target.v - sliceV) > 1) {
             cachedSlice = new LevelCollisionAdapter(mc.level, pot, PhysicsConfigStore.current().stoneFriction()).slice(target);
+            sliceU = target.u;
+            sliceV = target.v;
             sliceValid = true;
         }
         return cachedSlice;

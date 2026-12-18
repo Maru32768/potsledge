@@ -162,20 +162,23 @@ class AcceptanceTest {
     }
 
     @Test void frameRateDoesNotChangeTheOutcome() {
-        double at60 = gestureAt(60);
-        for (int fps : new int[]{30, 144, 240}) {
-            assertEquals(at60, gestureAt(fps), Math.max(.1, Math.abs(at60) * .08), "diverged at " + fps + " FPS");
+        for (double[] push : new double[][]{{5333, .15, .6}, {2160, .3, 1}}) {
+            double at60 = gestureAt(60, push[0], push[1], push[2]);
+            for (int fps : new int[]{30, 120, 144, 240}) {
+                assertEquals(at60, gestureAt(fps, push[0], push[1], push[2]), Math.max(.1, Math.abs(at60) * .08),
+                        "diverged at " + fps + " FPS for " + push[0] + " counts/s");
+            }
         }
     }
 
     // Mirrors the client: each frame's counts are spread evenly over the substeps that frame runs.
-    private static double gestureAt(int fps) {
+    private static double gestureAt(int fps, double countsPerSecond, double pushSeconds, double seconds) {
         var st = new PotPhysicsState(0, 0, 0, 0);
         st.setHeadOffset(.15, HEAD_ON_FLOOR);
         st.aim(st.headRelU(), st.headRelV());
         double frameDt = 1.0 / fps, acc = 0, peak = 0;
-        for (int f = 0; f < Math.round(.6 * fps); f++) {
-            double counts = f < .15 * fps ? -5333 * frameDt : 0;
+        for (int f = 0; f < Math.round(seconds * fps); f++) {
+            double counts = f < pushSeconds * fps ? -countsPerSecond * frameDt : 0;
             acc += frameDt;
             int n = (int) (acc / STEP_DT);
             for (int i = 0; i < n; i++) {
