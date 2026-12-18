@@ -1,0 +1,11 @@
+{
+  "message.getting-over-it-with-minecraft.dismount": "%sを0.75秒長押しで降車 / %sで物理調整",
+  "entity.getting-over-it-with-minecraft.pot": "大壺",
+  "item.getting-over-it-with-minecraft.pot": "大壺",
+  "item.getting-over-it-with-minecraft.sledgehammer": "大ハンマー",
+  "key.categories.getting-over-it-with-minecraft": "壺とハンマー",
+  "key.getting-over-it-with-minecraft.rotate_plane_left": "進行平面を0/90/180/270度へ左スナップ",
+  "key.getting-over-it-with-minecraft.rotate_plane_right": "進行平面を0/90/180/270度へ右スナップ",
+  "key.getting-over-it-with-minecraft.open_tuning": "物理パラメータ調整画面を開く",
+  "screen.getting-over-it-with-minecraft.tuning": "壺とハンマー･物理パラメータ調整"
+}

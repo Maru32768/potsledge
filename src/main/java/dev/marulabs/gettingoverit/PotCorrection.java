@@ -1,0 +1,13 @@
+package dev.marulabs.gettingoverit;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+public record PotCorrection(PotStateSyncC2SPayload snapshot) implements CustomPacketPayload {
+    public static final Type<PotCorrection> TYPE = new Type<>(GettingOverIt.id("correction"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, PotCorrection> CODEC =
+            PotStateSyncC2SPayload.CODEC.map(PotCorrection::new, PotCorrection::snapshot);
+
+    @Override public Type<PotCorrection> type() { return TYPE; }
+}

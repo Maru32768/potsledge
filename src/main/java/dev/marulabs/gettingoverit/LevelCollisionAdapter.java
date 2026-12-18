@@ -1,0 +1,45 @@
+package dev.marulabs.gettingoverit;
+
+import dev.marulabs.gettingoverit.physics.CollisionWorld;
+import dev.marulabs.gettingoverit.physics.PhysicsParams;
+import dev.marulabs.gettingoverit.physics.PotPhysicsState;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+public record LevelCollisionAdapter(Level level, PotEntity pot, double stoneFriction) implements CollisionWorld {
+    public LevelCollisionAdapter(Level level, PotEntity pot) {
+        this(level, pot, PhysicsParams.DEFAULT.stoneFriction());
+    }
+
+    @Override public List<Box> slice(PotPhysicsState state) {
+        var result = new ArrayList<Box>();
+        var plane = state.plane;
+        double x = state.x(), y = state.v + PotPhysicsState.SHOULDER, z = state.z();
+        double half = PotPhysicsState.WIDTH * .5;
+        double ex = Math.abs(plane.ux()) * 4.1 + half;
+        double ez = Math.abs(plane.uz()) * 4.1 + half;
+        var bounds = new AABB(x - ex, y - 4.1, z - ez, x + ex, y + 4.1, z + ez);
+        var context = CollisionContext.of(pot);
+        for (var pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX - 1, bounds.minY - 1, bounds.minZ - 1),
+                BlockPos.containing(bounds.maxX + 1, bounds.maxY + 1, bounds.maxZ + 1))) {
+            var block = level.getBlockState(pos);
+            if (block.isAir()) continue;
+            double friction = block.getBlock().getFriction() >= .95f ? 0 : stoneFriction;
+            var shape = block.getCollisionShape(level, pos, context);
+            for (var local : shape.toAabbs()) {
+                var box = local.move(pos);
+                if (!bounds.intersects(box)) continue;
+                var sliced = plane.sliceAabb(
+                        box.minX - state.originX, box.maxX - state.originX,
+                        box.minZ - state.originZ, box.maxZ - state.originZ,
+                        box.minY, box.maxY, half, friction);
+                if (sliced != null) result.add(sliced);
+            }
+        }
+        return result;
+    }
+}

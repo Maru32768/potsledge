@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "dev.marulabs.gettingoverit.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["EntityMixin", "PlayerMixin"],
+  "client": ["MouseMixin", "KeyboardMixin", "KeyMappingMixin", "CameraMixin", "ActionMixin", "ArmsMixin", "HeldItemMixin", "RenderMixin", "LevelCullMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

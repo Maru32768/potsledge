@@ -1,0 +1,69 @@
+package dev.marulabs.gettingoverit.physics;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import dev.marulabs.gettingoverit.physics.PacketValidation.State;
+
+class PacketValidationTest {
+    private boolean valid(State s) { return PacketValidation.valid(s, true, 0, 0, 0, 0); }
+
+    @Test void acceptsBoundariesOnlyForDriver() {
+        State s = new State(0, 0, PacketValidation.MAX_STEP_DIST, 90, 0, (float) PotPhysicsState.MAX, 0,
+                (float) (PotPhysicsState.CONTROL_CENTER_V + PotPhysicsState.CONTROL), 1, 2);
+        assertTrue(valid(s));
+        assertFalse(PacketValidation.valid(s, false, 0,0,0,0));
+        assertTrue(valid(new State(0,0,0,0,0,(float) PotPhysicsState.MIN,0,0,0,0)));
+    }
+
+    @Test void rejectsInvalidMotionAndEffects() {
+        assertFalse(valid(new State(Double.NaN,0,0,0,0,1,0,0,0,0)));
+        assertFalse(valid(new State(0,0,0,0,Float.NaN,1,0,0,0,0)));
+        assertFalse(valid(new State(0,0,0,0,0,1,0,0,Float.POSITIVE_INFINITY,0)));
+        assertFalse(valid(new State(0,0,0,0,0,Math.nextUp((float) PotPhysicsState.MAX),0,0,0,0)));
+        assertFalse(valid(new State(0,0,0,0,0,Math.nextDown((float) PotPhysicsState.MIN),0,0,0,0)));
+        assertFalse(valid(new State(0,0,0,0,0,1,0,(float) PotPhysicsState.CONTROL,0,0)));
+        assertFalse(valid(new State(0,0,0,0,0,1,3.5f,3.5f,0,0)));
+        assertFalse(valid(new State(PacketValidation.MAX_STEP_DIST + .01,0,0,0,0,1,0,0,0,0)));
+        assertFalse(valid(new State(0,0,.1,0,0,1,0,0,0,0)));
+        assertTrue(valid(new State(0,0,0,45,0,1,0,0,0,0)));
+        assertFalse(valid(new State(0,0,0,120,0,1,0,0,0,0)));
+        assertFalse(valid(new State(0,0,0,185,0,1,0,0,0,0)));
+    }
+
+    @Test void syncQueueDrainsJitterBurstAndDropsStaleGenerations() {
+        var queue = new PotSyncQueue();
+        var applied = new ArrayList<Double>();
+        var corrections = new AtomicInteger();
+        for (int i = 1; i <= 4; i++)
+            queue.accept(0, new State(i, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        queue.drainTick(s -> applied.add(s.x()), g -> corrections.incrementAndGet());
+        assertEquals(4, applied.size());
+        assertEquals(0, corrections.get());
+
+        queue.accept(0, new State(99, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        queue.accept(0, new State(5, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        queue.drainTick(s -> s.x() < 10 && applied.add(s.x()), g -> corrections.incrementAndGet());
+        assertEquals(1, corrections.get());
+        assertEquals(1, queue.generation());
+
+        queue.accept(0, new State(6, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        queue.drainTick(s -> applied.add(s.x()), g -> corrections.incrementAndGet());
+        assertEquals(4, applied.size());
+        assertEquals(1, corrections.get());
+
+        queue.accept(1, new State(6, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        queue.drainTick(s -> applied.add(s.x()), g -> corrections.incrementAndGet());
+        assertEquals(5, applied.size());
+    }
+
+    @Test void syncQueueRejectsOverflowInsteadOfDroppingMidStreamPacket() {
+        var queue = new PotSyncQueue();
+        var corrections = new AtomicInteger();
+        for (int i = 0; i < 9; i++)
+            queue.accept(0, new State(i * .1, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        assertEquals(1, corrections.get());
+        assertEquals(1, queue.generation());
+    }
+}

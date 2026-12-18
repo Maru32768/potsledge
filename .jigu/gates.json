@@ -1,0 +1,9 @@
+{
+  "default_gates": [
+    {
+      "name": "fabric-build",
+      "cmd": ["./gradlew", "build", "--no-daemon"]
+    }
+  ],
+  "audit_paths": ["src/test/**", "build.gradle", "gradle/**", ".jigu/gates.json"]
+}

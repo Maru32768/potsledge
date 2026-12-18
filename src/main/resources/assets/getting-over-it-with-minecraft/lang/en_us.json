@@ -1,0 +1,11 @@
+{
+  "message.getting-over-it-with-minecraft.dismount": "Hold %s for 0.75s to dismount / Press %s for physics tuning",
+  "entity.getting-over-it-with-minecraft.pot": "Iron Cauldron Pot",
+  "item.getting-over-it-with-minecraft.pot": "Iron Cauldron Pot",
+  "item.getting-over-it-with-minecraft.sledgehammer": "Climbing Hammer",
+  "key.categories.getting-over-it-with-minecraft": "Pot & Sledge",
+  "key.getting-over-it-with-minecraft.rotate_plane_left": "Snap plane left to 0/90/180/270°",
+  "key.getting-over-it-with-minecraft.rotate_plane_right": "Snap plane right to 0/90/180/270°",
+  "key.getting-over-it-with-minecraft.open_tuning": "Open physics tuning GUI",
+  "screen.getting-over-it-with-minecraft.tuning": "Pot & Sledge Physics Tuning"
+}
