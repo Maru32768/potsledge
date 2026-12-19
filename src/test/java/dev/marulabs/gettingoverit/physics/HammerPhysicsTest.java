@@ -407,9 +407,88 @@ class HammerPhysicsTest {
             var impact = HammerPhysics.substep(s, List.of(FLOOR, wall), 0, 0, P);
             if (impact.speed() > 1) {
                 struck = true;
-                assertEquals(7, impact.block());
+                assertEquals(7, impact.strikeBlock());
             }
         }
         assertTrue(struck);
+    }
+
+    @Test void aStrikeAndAScrapeEachReportTheirOwnBlock() {
+        var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
+        s.vu = 6;
+        var floor = new Box(-50, -1, 50, 0, 0, P.gripSpeed(), 1);
+        var wall = new Box(s.headU() + HEAD + .5, -1, 50, 5, P.stoneFriction(), P.gripSpeed(), 2);
+        boolean scraped = false, struck = false;
+        for (int i = 0; i < 64; i++) {
+            s.aim(s.headRelU(), s.headRelV() - .2);
+            var impact = HammerPhysics.substep(s, List.of(floor, wall), 0, 0, P);
+            if (impact.speed() > 1) {
+                struck = true;
+                assertEquals(2, impact.strikeBlock(), "struck at step " + i);
+            }
+            if (impact.scrape() > 1 && !struck) {
+                scraped = true;
+                assertEquals(1, impact.scrapeBlock(), "scraped at step " + i);
+            }
+        }
+        assertTrue(scraped && struck, "scraped " + scraped + ", struck " + struck);
+    }
+
+    @Test void aFrictionlessBlockLendsNoGripToTheFaceItShares() {
+        float[] scrape = new float[2];
+        double[] grips = {40, .5};
+        for (int i = 0; i < 2; i++) {
+            var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
+            double seam = s.headU();
+            s.aim(s.headRelU(), s.headRelV());
+            var terrain = List.of(new Box(-50, -1, seam, 0, 1, .5, 1), new Box(seam, -1, 50, 0, 0, grips[i], 2));
+            s.vu = 12;
+            s.vv = -5;
+            scrape[i] = HammerPhysics.substep(s, terrain, 0, 0, P).scrape();
+        }
+        assertTrue(scrape[1] > 1, "scraped at " + scrape[1]);
+        assertEquals(scrape[1], scrape[0]);
+    }
+
+    // {cursor u, cursor v, pot u, pot v} after 128 substeps of a sideways stroke in the air, the counts of
+    // each frame spread evenly over the substeps it runs, as the client does.
+    private static double[] strokeInTheAir(int fps, double counts, PhysicsParams p) {
+        var s = pose(10, -.44, 1.4);
+        double frameDt = 1.0 / fps, banked = 0;
+        int done = 0;
+        for (int frame = 0; done < 128; frame++) {
+            double share = frame < .1 * fps ? counts * frameDt / .1 : 0;
+            banked += frameDt;
+            int n = (int) (banked / STEP_DT);
+            for (int i = 0; i < n && done < 128; i++, done++) {
+                banked -= STEP_DT;
+                HammerPhysics.substep(s, List.of(), -share / n, 0, p);
+            }
+        }
+        return new double[]{s.targetU, s.targetV, s.u, s.v};
+    }
+
+    private static double frameRateSpread(double counts, PhysicsParams p) {
+        double[] at60 = strokeInTheAir(60, counts, p);
+        double worst = 0;
+        for (int fps : new int[]{30, 120, 144, 240}) {
+            double[] other = strokeInTheAir(fps, counts, p);
+            for (int k = 0; k < at60.length; k++) worst = Math.max(worst, Math.abs(other[k] - at60[k]));
+        }
+        return worst;
+    }
+
+    // Away from terrain, where a row's grip can tip either way, the pins add no frame rate dependence of their
+    // own beyond the little the cursor's speed-dependent gain already has.
+    @Test void theCursorPinsDoNotDependOnTheFrameRate() {
+        var recorded = P.with("mouseSensitivity", 1.926);
+        for (double counts : new double[]{200, 400, 600, 672, 800}) {
+            double standard = frameRateSpread(counts, recorded);
+            for (double[] pin : new double[][]{{1, .5}, {1, 0}, {.5, .5}, {0, 1}, {0, 0}}) {
+                double spread = frameRateSpread(counts, recorded.with("cursorPin", pin[0]).with("cursorPinMoving", pin[1]));
+                assertTrue(spread <= standard + .05, counts + " counts, pins " + pin[0] + "/" + pin[1]
+                        + ": spread " + spread + " against " + standard);
+            }
+        }
     }
 }

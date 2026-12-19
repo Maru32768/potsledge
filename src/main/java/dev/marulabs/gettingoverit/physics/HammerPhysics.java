@@ -25,8 +25,9 @@ public final class HammerPhysics {
     // instead of cursorPin; slower than any deliberate stroke, so only a resting mouse counts as still.
     private static final double PIN_MOVING_SPEED = 1000;
 
-    // block is the Box.block the head struck or rubbed; potSpeed is how fast the pot and torso met terrain.
-    public record Impact(float speed, float scrape, int block, float potSpeed) {}
+    // strikeBlock and scrapeBlock are the Box.block of the faces that gave speed and scrape; potSpeed is how
+    // fast the pot and torso met terrain.
+    public record Impact(float speed, float scrape, int strikeBlock, int scrapeBlock, float potSpeed) {}
 
     private HammerPhysics() {}
 

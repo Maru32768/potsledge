@@ -31,12 +31,15 @@ public final class GettingOverIt implements ModInitializer {
             entries.accept(HAMMER);
         });
         PayloadTypeRegistry.playC2S().register(PotStateSyncC2SPayload.TYPE, PotStateSyncC2SPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(PotStateSyncC2SPayload.EFFECTS_TYPE, PotStateSyncC2SPayload.EFFECTS_CODEC);
         PayloadTypeRegistry.playC2S().register(PotDismountC2SPayload.TYPE, PotDismountC2SPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PotCorrection.TYPE, PotCorrection.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(PotStateSyncC2SPayload.TYPE, (packet, context) -> {
+        ServerPlayNetworking.PlayPayloadHandler<PotStateSyncC2SPayload> sync = (packet, context) -> {
             if (context.player().getVehicle() instanceof PotEntity pot && pot.getId() == packet.entityId())
                 pot.accept(context.player(), packet.generation(), packet.state());
-        });
+        };
+        ServerPlayNetworking.registerGlobalReceiver(PotStateSyncC2SPayload.TYPE, sync);
+        ServerPlayNetworking.registerGlobalReceiver(PotStateSyncC2SPayload.EFFECTS_TYPE, sync);
         ServerPlayNetworking.registerGlobalReceiver(PotDismountC2SPayload.TYPE, (packet, context) -> {
             if (context.player().getVehicle() instanceof PotEntity pot && pot.getId() == packet.entityId()
                     && pot.getFirstPassenger() == context.player()) context.player().stopRiding();

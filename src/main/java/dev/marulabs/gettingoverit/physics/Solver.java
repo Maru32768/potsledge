@@ -42,7 +42,6 @@ final class Solver {
     private final double bodyMass, balance, pairMass, headShare;
     private final double[] pairImpulse = new double[4];
     private final double[] gap = new double[8], depth = new double[8], friction = new double[8];
-    private final double[] gripSpeed = new double[8];
     private final int[] block = new int[8];
     // The block of the box that last cut a sweep short.
     private int swept;
@@ -87,16 +86,8 @@ final class Solver {
             vy[mass] = (vy[mass] - params.gravity() * dt) * keep;
         }
         Arrays.fill(gap, POSITIVE_INFINITY);
-        collect(BODY);
-        collect(HAMMER);
-        // A head that arrives skimming a face slides along it almost freely and only bites once it has
-        // slowed, so a hammer swung under the pot grazes the floor instead of stopping dead on it.
-        for (int slot = HAMMER * 4; slot < 8; slot++) {
-            if (gap[slot] == POSITIVE_INFINITY) continue;
-            double sliding = abs(approachY * NORMAL_X[slot & 3] - approachX * NORMAL_Y[slot & 3]);
-            double skim = clamp(sliding / gripSpeed[slot] - 1, 0, 1);
-            friction[slot] *= params.headGrip() + skim * (params.headSlip() - params.headGrip());
-        }
+        collect(BODY, approachX, approachY, params);
+        collect(HAMMER, approachX, approachY, params);
 
         // The projection after the sweep owns any length outside the travel; correcting it through the
         // velocity as well would add energy.
@@ -133,9 +124,8 @@ final class Solver {
         }
         capPotSpeed();
 
-        // The head's block is the one of whichever face it struck or rubbed hardest.
-        double hit = 0, scrape = 0, loudest = 0, pot = 0;
-        int headBlock = 0;
+        double hit = 0, scrape = 0, pot = 0;
+        int strikeBlock = 0, scrapeBlock = 0;
         for (int slot = 0; slot < 8; slot++) {
             if (normalImpulse[slot] <= 0) continue;
             held[slot >> 2] = true;
@@ -145,11 +135,13 @@ final class Solver {
                 continue;
             }
             double strike = -(approachX * nx + approachY * ny), rub = abs(vy[HAMMER] * nx - vx[HAMMER] * ny);
-            hit = max(hit, strike);
-            scrape = max(scrape, rub);
-            if (max(strike, rub) > loudest) {
-                loudest = max(strike, rub);
-                headBlock = block[slot];
+            if (strike > hit) {
+                hit = strike;
+                strikeBlock = block[slot];
+            }
+            if (rub > scrape) {
+                scrape = rub;
+                scrapeBlock = block[slot];
             }
         }
         for (int mass = BODY; mass <= HAMMER; mass++) {
@@ -179,15 +171,19 @@ final class Solver {
             if (freeY != wantY) {
                 double speed = abs(vy[mass]);
                 if (mass == BODY) pot = max(pot, speed);
-                else if (speed > max(hit, loudest)) headBlock = blockY;
-                if (mass == HAMMER) hit = max(hit, speed);
+                else if (speed > hit) {
+                    hit = speed;
+                    strikeBlock = blockY;
+                }
                 stop(mass, 0, 1);
             }
             if (freeX != wantX) {
                 double speed = abs(vx[mass]);
                 if (mass == BODY) pot = max(pot, speed);
-                else if (speed > max(hit, loudest)) headBlock = blockX;
-                if (mass == HAMMER) hit = max(hit, speed);
+                else if (speed > hit) {
+                    hit = speed;
+                    strikeBlock = blockX;
+                }
                 stop(mass, 1, 0);
             }
             for (int direction = 0; direction < 4; direction++) {
@@ -223,7 +219,8 @@ final class Solver {
         }
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
-        return new Impact((float) min(160, hit), (float) min(160, scrape), headBlock, (float) min(160, pot));
+        return new Impact((float) min(160, hit), (float) min(160, scrape), strikeBlock, scrapeBlock,
+                (float) min(160, pot));
     }
 
     private void capPotSpeed() {
@@ -242,7 +239,7 @@ final class Solver {
     // Finds, for each direction, the nearest face that this mass's shapes already overlap side-on. A block
     // that is diagonally away is left to the sweep, because which of its faces gets hit depends on the
     // velocities this solve has yet to produce.
-    private void collect(int mass) {
+    private void collect(int mass, double approachX, double approachY, PhysicsParams params) {
         for (double[] shape : SHAPES[mass]) {
             double left = px[mass] + shape[0], bottom = py[mass] + shape[1];
             double right = px[mass] + shape[2], top = py[mass] + shape[3];
@@ -256,14 +253,21 @@ final class Solver {
                 int slot = mass * 4 + direction;
                 double distance = vertical ? gapY : gapX;
                 // Only the pot's bottom rubs; its sides and the torso slide freely.
-                double rub = mass == HAMMER || shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() : 0;
+                double rub = shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() : 0;
+                if (mass == HAMMER) {
+                    // A head that arrives skimming a face slides along it almost freely and only bites once it
+                    // has slowed, so a hammer swung under the pot grazes the floor instead of stopping dead on it.
+                    // Each block's own grip speed decides this before the blocks of one face are compared.
+                    double sliding = abs(approachY * NORMAL_X[direction] - approachX * NORMAL_Y[direction]);
+                    double skim = clamp(sliding / box.gripSpeed() - 1, 0, 1);
+                    rub = box.friction() * (params.headGrip() + skim * (params.headSlip() - params.headGrip()));
+                }
                 double back = vertical ? right - box.left() : top - box.bottom();
                 double ahead = vertical ? box.right() - left : box.top() - bottom;
                 if (distance < -TOUCH) depth[slot] = max(depth[slot], -distance);
                 distance = max(distance, 0);
                 if (distance < gap[slot] - TOUCH) {
                     friction[slot] = rub;
-                    gripSpeed[slot] = box.gripSpeed();
                     block[slot] = box.block();
                     clearBack[slot] = back;
                     clearAhead[slot] = ahead;
@@ -271,7 +275,6 @@ final class Solver {
                     // Blocks at the same distance are one face, as long as the longest of them.
                     if (rub > friction[slot]) block[slot] = box.block();
                     friction[slot] = max(friction[slot], rub);
-                    gripSpeed[slot] = max(gripSpeed[slot], box.gripSpeed());
                     clearBack[slot] = max(clearBack[slot], back);
                     clearAhead[slot] = max(clearAhead[slot], ahead);
                 }

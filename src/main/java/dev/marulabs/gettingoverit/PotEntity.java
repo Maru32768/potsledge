@@ -14,6 +14,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -32,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PotEntity extends Entity {
     public static Consumer<PotEntity> clientDriverTick = pot -> {};
+    public static DriverSound driverSound = (x, y, z, sound, volume, pitch) -> {};
     // The weakest blows, in blocks per second, that make a sound, and the fewest ticks between two of a kind.
     public static final float STRIKE = 4, SCRAPE = 5, LANDING = 5;
     public static final int STRIKE_GAP = 1, SCRAPE_GAP = 4, LANDING_GAP = 2;
@@ -43,6 +45,11 @@ public final class PotEntity extends Entity {
     private static final EntityDataAccessor<Float> TARGET_V = field();
     private static final EntityDataAccessor<Integer> SHAKE = SynchedEntityData.defineId(PotEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> GENERATION = SynchedEntityData.defineId(PotEntity.class, EntityDataSerializers.INT);
+
+    @FunctionalInterface
+    public interface DriverSound {
+        void play(double x, double y, double z, SoundEvent sound, float volume, float pitch);
+    }
 
     private final PotSyncQueue syncQueue = new PotSyncQueue();
     private float previousAngle, renderAngle, previousLength = 1, renderLength = 1;
@@ -199,7 +206,7 @@ public final class PotEntity extends Entity {
 
     private void sendCorrection(ServerPlayer player, int gen) {
         entityData.set(GENERATION, gen);
-        ServerPlayNetworking.send(player, new PotCorrection(new PotStateSyncC2SPayload(getId(), gen, snapshot())));
+        ServerPlayNetworking.send(player, new PotCorrection(new PotStateSyncC2SPayload(getId(), gen, snapshot(), false)));
     }
 
     private boolean simulate(ServerPlayer player, State state) {
@@ -272,17 +279,21 @@ public final class PotEntity extends Entity {
         boolean strike = impact >= STRIKE;
         var sound = Block.stateById(block).getSoundType();
         float volume = (sound.getVolume() + 1) * (strike ? Mth.clamp(impact / 16, .25f, 1) * .5f : .125f);
-        level().playSound(driver, x, y, z, strike ? sound.getBreakSound() : sound.getHitSound(), SoundSource.PLAYERS,
-                volume, sound.getPitch() * (strike ? .8f : .5f));
+        sound(driver, x, y, z, strike ? sound.getBreakSound() : sound.getHitSound(), volume,
+                sound.getPitch() * (strike ? .8f : .5f));
         particles(driver, ParticleTypes.ELECTRIC_SPARK, x, y, z, strike ? 6 : 2, .08, .03);
     }
 
     // (x, y, z) is the bottom of the pot; the water leaves through its mouth.
     public void landingEffect(Player driver, double x, double y, double z, float speed) {
         y += PotPhysicsState.HEIGHT;
-        level().playSound(driver, x, y, z, SoundEvents.DECORATED_POT_HIT, SoundSource.PLAYERS,
-                Mth.clamp(speed / 15, .2f, 1), .9f + random.nextFloat() * .2f);
+        sound(driver, x, y, z, SoundEvents.DECORATED_POT_HIT, Mth.clamp(speed / 15, .2f, 1), .9f + random.nextFloat() * .2f);
         particles(driver, ParticleTypes.SPLASH, x, y, z, Mth.clamp(Math.round(speed * 1.5f), 4, 40), .15, .1);
+    }
+
+    private void sound(Player driver, double x, double y, double z, SoundEvent sound, float volume, float pitch) {
+        if (level().isClientSide) driverSound.play(x, y, z, sound, volume, pitch);
+        else level().playSound(driver, x, y, z, sound, SoundSource.PLAYERS, volume, pitch);
     }
 
     // Spreads them as the server's particle packet does, so both sides look alike.

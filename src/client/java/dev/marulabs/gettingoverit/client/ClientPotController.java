@@ -16,7 +16,10 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -43,8 +46,8 @@ public final class ClientPotController implements ClientModInitializer {
     private static double accumulator;
     private static double pendingMouseU, pendingMouseV;
     private static int substepsSinceSync;
-    private static float syncImpact, syncScrape, syncLoudest, syncPot;
-    private static int syncBlock;
+    private static float syncImpact, syncScrape, syncPot;
+    private static int syncStrikeBlock, syncScrapeBlock;
     // Substeps since the driver's own client last played each kind of blow.
     private static int sinceStrike, sinceScrape, sinceLanding;
     private static State prevSubstepPose, currSubstepPose;
@@ -58,6 +61,10 @@ public final class ClientPotController implements ClientModInitializer {
         right = register("rotate_plane_right", GLFW.GLFW_KEY_C);
         tune = register("open_tuning", GLFW.GLFW_KEY_G);
         PotEntity.clientDriverTick = ClientPotController::tickPot;
+        // The camera zooms out past the distance a sound fades to nothing, so the driver's own blows do not fade.
+        PotEntity.driverSound = (x, y, z, sound, volume, pitch) -> Minecraft.getInstance().getSoundManager().play(
+                new SimpleSoundInstance(sound.getLocation(), SoundSource.PLAYERS, volume, pitch,
+                        SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, x, y, z, false));
         EntityRendererRegistry.register(GettingOverIt.POT, PotEntityRenderer::new);
         ClientTickEvents.END_CLIENT_TICK.register(ClientPotController::syncMountedState);
         HudRenderCallback.EVENT.register((g, time) -> draw(g, time.getGameTimeDeltaPartialTick(false)));
@@ -138,8 +145,8 @@ public final class ClientPotController implements ClientModInitializer {
         accumulator = 0;
         pendingMouseU = pendingMouseV = 0;
         substepsSinceSync = 0;
-        syncImpact = syncScrape = syncLoudest = syncPot = 0;
-        syncBlock = 0;
+        syncImpact = syncScrape = syncPot = 0;
+        syncStrikeBlock = syncScrapeBlock = 0;
         lastFrameTime = Blaze3D.getTime();
         prevSubstepPose = currSubstepPose = capturePose();
     }
@@ -212,6 +219,7 @@ public final class ClientPotController implements ClientModInitializer {
         leftHeld = rightHeld = false;
         hold.update(false);
         previousCamera = mc.options.getCameraType();
+        sinceStrike = sinceScrape = sinceLanding = PotEntity.SCRAPE_GAP * HammerPhysics.STEPS;
         reset(pot.snapshot());
         pot.applyClientFramePose(currSubstepPose, mc.player);
         mc.player.stopUsingItem();
@@ -303,20 +311,25 @@ public final class ClientPotController implements ClientModInitializer {
             prevSubstepPose = currSubstepPose;
             var hit = HammerPhysics.substep(state, frameSlice(mc, pot, state), stepMu, stepMv, params);
             effects(mc, pot, hit);
-            syncImpact = Math.max(syncImpact, hit.speed());
-            syncScrape = Math.max(syncScrape, hit.scrape());
-            if (Math.max(hit.speed(), hit.scrape()) > syncLoudest) {
-                syncLoudest = Math.max(hit.speed(), hit.scrape());
-                syncBlock = hit.block();
+            if (hit.speed() > syncImpact) {
+                syncImpact = hit.speed();
+                syncStrikeBlock = hit.strikeBlock();
+            }
+            if (hit.scrape() > syncScrape) {
+                syncScrape = hit.scrape();
+                syncScrapeBlock = hit.scrapeBlock();
             }
             syncPot = Math.max(syncPot, hit.potSpeed());
             currSubstepPose = capturePose();
             if (++substepsSinceSync >= HammerPhysics.STEPS) {
-                ClientPlayNetworking.send(new PotStateSyncC2SPayload(
-                        pot.getId(), generation, capturePose(syncImpact, syncScrape, syncBlock, syncPot)));
+                // The server sounds a strike in preference to a scrape, so the block goes with that choice.
+                int block = syncImpact >= PotEntity.STRIKE ? syncStrikeBlock : syncScrapeBlock;
+                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(), generation,
+                        capturePose(syncImpact, syncScrape, block, syncPot),
+                        ClientPlayNetworking.canSend(PotStateSyncC2SPayload.EFFECTS_TYPE)));
                 substepsSinceSync = 0;
-                syncImpact = syncScrape = syncLoudest = syncPot = 0;
-                syncBlock = 0;
+                syncImpact = syncScrape = syncPot = 0;
+                syncStrikeBlock = syncScrapeBlock = 0;
             }
         }
 
@@ -336,7 +349,7 @@ public final class ClientPotController implements ClientModInitializer {
             else sinceScrape = 0;
             double reach = state.headRelU();
             pot.headEffect(mc.player, state.x() + reach * state.plane.ux(), state.headV(),
-                    state.z() + reach * state.plane.uz(), strike ? hit.speed() : 0, hit.block());
+                    state.z() + reach * state.plane.uz(), strike ? hit.speed() : 0, strike ? hit.strikeBlock() : hit.scrapeBlock());
         }
         if (hit.potSpeed() >= PotEntity.LANDING && sinceLanding >= PotEntity.LANDING_GAP * HammerPhysics.STEPS) {
             sinceLanding = 0;
