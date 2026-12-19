@@ -5,11 +5,20 @@ public final class PotPhysicsState {
     public static final double SHOULDER = 1.06, TORSO_WIDTH = .51, TORSO_TOP = 1.61;
     public static final double MIN = .89, MAX = 2.37;
     public static final double CONTROL = 2.8, CONTROL_CENTER_V = -.28;
+    public static final double MAX_TILT = .9;
 
     public double u, v, vu, vv, originX, originZ;
     public PlaneBasis plane;
     public double angle, omega, length = 1, extensionSpeed;
     public double targetU = 1, targetV;
+    // How far the pot, the torso and the shoulder lean as one body about the middle of the pot's base, in
+    // radians towards +u. The shapes that collide stay upright, and the shoulder moves sideways only: the
+    // height it would lose is a few hundredths of a block, and a lean that could lift the hammer's weight
+    // back up would be a source of energy.
+    public double tilt, tiltSpeed;
+    // What the pot's base stood on in the last substep: how far its middle was past the end of the faces
+    // under it (towards +u), and how hard they pushed up.
+    public double overhang, load;
     // The mouse's smoothed speed in sensitivity-scaled counts per second.
     public double mouseSpeed;
     // The mouse's velocity in the same units, spread over a few substeps.
@@ -31,7 +40,8 @@ public final class PotPhysicsState {
     public double z() { return originZ + u * plane.uz(); }
     public double headRelU() { return length * Math.cos(angle); }
     public double headRelV() { return length * Math.sin(angle); }
-    public double headU() { return u + headRelU(); }
+    public double shoulderU() { return SHOULDER * Math.sin(tilt); }
+    public double headU() { return u + shoulderU() + headRelU(); }
     public double headV() { return v + SHOULDER + headRelV(); }
     public float clampedLength() { return (float) Math.clamp(length, MIN, MAX); }
 
@@ -53,6 +63,10 @@ public final class PotPhysicsState {
         originX = x();
         originZ = z();
         u = 0;
+        // The lean is a direction in the world like the speed, so only its part along the new plane stays.
+        double along = Math.cos(Math.toRadians(next.yawDeg() - plane.yawDeg()));
+        tilt *= along;
+        tiltSpeed *= along;
         plane = next;
         vu = next.project(vx, vz);
     }

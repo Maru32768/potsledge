@@ -40,6 +40,11 @@ final class Solver {
     // inverse[a][b] is the speed point b gains from a unit impulse on point a.
     private final double[][] inverse;
     private final double bodyMass, balance, pairMass, headShare;
+    // How far the shoulder is to the side of the body's point: it leans with the pot.
+    private final double shoulderX;
+    // After a step: how far the middle of the pot's bottom is past the end of the faces it rests on, and
+    // how hard they push up.
+    double overhang, load;
     private final double[] pairImpulse = new double[4];
     private final double[] gap = new double[8], depth = new double[8], friction = new double[8];
     private final int[] block = new int[8];
@@ -51,8 +56,9 @@ final class Solver {
     private final boolean[] held = new boolean[2], passing = new boolean[8];
 
     // balance is how far along the shaft the hammer's unit mass sits: 1 puts all of it in the head.
-    Solver(List<Box> terrain, double bodyMass, double balance, double dt) {
+    Solver(List<Box> terrain, double bodyMass, double balance, double shoulderX, double dt) {
         this.terrain = terrain;
+        this.shoulderX = shoulderX;
         this.dt = dt;
         this.bodyMass = bodyMass;
         this.balance = balance;
@@ -219,6 +225,7 @@ final class Solver {
         }
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
+        support();
         return new Impact((float) min(160, hit), (float) min(160, scrape), strikeBlock, scrapeBlock,
                 (float) min(160, pot));
     }
@@ -232,8 +239,23 @@ final class Solver {
     }
 
     private double outsideTravel() {
-        double length = hypot(px[HAMMER] - px[BODY], py[HAMMER] - py[BODY] - SHOULDER);
+        double length = hypot(px[HAMMER] - px[BODY] - shoulderX, py[HAMMER] - py[BODY] - SHOULDER);
         return abs(length - clamp(length, MIN, MAX));
+    }
+
+    private void support() {
+        load = normalImpulse[BODY * 4 + FLOOR] / dt;
+        overhang = 0;
+        double left = px[BODY] + SHAPES[BODY][0][0], right = px[BODY] + SHAPES[BODY][0][2];
+        double low = POSITIVE_INFINITY, high = NEGATIVE_INFINITY;
+        for (Box box : terrain) {
+            // The solve snaps the bottom exactly onto the face it rests on.
+            if (abs(box.top() - py[BODY]) > 1e-6 || max(left - box.right(), box.left() - right) >= -TOUCH) continue;
+            low = min(low, max(left, box.left()));
+            high = max(high, min(right, box.right()));
+        }
+        // Faces on both sides of the middle carry it between them, so only the outermost ends count.
+        if (low <= high) overhang = px[BODY] - clamp(px[BODY], low, high);
     }
 
     // Finds, for each direction, the nearest face that this mass's shapes already overlap side-on. A block
@@ -364,7 +386,7 @@ final class Solver {
         // the ledge. Otherwise the split keeps the centre of mass where it is.
         double preferred = held[HAMMER] == held[BODY] ? headShare : held[HAMMER] ? 0 : 1;
         for (int attempt = 0; attempt < 7; attempt++) {
-            double x = px[HAMMER] - px[BODY], y = py[HAMMER] - py[BODY] - SHOULDER, length = hypot(x, y);
+            double x = px[HAMMER] - px[BODY] - shoulderX, y = py[HAMMER] - py[BODY] - SHOULDER, length = hypot(x, y);
             double target = clamp(length, MIN, MAX);
             if (abs(length - target) < 1e-12) return;
             if (attempt < 3) {

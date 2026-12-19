@@ -23,7 +23,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
         var slippery = surfaces.getOrDefault("minecraft:ice", new Surface(0, params.gripSpeed()));
         var result = new ArrayList<Box>();
         var plane = state.plane;
-        double x = state.x(), y = state.v + PotPhysicsState.SHOULDER, z = state.z();
+        // Around the shoulder, which a leaning pot carries to one side.
+        double x = state.x() + state.shoulderU() * plane.ux(), y = state.v + PotPhysicsState.SHOULDER;
+        double z = state.z() + state.shoulderU() * plane.uz();
         double half = PotPhysicsState.WIDTH * .5;
         double ex = Math.abs(plane.ux()) * 4.1 + half;
         double ez = Math.abs(plane.uz()) * 4.1 + half;

@@ -24,6 +24,9 @@ public final class HammerPhysics {
     // The mouse speed (sensitivity-scaled counts per second) from which the cursor is held by cursorPinMoving
     // instead of cursorPin; slower than any deliberate stroke, so only a resting mouse counts as still.
     private static final double PIN_MOVING_SPEED = 1000;
+    // The body's radius of gyration about the middle of the pot's base, in blocks: with the default rocking
+    // radius it makes a pot standing on its own weight take about a quarter of a second to settle.
+    private static final double GYRATION = .29;
 
     // strikeBlock and scrapeBlock are the Box.block of the faces that gave speed and scrape; potSpeed is how
     // fast the pot and torso met terrain.
@@ -48,6 +51,15 @@ public final class HammerPhysics {
                 + (params.cursorFastGain() - params.cursorSlowGain()) * quick * quick * sqrt(quick);
         state.moveCursor(moveU * gain / 1000, moveV * gain / 1000);
 
+        // How much of the body's motion the cursor stays behind by, pinned to the world.
+        double moving = min(1, state.mouseSpeed / PIN_MOVING_SPEED);
+        double pin = params.cursorPin() + (params.cursorPinMoving() - params.cursorPin()) * moving;
+        double headRelU = state.headRelU();
+        lean(state, 0, terrain, params, dt);
+        // The cursor is measured from the shoulder, which moves as the pot leans. It is left behind as far as
+        // the head is, here and not after the solve, so the motors see no gap that the lean alone opened.
+        if (state.headRelU() != headRelU) state.aim(state.targetU + (state.headRelU() - headRelU) * pin, state.targetV);
+
         double length = state.length, cos = cos(state.angle), sin = sin(state.angle);
         double distance = hypot(state.targetU, state.targetV);
         double near = smoothstep((distance - SWING_FADE_START) / (SWING_FADE_END - SWING_FADE_START));
@@ -67,7 +79,7 @@ public final class HammerPhysics {
         double extend = (facing >= 0 ? clamp(reach * abs(reach), -1, 1) : -1)
                 * (reach > 0 && facing > 0 ? pow(facing, EXTEND_FOCUS) : facing * facing) * params.extendSpeed();
 
-        var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), dt);
+        var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), state.shoulderU(), dt);
         solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
         solver.place(Solver.HAMMER, state.headU(), state.headV(),
                 state.vu + state.extensionSpeed * cos - state.omega * length * sin,
@@ -80,7 +92,10 @@ public final class HammerPhysics {
         state.v = solver.py[Solver.BODY];
         state.vu = solver.vx[Solver.BODY];
         state.vv = solver.vy[Solver.BODY];
-        state.setHeadOffset(solver.px[Solver.HAMMER] - state.u, solver.py[Solver.HAMMER] - state.v - SHOULDER);
+        state.overhang = solver.overhang;
+        state.load = solver.load;
+        state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
+                solver.py[Solver.HAMMER] - state.v - SHOULDER);
         // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
         if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) state.length = clamp(state.length, MIN, MAX);
         double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;
@@ -92,14 +107,58 @@ public final class HammerPhysics {
         // A cursor pinned to the world shifts against the body's own motion before it drifts back to the head.
         // Only a cursor near the head drifts: one flung far ahead stays there until the head has swung most of
         // the way to it.
-        double moving = min(1, state.mouseSpeed / PIN_MOVING_SPEED);
-        double pin = params.cursorPin() + (params.cursorPinMoving() - params.cursorPin()) * moving;
         double cursorU = state.targetU - du * pin, cursorV = state.targetV - dv * pin;
         double gapU = state.headRelU() - cursorU, gapV = state.headRelV() - cursorV;
         double far = (gapU * gapU + gapV * gapV) / (params.cursorReturnReach() * params.cursorReturnReach());
         double back = -expm1(-params.cursorReturn() * exp(-far) * dt);
         state.aim(cursorU + gapU * back, cursorV + gapV * back);
         return impact;
+    }
+
+    // The pot rocks on its base as a critically damped spring, stepped exactly. The load on the base drives
+    // it over the end of the face it hangs past (or onto a face sloping up towards +u by slope radians) and
+    // also stiffens it, as the weight on a round bottom does; the rider's balance rights it on top of that,
+    // and alone when nothing carries the pot.
+    static void lean(PotPhysicsState state, double slope, List<Box> terrain, PhysicsParams params, double dt) {
+        // No more than the weight it stands with: the blow of a landing would otherwise throw the pot over
+        // further than it comes to rest, and it would rock back.
+        double standing = (params.bodyMass() + 1) * params.gravity();
+        double weight = clamp(state.load, 0, standing) / (params.bodyMass() * GYRATION * GYRATION);
+        double stiffness = weight * params.tiltRock() + params.tiltRighting() * params.tiltRighting();
+        double rest = stiffness > 0 ? weight * (state.overhang - params.tiltRock() * slope) / stiffness : 0;
+        double omega = sqrt(stiffness), decay = exp(-omega * dt);
+        double offset = state.tilt - rest, grow = state.tiltSpeed + omega * offset;
+        double tilt = clamp(rest + (offset + grow * dt) * decay, -MAX_TILT, MAX_TILT);
+        double speed = (state.tiltSpeed - omega * grow * dt) * decay;
+        if (tilt == state.tilt) {
+            state.tiltSpeed = speed;
+            return;
+        }
+        // The head is a mass of its own: it keeps its place and its speed while the shoulder moves away under
+        // the shaft. Where that would take the shaft outside its travel the head follows sideways instead,
+        // which lifts no weight, so leaning never adds energy.
+        double headU = state.headU(), headV = state.headV();
+        double relU = state.extensionSpeed * cos(state.angle) - state.omega * state.length * sin(state.angle);
+        double relV = state.extensionSpeed * sin(state.angle) + state.omega * state.length * cos(state.angle);
+        double shoulder = state.u + SHOULDER * sin(tilt), up = state.headRelV();
+        double reach = clamp(hypot(headU - shoulder, up), MIN, MAX);
+        double side = copySign(sqrt(max(0, reach * reach - up * up)), headU - shoulder);
+        for (Box box : terrain) {
+            if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) continue;
+            boolean right = shoulder + side > headU;
+            double room = right ? box.left() - (headU + HEAD) : headU - HEAD - box.right();
+            if (room >= -1e-7 && room < abs(shoulder + side - headU)) {
+                // A block beside the head is in its way, so the shaft cannot follow the shoulder: the pot
+                // stays as it is.
+                state.tiltSpeed = 0;
+                return;
+            }
+        }
+        state.tilt = tilt;
+        state.tiltSpeed = speed;
+        state.setHeadOffset(side, up);
+        state.extensionSpeed = relU * cos(state.angle) + relV * sin(state.angle);
+        state.omega = (relV * cos(state.angle) - relU * sin(state.angle)) / state.length;
     }
 
     private static double smoothstep(double x) {
@@ -109,15 +168,15 @@ public final class HammerPhysics {
 
     public static void fitToPlane(PotPhysicsState state, CollisionWorld world) {
         var terrain = world.slice(state);
-        double y = state.v + SHOULDER;
+        double x = state.u + state.shoulderU(), y = state.v + SHOULDER;
         double oldRelU = state.headRelU(), oldRelV = state.headRelV();
-        if (!headBlocked(terrain, state.u + oldRelU, y + oldRelV)) return;
+        if (!headBlocked(terrain, x + oldRelU, y + oldRelV)) return;
         for (int i = 0; i < 16; i++) {
             double angle = state.angle + ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * PI / 8;
             double dx = cos(angle), dy = sin(angle);
             for (double r = clamp(state.length, MIN, MAX); r >= MIN; r = max(MIN, r - .05)) {
                 double nu = dx * r, nv = dy * r;
-                if (!headBlocked(terrain, state.u + nu, y + nv)) {
+                if (!headBlocked(terrain, x + nu, y + nv)) {
                     state.setHeadOffset(nu, nv);
                     state.extensionSpeed = 0;
                     state.omega = 0;

@@ -52,7 +52,7 @@ public final class PotEntity extends Entity {
     }
 
     private final PotSyncQueue syncQueue = new PotSyncQueue();
-    private float previousAngle, renderAngle, previousLength = 1, renderLength = 1;
+    private float previousAngle, renderAngle, previousLength = 1, renderLength = 1, previousTilt, renderTilt;
     private long lastStrike = -100, lastScrape = -100, lastLanding = -100;
     private Vec3 destination;
     private int lerpSteps;
@@ -73,12 +73,16 @@ public final class PotEntity extends Entity {
     public float planeYaw() { return prediction == null ? entityData.get(YAW) : prediction.yaw(); }
     public float angle() { return prediction == null ? entityData.get(ANGLE) : prediction.angle(); }
     public float length() { return prediction == null ? entityData.get(LENGTH) : prediction.length(); }
+    // The lean rides on the entity's own pitch, in degrees: every copy of the mod already receives that, and
+    // an older one ignores it, where a new synced field would break its connection.
+    public float tilt() { return prediction == null ? (float) Math.toRadians(getXRot()) : prediction.tilt(); }
     public int shake() { return entityData.get(SHAKE); }
     public int generation() { return entityData.get(GENERATION); }
 
     public void snapRenderPose() {
         previousAngle = renderAngle = angle();
         previousLength = renderLength = length();
+        previousTilt = renderTilt = tilt();
     }
 
     public float angle(float partial) {
@@ -86,18 +90,21 @@ public final class PotEntity extends Entity {
     }
 
     public float length(float partial) { return Mth.lerp(partial, previousLength, renderLength); }
+    public float tilt(float partial) { return Mth.lerp(partial, previousTilt, renderTilt); }
 
     public State snapshot() {
         float clampedLen = Mth.clamp(length(), (float) dev.marulabs.gettingoverit.physics.PotPhysicsState.MIN,
                 (float) dev.marulabs.gettingoverit.physics.PotPhysicsState.MAX);
         float clampedAng = Mth.clamp(angle(), -(float) Math.PI, (float) Math.PI);
         return new State(getX(), getY(), getZ(), planeYaw(), clampedAng, clampedLen,
-                entityData.get(TARGET_U), entityData.get(TARGET_V), 0, 0);
+                entityData.get(TARGET_U), entityData.get(TARGET_V), 0, 0, 0, 0, tilt());
     }
 
     @Override protected void addAdditionalSaveData(CompoundTag tag) { tag.putFloat("PlaneYaw", planeYaw()); }
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
         setPlane((float) dev.marulabs.gettingoverit.physics.PotPhysicsState.normalizeYaw(tag.getFloat("PlaneYaw")));
+        // A pot saved while someone rode it leaning would otherwise stand empty at that lean.
+        setXRot(0);
     }
 
     @Override public boolean isPickable() { return !isRemoved(); }
@@ -114,6 +121,7 @@ public final class PotEntity extends Entity {
         super.removePassenger(passenger);
         prediction = null;
         if (!level().isClientSide) {
+            setXRot(0);
             syncQueue.reset();
             entityData.set(GENERATION, syncQueue.generation());
         }
@@ -150,6 +158,7 @@ public final class PotEntity extends Entity {
         if (!localDriver()) {
             destination = new Vec3(x, y, z);
             lerpSteps = Math.max(1, steps);
+            setXRot(pitch);
         }
     }
 
@@ -182,9 +191,11 @@ public final class PotEntity extends Entity {
             }
             previousAngle = renderAngle;
             previousLength = renderLength;
+            previousTilt = renderTilt;
             if (lerpSteps > 0) setPos(position().lerp(destination, 1.0 / lerpSteps--));
             renderAngle = angle();
             renderLength = length();
+            renderTilt = tilt();
             if (tickCount <= 1) snapRenderPose();
             return;
         }
@@ -206,7 +217,8 @@ public final class PotEntity extends Entity {
 
     private void sendCorrection(ServerPlayer player, int gen) {
         entityData.set(GENERATION, gen);
-        ServerPlayNetworking.send(player, new PotCorrection(new PotStateSyncC2SPayload(getId(), gen, snapshot(), false)));
+        ServerPlayNetworking.send(player, new PotCorrection(new PotStateSyncC2SPayload(getId(), gen, snapshot(),
+                PotStateSyncC2SPayload.Layout.PLAIN)));
     }
 
     private boolean simulate(ServerPlayer player, State state) {
@@ -218,6 +230,7 @@ public final class PotEntity extends Entity {
         entityData.set(LENGTH, state.length());
         entityData.set(TARGET_U, state.targetU());
         entityData.set(TARGET_V, state.targetV());
+        setXRot((float) Math.toDegrees(state.tilt()));
         effects(player, state);
         return true;
     }
@@ -263,7 +276,8 @@ public final class PotEntity extends Entity {
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
             if (state.impact() >= STRIKE) lastStrike = tickCount;
             else lastScrape = tickCount;
-            double reach = length() * Math.cos(angle()), yaw = Math.toRadians(planeYaw());
+            double reach = PotPhysicsState.SHOULDER * Math.sin(tilt()) + length() * Math.cos(angle());
+            double yaw = Math.toRadians(planeYaw());
             headEffect(driver, getX() + reach * Math.cos(yaw), getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle()),
                     getZ() + reach * Math.sin(yaw), state.impact(), state.block());
         }

@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record PotCorrection(PotStateSyncC2SPayload snapshot) implements CustomPacketPayload {
     public static final Type<PotCorrection> TYPE = new Type<>(GettingOverIt.id("correction"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PotCorrection> CODEC =
-            PotStateSyncC2SPayload.CODEC.map(PotCorrection::new, PotCorrection::snapshot);
+            PotStateSyncC2SPayload.Layout.PLAIN.codec.map(PotCorrection::new, PotCorrection::snapshot);
 
     @Override public Type<PotCorrection> type() { return TYPE; }
 }

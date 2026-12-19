@@ -98,10 +98,15 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         pose.mulPose(Axis.YP.rotationDegrees(-pot.planeYaw()));
         if (pot.shake() > 0)
             pose.mulPose(Axis.ZP.rotation((float) Math.sin(pot.shake() - partial) * pot.shake() * .008f));
+        float tilt = pot.tilt(partial);
+        pose.pushPose();
+        pose.mulPose(Axis.ZP.rotation(-tilt));
         renderLathedCauldron(pose.last(), vertices, light);
+        pose.popPose();
         if (pot.isVehicle()) {
             float len = pot.length(partial);
-            pose.translate(0, PotPhysicsState.SHOULDER, 0);
+            // Where the physics has the shoulder: to the side by the lean, at its upright height.
+            pose.translate(PotPhysicsState.SHOULDER * Math.sin(tilt), PotPhysicsState.SHOULDER, 0);
             pose.mulPose(Axis.ZP.rotation(pot.angle(partial)));
             grip.render(pose, vertices, light, OverlayTexture.NO_OVERLAY);
             pose.pushPose();

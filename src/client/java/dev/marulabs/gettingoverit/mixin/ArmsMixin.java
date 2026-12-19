@@ -10,9 +10,13 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(HumanoidModel.class)
 abstract class ArmsMixin {
+    @Shadow @Final public ModelPart head;
+    @Shadow @Final public ModelPart hat;
+    @Shadow @Final public ModelPart body;
     @Shadow @Final public ModelPart leftArm;
     @Shadow @Final public ModelPart rightArm;
     @Shadow @Final public ModelPart leftLeg;
@@ -31,6 +35,33 @@ abstract class ArmsMixin {
             leftLeg.yRot = rightLeg.yRot = 0;
             leftLeg.zRot = rightLeg.zRot = 0;
             leftLeg.y = rightLeg.y = 8;
+            gettingoverit$lean(pot.tilt(age - entity.tickCount));
+        } else if (gettingoverit$leaning) {
+            // The model is shared by every player, and vanilla resets everything a lean moves but these.
+            gettingoverit$leaning = false;
+            for (ModelPart part : new ModelPart[]{head, body, leftLeg, rightLeg}) part.x = part.getInitialPose().x;
+            head.zRot = body.zRot = 0;
+            hat.copyFrom(head);
         }
+    }
+
+    @Unique private boolean gettingoverit$leaning;
+    // The middle of the pot's base in the model's units (sixteenths of a block, y down): the rider sits .18
+    // below the pot's origin and is drawn at 15/16 of its size.
+    @Unique private static final float BASE_Y = 16 * (1.501f - .18f / .9375f);
+
+    // Turns the whole rider about the pot's base, in the plane: the model's +x is the plane's +u.
+    @Unique private void gettingoverit$lean(float tilt) {
+        gettingoverit$leaning = tilt != 0;
+        float cos = (float) Math.cos(tilt), sin = (float) Math.sin(tilt);
+        for (ModelPart part : new ModelPart[]{head, body, leftArm, rightArm, leftLeg, rightLeg}) {
+            // Vanilla sets every height each frame but leaves these sideways places alone, so only the
+            // heights can be read back without the lean piling up.
+            float x = part.getInitialPose().x, y = part.y - BASE_Y;
+            part.x = x * cos - y * sin;
+            part.y = BASE_Y + x * sin + y * cos;
+            part.zRot = tilt;
+        }
+        hat.copyFrom(head);
     }
 }

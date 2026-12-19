@@ -30,16 +30,16 @@ public final class GettingOverIt implements ModInitializer {
             entries.accept(POT_ITEM);
             entries.accept(HAMMER);
         });
-        PayloadTypeRegistry.playC2S().register(PotStateSyncC2SPayload.TYPE, PotStateSyncC2SPayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(PotStateSyncC2SPayload.EFFECTS_TYPE, PotStateSyncC2SPayload.EFFECTS_CODEC);
+        for (var layout : PotStateSyncC2SPayload.Layout.values())
+            PayloadTypeRegistry.playC2S().register(layout.type, layout.codec);
         PayloadTypeRegistry.playC2S().register(PotDismountC2SPayload.TYPE, PotDismountC2SPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PotCorrection.TYPE, PotCorrection.CODEC);
         ServerPlayNetworking.PlayPayloadHandler<PotStateSyncC2SPayload> sync = (packet, context) -> {
             if (context.player().getVehicle() instanceof PotEntity pot && pot.getId() == packet.entityId())
                 pot.accept(context.player(), packet.generation(), packet.state());
         };
-        ServerPlayNetworking.registerGlobalReceiver(PotStateSyncC2SPayload.TYPE, sync);
-        ServerPlayNetworking.registerGlobalReceiver(PotStateSyncC2SPayload.EFFECTS_TYPE, sync);
+        for (var layout : PotStateSyncC2SPayload.Layout.values())
+            ServerPlayNetworking.registerGlobalReceiver(layout.type, sync);
         ServerPlayNetworking.registerGlobalReceiver(PotDismountC2SPayload.TYPE, (packet, context) -> {
             if (context.player().getVehicle() instanceof PotEntity pot && pot.getId() == packet.entityId()
                     && pot.getFirstPassenger() == context.player()) context.player().stopRiding();

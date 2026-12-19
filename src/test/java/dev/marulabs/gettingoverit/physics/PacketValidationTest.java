@@ -36,6 +36,14 @@ class PacketValidationTest {
         assertFalse(valid(new State(0,0,0,0,0,1,0,0,0,0,0,Float.NaN)));
     }
 
+    @Test void acceptsALeanOnlyAsFarAsThePotCanLean() {
+        float limit = (float) PotPhysicsState.MAX_TILT;
+        for (float tilt : new float[]{limit, -limit, 0})
+            assertTrue(valid(new State(0,0,0,0,0,1,0,0,0,0,0,0,tilt)));
+        for (float tilt : new float[]{Math.nextUp(limit), -Math.nextUp(limit), Float.NaN, Float.NEGATIVE_INFINITY})
+            assertFalse(valid(new State(0,0,0,0,0,1,0,0,0,0,0,0,tilt)));
+    }
+
     @Test void syncQueueDrainsJitterBurstAndDropsStaleGenerations() {
         var queue = new PotSyncQueue();
         var applied = new ArrayList<Double>();

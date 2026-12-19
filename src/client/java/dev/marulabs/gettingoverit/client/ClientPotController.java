@@ -101,7 +101,8 @@ public final class ClientPotController implements ClientModInitializer {
         float clampedAngle = Mth.clamp((float) state.angle, -(float) Math.PI, (float) Math.PI);
         return new State(state.x(), state.v, state.z(), (float) state.plane.yawDeg(),
                 clampedAngle, state.clampedLength(), (float) state.targetU, (float) state.targetV,
-                Mth.clamp(impact, 0f, 160f), Mth.clamp(scrape, 0f, 160f), block, Mth.clamp(potSpeed, 0f, 160f));
+                Mth.clamp(impact, 0f, 160f), Mth.clamp(scrape, 0f, 160f), block, Mth.clamp(potSpeed, 0f, 160f),
+                (float) state.tilt);
     }
 
     private static State capturePose() {
@@ -120,7 +121,7 @@ public final class ClientPotController implements ClientModInitializer {
                 Mth.lerp(alpha, a.length(), b.length()),
                 (float) state.targetU,
                 (float) state.targetV,
-                0, 0);
+                0, 0, 0, 0, Mth.lerp(alpha, a.tilt(), b.tilt()));
     }
 
     private static List<CollisionWorld.Box> frameSlice(Minecraft mc, PotEntity pot, PotPhysicsState target) {
@@ -143,6 +144,7 @@ public final class ClientPotController implements ClientModInitializer {
         state = new PotPhysicsState(data.x(), data.y(), data.z(), data.yaw());
         state.length = Mth.clamp(data.length(), PotPhysicsState.MIN, PotPhysicsState.MAX);
         state.angle = data.angle();
+        state.tilt = Mth.clamp(data.tilt(), -PotPhysicsState.MAX_TILT, PotPhysicsState.MAX_TILT);
         state.aim(data.targetU(), data.targetV());
         sliceValid = false;
         HammerPhysics.fitToPlane(state, collision(driven.level(), driven));
@@ -330,9 +332,12 @@ public final class ClientPotController implements ClientModInitializer {
             if (++substepsSinceSync >= HammerPhysics.STEPS) {
                 // The server sounds a strike in preference to a scrape, so the block goes with that choice.
                 int block = syncImpact >= PotEntity.STRIKE ? syncStrikeBlock : syncScrapeBlock;
+                var layout = PotStateSyncC2SPayload.Layout.PLAIN;
+                for (var newer : PotStateSyncC2SPayload.Layout.values()) {
+                    if (ClientPlayNetworking.canSend(newer.type)) layout = newer;
+                }
                 ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(), generation,
-                        capturePose(syncImpact, syncScrape, block, syncPot),
-                        ClientPlayNetworking.canSend(PotStateSyncC2SPayload.EFFECTS_TYPE)));
+                        capturePose(syncImpact, syncScrape, block, syncPot), layout));
                 substepsSinceSync = 0;
                 syncImpact = syncScrape = syncPot = 0;
                 syncStrikeBlock = syncScrapeBlock = 0;
@@ -356,7 +361,7 @@ public final class ClientPotController implements ClientModInitializer {
                 && sinceScrape >= PotEntity.SCRAPE_GAP * HammerPhysics.STEPS) {
             if (strike) sinceStrike = 0;
             else sinceScrape = 0;
-            double reach = state.headRelU();
+            double reach = state.shoulderU() + state.headRelU();
             pot.headEffect(mc.player, state.x() + reach * state.plane.ux(), state.headV(),
                     state.z() + reach * state.plane.uz(), strike ? hit.speed() : 0, strike ? hit.strikeBlock() : hit.scrapeBlock());
         }
@@ -398,8 +403,9 @@ public final class ClientPotController implements ClientModInitializer {
         var view = new PlaneBasis(yaw(partial));
         var eye = camera(driven, partial);
         var shoulder = driven.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
-        double rx = shoulder.x + state.targetU * state.plane.ux() - eye.x, ry = shoulder.y + state.targetV - eye.y;
-        double rz = shoulder.z + state.targetU * state.plane.uz() - eye.z;
+        double along = PotPhysicsState.SHOULDER * Math.sin(driven.tilt(partial)) + state.targetU;
+        double rx = shoulder.x + along * state.plane.ux() - eye.x, ry = shoulder.y + state.targetV - eye.y;
+        double rz = shoulder.z + along * state.plane.uz() - eye.z;
         double depth = -(rx * view.nx() + rz * view.nz());
         if (depth > .05) {
             double scale = cy / (depth * Math.tan(Math.toRadians(mc.options.fov().get()) * .5));

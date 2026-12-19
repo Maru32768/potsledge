@@ -4,9 +4,16 @@ public final class PacketValidation {
     public static final double MAX_STEP_DIST = HammerPhysics.MAX_POT_SPEED * .05 + .2;
     private static final double MAX_STEP_DIST_SQ = MAX_STEP_DIST * MAX_STEP_DIST;
 
-    // impact, scrape, block and potSpeed are the loudest of the synced substeps' HammerPhysics.Impact.
+    // impact, scrape, block and potSpeed are the loudest of the synced substeps' HammerPhysics.Impact; tilt is
+    // PotPhysicsState.tilt.
     public record State(double x, double y, double z, float yaw, float angle, float length,
-                        float targetU, float targetV, float impact, float scrape, int block, float potSpeed) {
+                        float targetU, float targetV, float impact, float scrape, int block, float potSpeed,
+                        float tilt) {
+        public State(double x, double y, double z, float yaw, float angle, float length,
+                     float targetU, float targetV, float impact, float scrape, int block, float potSpeed) {
+            this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, 0);
+        }
+
         public State(double x, double y, double z, float yaw, float angle, float length,
                      float targetU, float targetV, float impact, float scrape) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, 0, 0);
@@ -17,7 +24,8 @@ public final class PacketValidation {
         if (!driver || !Double.isFinite(s.x) || !Double.isFinite(s.y) || !Double.isFinite(s.z)
                 || !Float.isFinite(s.yaw) || !Float.isFinite(s.angle) || !Float.isFinite(s.length)
                 || !Float.isFinite(s.targetU) || !Float.isFinite(s.targetV)
-                || !Float.isFinite(s.impact) || !Float.isFinite(s.scrape) || !Float.isFinite(s.potSpeed)) return false;
+                || !Float.isFinite(s.impact) || !Float.isFinite(s.scrape) || !Float.isFinite(s.potSpeed)
+                || !Float.isFinite(s.tilt)) return false;
         double dx = s.x - x, dy = s.y - y, dz = s.z - z;
         double turn = Math.abs(Math.IEEEremainder(s.yaw - yaw, 360));
         PlaneBasis plane = new PlaneBasis(s.yaw);
@@ -29,6 +37,7 @@ public final class PacketValidation {
                 && s.length >= (float) PotPhysicsState.MIN && s.length <= (float) PotPhysicsState.MAX
                 && Math.hypot(s.targetU, s.targetV - PotPhysicsState.CONTROL_CENTER_V) <= PotPhysicsState.CONTROL + 1e-6
                 && s.impact >= 0 && s.impact <= 160 && s.scrape >= 0 && s.scrape <= 160
-                && s.potSpeed >= 0 && s.potSpeed <= 160 && s.block >= 0;
+                && s.potSpeed >= 0 && s.potSpeed <= 160 && s.block >= 0
+                && Math.abs(s.tilt) <= (float) PotPhysicsState.MAX_TILT;
     }
 }

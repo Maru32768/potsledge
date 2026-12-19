@@ -523,4 +523,82 @@ class AcceptanceTest {
         HammerPhysics.fitToPlane(s, ignored -> List.of(headWall));
         assertTrue(s.headU() < .35 - PotPhysicsState.HEAD + 1e-6 && s.length >= PotPhysicsState.MIN);
     }
+
+    // The pot stands with its middle a quarter of its width past the end of a block, the hammer held up.
+    private static final Box LEDGE = new Box(-10, -1, 0, 0, GRIP);
+
+    private static PotPhysicsState standingPastTheLedge() {
+        var st = new PotPhysicsState(0, 0, 0, 0);
+        st.u = PotPhysicsState.WIDTH / 4;
+        st.setHeadOffset(-.9, .9);
+        st.aim(st.headRelU(), st.headRelV());
+        return st;
+    }
+
+    @Test void potLeansOverTheEndOfABlockAndStaysThere() {
+        var st = standingPastTheLedge();
+        double headU = st.headU(), headV = st.headV(), steepest = 0;
+        idle(st, .3, List.of(LEDGE), P);
+        double early = Math.toDegrees(st.tilt);
+        assertTrue(early > 13 && early < 19, "leaned " + early + " degrees after 0.3 s");
+        for (int i = 0; i < steps(3); i++) {
+            HammerPhysics.substep(st, List.of(LEDGE), 0, 0, P);
+            steepest = Math.max(steepest, Math.toDegrees(st.tilt));
+        }
+        double settled = Math.toDegrees(st.tilt);
+        assertTrue(settled > 13 && settled < 19, "settled at " + settled + " degrees");
+        assertTrue(steepest < settled + .01, "rocked to " + steepest + " before settling at " + settled);
+        assertEquals(PotPhysicsState.WIDTH / 4, st.u, .01, "the pot slid");
+        assertEquals(0, st.v, 1e-6);
+        assertEquals(0, Math.hypot(st.headU() - headU, st.headV() - headV), .02, "the lean moved the hammer");
+    }
+
+    @Test void landingOnTheEndOfABlockDoesNotRockThePot() {
+        var st = standingPastTheLedge();
+        st.v = 2;
+        double steepest = 0;
+        for (int i = 0; i < steps(3); i++) {
+            HammerPhysics.substep(st, List.of(LEDGE), 0, 0, P);
+            steepest = Math.max(steepest, Math.toDegrees(st.tilt));
+        }
+        double settled = Math.toDegrees(st.tilt);
+        assertEquals(0, st.v, 1e-6);
+        assertTrue(settled > 13 && settled < 19, "settled at " + settled + " degrees");
+        assertTrue(steepest < settled + .01, "rocked to " + steepest + " before settling at " + settled);
+    }
+
+    @Test void potStandsUprightOnFlatGroundWhateverTheHammerDoes() {
+        var st = resting(1.0, HEAD_ON_FLOOR);
+        for (int round = 0; round < 3; round++) {
+            stroke(st, 0, -415, .25, .5, List.of(STONE), RECORDED);
+            stroke(st, -600, 300, .15, .3, List.of(STONE), RECORDED);
+            stroke(st, 600, -300, .15, .3, List.of(STONE), RECORDED);
+            assertEquals(0, st.tilt, 0);
+        }
+    }
+
+    @Test void leaningPotStraightensOnceItIsInTheAir() {
+        var st = standingPastTheLedge();
+        idle(st, 2, List.of(LEDGE), P);
+        idle(st, .25, List.of(), P);
+        double early = Math.toDegrees(st.tilt);
+        assertTrue(early > 5, "already back to " + early + " degrees after 0.25 s");
+        idle(st, .35, List.of(), P);
+        assertTrue(Math.abs(Math.toDegrees(st.tilt)) < 2, "still at " + Math.toDegrees(st.tilt) + " degrees after 0.6 s");
+    }
+
+    @Test void swingingTheHammerInTheAirDoesNotTiltThePot() {
+        var st = new PotPhysicsState(0, 40, 0, 0);
+        st.setHeadOffset(1.1, 1.1);
+        st.aim(1.1, 1.1);
+        for (int round = 0; round < 3; round++) {
+            for (double counts : new double[]{-600, 600}) {
+                int moving = steps(.15);
+                for (int i = 0; i < moving; i++) {
+                    HammerPhysics.substep(st, List.of(), counts / moving, 0, RECORDED);
+                    assertTrue(Math.abs(Math.toDegrees(st.tilt)) <= 2, "tilted " + Math.toDegrees(st.tilt));
+                }
+            }
+        }
+    }
 }

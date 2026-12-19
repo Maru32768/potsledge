@@ -491,4 +491,43 @@ class HammerPhysicsTest {
             }
         }
     }
+
+    // Terrain has no sloped faces yet, so the slope enters the lean only here: the pot's weight on a face
+    // that rises 23 degrees toward +u settles it leaning downhill, by less than the slope.
+    @Test void aSlopeUnderThePotLeansItDownhill() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.load = (P.bodyMass() + 1) * P.gravity();
+        for (int i = 0; i < Math.round(3 / STEP_DT); i++) HammerPhysics.lean(s, Math.toRadians(23), List.of(), P, STEP_DT);
+        double settled = Math.toDegrees(s.tilt);
+        assertTrue(settled < -16 && settled > -18, "settled at " + settled + " degrees");
+        assertEquals(0, s.tiltSpeed, 1e-9);
+    }
+
+    // Seen from the side the plane turned to, a lean along the old plane is foreshortened like the velocity.
+    @Test void turningThePlaneKeepsOnlyTheLeanAlongIt() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.tilt = .3;
+        s.setPlaneYaw(60);
+        assertEquals(.15, s.tilt, 1e-12);
+        s.setPlaneYaw(240);
+        assertEquals(-.15, s.tilt, 1e-12);
+        s.setPlaneYaw(330);
+        assertEquals(0, s.tilt, 1e-12);
+    }
+
+    // The shoulder moves as the pot leans, and the shaft's travel must hold however far the head has to follow.
+    @Test void leaningKeepsTheShaftWithinItsTravel() {
+        var ledge = List.of(new Box(-10, -1, 0, 0, P.stoneFriction()));
+        for (double[] head : new double[][]{{MAX, 0}, {-MAX, 0}, {MIN, 0}, {-MIN, 0}, {0, MAX}, {0, -MIN}}) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.u = WIDTH / 4;
+            s.setHeadOffset(head[0], head[1]);
+            for (int i = 0; i < Math.round(1 / STEP_DT); i++) {
+                s.aim(s.headRelU(), s.headRelV());
+                HammerPhysics.substep(s, ledge, 0, 0, P);
+                assertTrue(s.length >= MIN - 1e-9 && s.length <= MAX + 1e-9, "length " + s.length + " at step " + i);
+            }
+            assertTrue(Math.toDegrees(s.tilt) > 13, "leaned only " + Math.toDegrees(s.tilt) + " degrees");
+        }
+    }
 }
