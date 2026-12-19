@@ -92,7 +92,8 @@ public final class ClientPotController implements ClientModInitializer {
                 generation = update.generation();
                 reset(update.state());
                 driven.applyClientFramePose(currSubstepPose, Minecraft.getInstance().player);
-                cameraLag.retarget(driven.getX(), driven.getY() + PotPhysicsState.SHOULDER, driven.getZ());
+                var shoulder = driven.shoulder(driven.position(), driven.tilt());
+                cameraLag.retarget(shoulder.x, shoulder.y, shoulder.z);
             }
         });
     }
@@ -243,7 +244,8 @@ public final class ClientPotController implements ClientModInitializer {
         sinceStrike = sinceScrape = sinceLanding = PotEntity.SCRAPE_GAP * HammerPhysics.STEPS;
         reset(pot.snapshot());
         pot.applyClientFramePose(currSubstepPose, mc.player);
-        cameraLag.snap(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ());
+        var shoulder = pot.shoulder(pot.position(), pot.tilt());
+        cameraLag.snap(shoulder.x, shoulder.y, shoulder.z);
         cameraPoint = new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z());
         lagReach = 1;
         mc.player.stopUsingItem();
@@ -296,19 +298,18 @@ public final class ClientPotController implements ClientModInitializer {
 
         int cardinal = turn;
         turn = 0;
-        double smoothDelta = 0;
+        double smoothTurn = 0;
         if (active()) {
             int zoomDir = (isPhysicalDown(mc, mc.options.keyDown) ? 1 : 0)
                     - (isPhysicalDown(mc, mc.options.keyUp) ? 1 : 0);
             if (zoomDir != 0) {
                 distance = Mth.clamp(distance * Math.exp(zoomDir * SMOOTH_ZOOM_RATE * dt), MIN_DISTANCE, MAX_DISTANCE);
             }
-            if (isPhysicalDown(mc, mc.options.keyLeft)) smoothDelta -= SMOOTH_TURN_DEG_PER_SEC * dt;
-            if (isPhysicalDown(mc, mc.options.keyRight)) smoothDelta += SMOOTH_TURN_DEG_PER_SEC * dt;
+            if (isPhysicalDown(mc, mc.options.keyLeft)) smoothTurn -= SMOOTH_TURN_DEG_PER_SEC;
+            if (isPhysicalDown(mc, mc.options.keyRight)) smoothTurn += SMOOTH_TURN_DEG_PER_SEC;
         }
-        if (active() && (cardinal != 0 || Math.abs(smoothDelta) > 1e-6)) {
-            if (cardinal != 0) state.snapCardinal(cardinal);
-            else state.rotateDegrees(smoothDelta);
+        if (active() && cardinal != 0) {
+            state.snapCardinal(cardinal);
             sliceValid = false;
             HammerPhysics.fitToPlane(state, s -> frameSlice(mc, pot, s));
             prevSubstepPose = currSubstepPose = capturePose();
@@ -332,6 +333,16 @@ public final class ClientPotController implements ClientModInitializer {
         PhysicsParams params = PhysicsConfigStore.current();
         for (int i = 0; i < steps; i++) {
             accumulator -= HammerPhysics.STEP_DT;
+            if (smoothTurn != 0) {
+                // A turn takes away the part of the speed and of the lean that points across the new plane,
+                // so it is made a substep at a time: slices as long as the frame would take a different
+                // amount at each frame rate.
+                state.rotateDegrees(smoothTurn * HammerPhysics.STEP_DT);
+                sliceValid = false;
+                HammerPhysics.fitToPlane(state, s -> frameSlice(mc, pot, s));
+                currSubstepPose = capturePose();
+                indicator = 20;
+            }
             prevSubstepPose = currSubstepPose;
             var hit = HammerPhysics.substep(state, frameSlice(mc, pot, state), stepMu, stepMv, params);
             effects(mc, pot, hit);
@@ -362,10 +373,9 @@ public final class ClientPotController implements ClientModInitializer {
 
         float alpha = Mth.clamp((float) (accumulator / HammerPhysics.STEP_DT), 0f, 1f);
         pot.applyClientFramePose(interpolatePose(prevSubstepPose, currSubstepPose, alpha), mc.player);
-        // Turning the plane keeps the shoulder where it is, so the lag carries on through it.
-        cameraLag.follow(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ(), params.cameraFollow(), dt,
-                MAX_LAG_PER_DISTANCE * distance);
-        var shoulder = new Vec3(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ());
+        // Turning the plane keeps an upright pot's shoulder where it is, so the lag carries on through it.
+        var shoulder = pot.shoulder(pot.position(), pot.tilt());
+        cameraLag.follow(shoulder.x, shoulder.y, shoulder.z, params.cameraFollow(), dt, MAX_LAG_PER_DISTANCE * distance);
         var lag = new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z()).subtract(shoulder);
         var view = new PlaneBasis(viewYaw);
         double want = clearReach(mc, shoulder, lag, new Vec3(view.nx() * distance, 0, view.nz() * distance));
@@ -433,7 +443,7 @@ public final class ClientPotController implements ClientModInitializer {
 
     public static Vec3 camera(PotEntity pot, float partial) {
         var plane = new PlaneBasis(yaw(partial));
-        var start = driven == pot ? cameraPoint : pot.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
+        var start = driven == pot ? cameraPoint : pot.shoulder(pot.getPosition(partial), pot.tilt(partial));
         return start.add(plane.nx() * distance, 0, plane.nz() * distance);
     }
 
@@ -443,8 +453,8 @@ public final class ClientPotController implements ClientModInitializer {
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
         // The camera trails the shoulder, so the cursor is projected from where it is in the world, as the
         // world itself was.
-        var shoulder = driven.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
-        double along = PotPhysicsState.SHOULDER * Math.sin(driven.tilt(partial)) + state.targetU;
+        var shoulder = driven.shoulder(driven.getPosition(partial), driven.tilt(partial));
+        double along = state.targetU;
         var clip = worldEye == null ? new Vector4f() : new Vector4f(
                 (float) (shoulder.x + along * state.plane.ux() - worldEye.x),
                 (float) (shoulder.y + state.targetV - worldEye.y),

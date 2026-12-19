@@ -530,4 +530,37 @@ class HammerPhysicsTest {
             assertTrue(Math.toDegrees(s.tilt) > 13, "leaned only " + Math.toDegrees(s.tilt) + " degrees");
         }
     }
+
+    // The head keeps its place while the shaft has travel left, so a wall it only touches is not in the way.
+    @Test void aWallTheHeadOnlyTouchesDoesNotHoldThePotUpright() {
+        var ledge = new Box(-10, -1, 0, 0, .8);
+        double[] leans = new double[2];
+        for (int walled = 0; walled < 2; walled++) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.u = .19;
+            s.setHeadOffset(1.67, 0);
+            s.aim(s.headRelU(), s.headRelV());
+            var terrain = walled == 0 ? List.of(ledge) : List.of(ledge, new Box(2, 1, 3, 2, .8));
+            assertEquals(2, s.headU() + HEAD, 1e-12);
+            for (int i = 0; i < 960; i++) HammerPhysics.substep(s, terrain, 0, 0, P);
+            leans[walled] = Math.toDegrees(s.tilt);
+        }
+        assertTrue(leans[0] > 13, "leaned only " + leans[0] + " degrees");
+        assertEquals(leans[0], leans[1], 1e-9);
+    }
+
+    @Test void aPotHeldAtItsLimitComesBackOnceThePushEnds() {
+        var loose = P.with("tiltRock", .1).with("tiltRighting", 1);
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.u = .33;
+        s.setHeadOffset(-.9, .9);
+        s.aim(s.headRelU(), s.headRelV());
+        for (int i = 0; i < 640; i++) HammerPhysics.substep(s, List.of(new Box(-10, -1, 0, 0, .8)), 0, 0, loose);
+        assertEquals(MAX_TILT, s.tilt);
+        assertEquals(0, s.tiltSpeed);
+        for (int i = 0; i < 320; i++) HammerPhysics.substep(s, List.of(), 0, 0, loose);
+        // A critically damped spring let go at rest: (1 + t) e^-t of the way out after t = 1. The base's
+        // load is a substep old, so the push lasts one substep into the air.
+        assertEquals(MAX_TILT * 2 / Math.E, s.tilt, .005);
+    }
 }

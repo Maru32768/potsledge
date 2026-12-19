@@ -50,7 +50,7 @@ abstract class ArmsMixin {
     // below the pot's origin and is drawn at 15/16 of its size.
     @Unique private static final float BASE_Y = 16 * (1.501f - .18f / .9375f);
 
-    // Turns the whole rider about the pot's base, in the plane: the model's +x is the plane's +u.
+    // Turns the rider about the pot's base, in the plane: the model's +x is the plane's +u.
     @Unique private void gettingoverit$lean(float tilt) {
         gettingoverit$leaning = tilt != 0;
         float cos = (float) Math.cos(tilt), sin = (float) Math.sin(tilt);
@@ -60,7 +60,8 @@ abstract class ArmsMixin {
             float x = part.getInitialPose().x, y = part.y - BASE_Y;
             part.x = x * cos - y * sin;
             part.y = BASE_Y + x * sin + y * cos;
-            part.zRot = tilt;
+            // The arms hold the shaft, which keeps its angle in the world: only their roots lean.
+            if (part != leftArm && part != rightArm) part.zRot = tilt;
         }
         hat.copyFrom(head);
     }

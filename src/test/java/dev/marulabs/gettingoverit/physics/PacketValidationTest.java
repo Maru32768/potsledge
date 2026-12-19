@@ -44,6 +44,25 @@ class PacketValidationTest {
             assertFalse(valid(new State(0,0,0,0,0,1,0,0,0,0,0,0,tilt)));
     }
 
+    // What vanilla does to a pitch on its way to another client: 256ths of a turn, rounded down.
+    private static float sent(float pitch) {
+        return (byte) Math.floor(pitch * 256f / 360f) * 360 / 256f;
+    }
+
+    @Test void theLeanSurvivesThePitchItTravelsIn() {
+        float limit = (float) PotPhysicsState.MAX_TILT, step = (float) Math.toRadians(360.0 / 256);
+        for (float tilt = -limit; tilt <= limit; tilt += .001f) {
+            float pitch = PacketValidation.pitchOf(tilt), seen = PacketValidation.tiltOf(sent(pitch));
+            assertEquals(pitch, sent(pitch), "pitch for " + tilt);
+            assertTrue(Math.abs(seen) <= limit, "seen " + seen);
+            assertEquals(tilt, seen, step / 2 + 1e-6);
+        }
+        for (float upright : new float[]{-.012f, -1e-6f, 0, .012f})
+            assertEquals(0, PacketValidation.tiltOf(sent(PacketValidation.pitchOf(upright))));
+        assertEquals(-limit, PacketValidation.tiltOf(sent(PacketValidation.pitchOf(-limit))));
+        assertEquals(limit, PacketValidation.tiltOf(sent(PacketValidation.pitchOf(limit))));
+    }
+
     @Test void syncQueueDrainsJitterBurstAndDropsStaleGenerations() {
         var queue = new PotSyncQueue();
         var applied = new ArrayList<Double>();

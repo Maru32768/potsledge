@@ -130,6 +130,8 @@ public final class HammerPhysics {
         double offset = state.tilt - rest, grow = state.tiltSpeed + omega * offset;
         double tilt = clamp(rest + (offset + grow * dt) * decay, -MAX_TILT, MAX_TILT);
         double speed = (state.tiltSpeed - omega * grow * dt) * decay;
+        // Held at the limit, the pot has stopped: speed kept there would hold it over after the push ends.
+        if (abs(tilt) == MAX_TILT && speed * tilt > 0) speed = 0;
         if (tilt == state.tilt) {
             state.tiltSpeed = speed;
             return;
@@ -141,17 +143,21 @@ public final class HammerPhysics {
         double relU = state.extensionSpeed * cos(state.angle) - state.omega * state.length * sin(state.angle);
         double relV = state.extensionSpeed * sin(state.angle) + state.omega * state.length * cos(state.angle);
         double shoulder = state.u + SHOULDER * sin(tilt), up = state.headRelV();
-        double reach = clamp(hypot(headU - shoulder, up), MIN, MAX);
-        double side = copySign(sqrt(max(0, reach * reach - up * up)), headU - shoulder);
-        for (Box box : terrain) {
-            if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) continue;
-            boolean right = shoulder + side > headU;
-            double room = right ? box.left() - (headU + HEAD) : headU - HEAD - box.right();
-            if (room >= -1e-7 && room < abs(shoulder + side - headU)) {
-                // A block beside the head is in its way, so the shaft cannot follow the shoulder: the pot
-                // stays as it is.
-                state.tiltSpeed = 0;
-                return;
+        double side = headU - shoulder, reach = hypot(side, up);
+        // Only a head that has to move can run into a block; one that stays may be touching a wall.
+        if (reach < MIN || reach > MAX) {
+            reach = clamp(reach, MIN, MAX);
+            side = copySign(sqrt(max(0, reach * reach - up * up)), side);
+            for (Box box : terrain) {
+                if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) continue;
+                boolean right = shoulder + side > headU;
+                double room = right ? box.left() - (headU + HEAD) : headU - HEAD - box.right();
+                if (room >= -1e-7 && room < abs(shoulder + side - headU)) {
+                    // A block beside the head is in its way, so the shaft cannot follow the shoulder: the
+                    // pot stays as it is.
+                    state.tiltSpeed = 0;
+                    return;
+                }
             }
         }
         state.tilt = tilt;

@@ -73,9 +73,15 @@ public final class PotEntity extends Entity {
     public float planeYaw() { return prediction == null ? entityData.get(YAW) : prediction.yaw(); }
     public float angle() { return prediction == null ? entityData.get(ANGLE) : prediction.angle(); }
     public float length() { return prediction == null ? entityData.get(LENGTH) : prediction.length(); }
-    // The lean rides on the entity's own pitch, in degrees: every copy of the mod already receives that, and
-    // an older one ignores it, where a new synced field would break its connection.
-    public float tilt() { return prediction == null ? (float) Math.toRadians(getXRot()) : prediction.tilt(); }
+    // The lean rides on the entity's own pitch: every copy of the mod already receives that, and an older
+    // one ignores it, where a new synced field would break its connection.
+    public float tilt() { return prediction == null ? PacketValidation.tiltOf(getXRot()) : prediction.tilt(); }
+
+    // The hammer's pivot above a pot standing at base, which a leaning pot carries to one side.
+    public Vec3 shoulder(Vec3 base, float tilt) {
+        double side = PotPhysicsState.SHOULDER * Math.sin(tilt), yaw = Math.toRadians(planeYaw());
+        return base.add(side * Math.cos(yaw), PotPhysicsState.SHOULDER, side * Math.sin(yaw));
+    }
     public int shake() { return entityData.get(SHAKE); }
     public int generation() { return entityData.get(GENERATION); }
 
@@ -230,7 +236,7 @@ public final class PotEntity extends Entity {
         entityData.set(LENGTH, state.length());
         entityData.set(TARGET_U, state.targetU());
         entityData.set(TARGET_V, state.targetV());
-        setXRot((float) Math.toDegrees(state.tilt()));
+        setXRot(PacketValidation.pitchOf(state.tilt()));
         effects(player, state);
         return true;
     }
@@ -276,7 +282,7 @@ public final class PotEntity extends Entity {
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
             if (state.impact() >= STRIKE) lastStrike = tickCount;
             else lastScrape = tickCount;
-            double reach = PotPhysicsState.SHOULDER * Math.sin(tilt()) + length() * Math.cos(angle());
+            double reach = PotPhysicsState.SHOULDER * Math.sin(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
             headEffect(driver, getX() + reach * Math.cos(yaw), getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle()),
                     getZ() + reach * Math.sin(yaw), state.impact(), state.block());

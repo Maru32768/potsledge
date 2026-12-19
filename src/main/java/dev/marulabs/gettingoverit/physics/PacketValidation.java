@@ -40,4 +40,16 @@ public final class PacketValidation {
                 && s.potSpeed >= 0 && s.potSpeed <= 160 && s.block >= 0
                 && Math.abs(s.tilt) <= (float) PotPhysicsState.MAX_TILT;
     }
+
+    // The lean reaches other viewers as the entity's pitch, which vanilla sends in 256ths of a turn, rounded
+    // down. A pitch already on that grid arrives as it left, so a pot that has come upright from the far
+    // side reads as upright and not as one step short of it.
+    public static float pitchOf(float tilt) {
+        return Math.round(Math.toDegrees(tilt) * 256 / 360) * (360f / 256);
+    }
+
+    public static float tiltOf(float pitch) {
+        float limit = (float) PotPhysicsState.MAX_TILT;
+        return Math.clamp((float) Math.toRadians(pitch), -limit, limit);
+    }
 }
