@@ -1,14 +1,15 @@
 ; The demo course, as side views looking north: east is to the right.
 ;
 ;   <character> <block>   the block a character stands for. "." and " " leave the world as it is.
-;   @ <x> <y>             a view of the lane the pot climbs in, three blocks deep. Its bottom-left block is x
-;                         blocks east of the course's west end and y blocks above the ground. A later view goes
-;                         over an earlier one.
+;   @ <x> <y>             a view of the lane the pot climbs in, three blocks deep. Its bottom-left block is
+;                         at the world's x and y blocks above the ground. A later view goes over an earlier one.
 ;   @ <x> <y> <z0> <z1>   a view that fills the blocks from z0 to z1 instead. The lane is 0 to 2 and the pot
 ;                         touches only 1, so 0 holds what hangs on the rock and negative rows are the rock behind.
 ;   |....|                a row of a view, top row first.
-;   start <x> <y>         where the pot stands at the beginning.
+;   start <x> <y>         where the pot stands at the beginning, by the same x and y.
 ;   goal <x> <y>          where the pot stands at the end.
+;
+; Grass under another block turns to dirt in the game, so draw dirt there.
 
 G minecraft:grass_block
 D minecraft:dirt
@@ -475,12 +476,12 @@ goal 41 55
 |...........................................................CCCCCCCC|
 |.........................................................CCCCCCCCCC|
 |.............................................."..ll.y."..CCCCCCCCCC|
-|............................................/GGGGGGGGGGGGCCCCCCCCCC|
+|............................................/GGGGDDGGGGGGCCCCCCCCCC|
 |.........................................../CSSSSSSSSSSSSCCCCCCCCCC|
 |..................................".....r./CCSSSSSSSSSSSSCCCCCCCCCC|
-|............................MM...GGGGooGGGGGGSSSSSSSSSSSSMMMMCCCCCC|
+|............................MM...GGGGooGGGDDDSSSSSSSSSSSSMMMMCCCCCC|
 |......................"r.C".MM.y.DDDDooDDDDDDSSSSSSSSSSSSMMMMCCCCCC|
-|..........HH...LLL...GGGGGGGGGGGGSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
+|..........HH...LLL...GGGGDGGDDGGGSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
 |"r.."HHy"HHHr"LLLLLy"DDDDDDDDDDDDSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
 
 ; Torches on the face.

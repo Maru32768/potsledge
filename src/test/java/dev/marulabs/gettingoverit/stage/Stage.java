@@ -5,8 +5,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 // The demo course of demo/stage.txt, which explains the format: side views drawn in characters.
 public record Stage(Map<Character, String> legend, List<View> views, int[] start, int[] goal) {
@@ -14,8 +16,8 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
     public static final int GROUND = -60, LANE = 3;
     private static final int FILL_LIMIT = 32768;
 
-    // rows run from the bottom up. The bottom-left block is x east of the course's west end and y above the
-    // ground, and each character fills the blocks from z0 to z1: the lane is 0 to LANE - 1, north of it is below 0.
+    // rows run from the bottom up. The bottom-left block is at the world's x and y blocks above the ground, and
+    // each character fills the blocks from z0 to z1: the lane is 0 to LANE - 1, north of it is below 0.
     public record View(int x, int y, int z0, int z1, List<String> rows) {}
 
     public static Stage parse(List<String> lines) {
@@ -38,8 +40,8 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                 } else if (word[0].equals("@")) {
                     rows = new ArrayList<>();
                     boolean lane = word.length == 3;
-                    views.add(new View(Integer.parseInt(word[1]), Integer.parseInt(word[2]),
-                            lane ? 0 : Integer.parseInt(word[3]), lane ? LANE - 1 : Integer.parseInt(word[4]), rows));
+                    int z0 = lane ? 0 : Integer.parseInt(word[3]), z1 = lane ? LANE - 1 : Integer.parseInt(word[4]);
+                    views.add(new View(Integer.parseInt(word[1]), Integer.parseInt(word[2]), Math.min(z0, z1), Math.max(z0, z1), rows));
                 } else if (word[0].equals("start")) start = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
                 else if (word[0].equals("goal")) goal = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
                 else if (word[0].length() == 1 && word.length == 2 && !"|@;. ".contains(word[0])) legend.put(word[0].charAt(0), word[1]);
@@ -53,7 +55,8 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
     }
 
     // The blocks by {x, y} in the lane's middle row, the only one a pot standing there touches, as they stand
-    // once every view has been placed over the ones before it.
+    // once every view has been placed over the ones before it. Air that a view draws stays in: below the
+    // ground it is a hole.
     public Map<List<Integer>, String> lane() {
         var blocks = new LinkedHashMap<List<Integer>, String>();
         for (var view : views) {
@@ -64,11 +67,10 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                     if (legend.containsKey(row.charAt(c))) blocks.put(List.of(view.x + c, view.y + r), legend.get(row.charAt(c)));
             }
         }
-        blocks.values().removeIf(block -> block.equals("minecraft:air"));
         return blocks;
     }
 
-    // The commands that put the course into the world: one fill for each run of a block along a row.
+    // The commands that put the course into the world: a fill for each run of a block along a row.
     public List<String> fills() {
         var fills = new ArrayList<String>();
         for (var view : views) {
@@ -77,13 +79,30 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                 for (int c = 0, from = 0; c < row.length(); c++) {
                     if (row.charAt(c) == row.charAt(from)) continue;
                     String block = legend.get(row.charAt(from));
-                    if (block != null) fills.add("fill %d %d %d %d %d %d %s".formatted(view.x + from, GROUND + view.y + r,
-                            view.z0, view.x + c - 1, GROUND + view.y + r, view.z1, block));
+                    if (block != null) fill(fills, view.x + from, GROUND + view.y + r, view.z0, view.x + c - 1, GROUND + view.y + r, view.z1, block);
                     from = c;
                 }
             }
         }
         return fills;
+    }
+
+    // The game refuses a fill of more than FILL_LIMIT blocks, so a larger box goes in as the halves of its
+    // longest side.
+    private static void fill(List<String> fills, int x0, int y0, int z0, int x1, int y1, int z1, String block) {
+        int dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        if (dx < 0 || dy < 0 || dz < 0) return;
+        if ((dx + 1L) * (dy + 1) * (dz + 1) <= FILL_LIMIT) fills.add("fill %d %d %d %d %d %d %s".formatted(x0, y0, z0, x1, y1, z1, block));
+        else if (dx >= dy && dx >= dz) {
+            fill(fills, x0, y0, z0, x0 + dx / 2, y1, z1, block);
+            fill(fills, x0 + dx / 2 + 1, y0, z0, x1, y1, z1, block);
+        } else if (dy >= dz) {
+            fill(fills, x0, y0, z0, x1, y0 + dy / 2, z1, block);
+            fill(fills, x0, y0 + dy / 2 + 1, z0, x1, y1, z1, block);
+        } else {
+            fill(fills, x0, y0, z0, x1, y1, z0 + dz / 2, block);
+            fill(fills, x0, y0, z0 + dz / 2 + 1, x1, y1, z1, block);
+        }
     }
 
     // {x0, y0, z0, x1, y1, z1} around every view, in the world's coordinates.
@@ -100,54 +119,67 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
         return b;
     }
 
-    // The datapack's functions that need no knowledge of the game's blocks, by name. build is the one to call.
+    // The datapack's functions by name. build is the one to call, and join runs every tick.
     public Map<String, String> functions() {
         int[] b = bounds();
         var place = new ArrayList<String>();
         // shortcut: what a view dug below the ground stays dug after the view is gone; fill it back by hand.
-        int floor = Math.max(b[1], GROUND), slice = Math.max(1, FILL_LIMIT / ((b[4] - floor + 1) * (b[5] - b[2] + 1)));
-        for (int x = b[0]; x <= b[3]; x += slice)
-            place.add("fill %d %d %d %d %d %d air".formatted(x, floor, b[2], Math.min(x + slice - 1, b[3]), b[4], b[5]));
+        fill(place, b[0], Math.max(b[1], GROUND), b[2], b[3], b[4], b[5], "air");
         // Twice, so that whatever hangs from a block placed after it is there the second time.
         place.addAll(fills());
         place.addAll(fills());
-        place.add("kill @e[type=item]");
-        place.add("kill @e[type=getting-over-it-with-minecraft:pot]");
+        // Only inside the course: a pot or a dropped item anywhere else is not this function's to remove.
+        String inside = "x=%d,y=%d,z=%d,dx=%d,dy=%d,dz=%d".formatted(b[0], b[1], b[2], b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+        place.add("kill @e[type=item," + inside + "]");
+        place.add("kill @e[type=getting-over-it-with-minecraft:pot," + inside + "]");
         place.add("summon getting-over-it-with-minecraft:pot %s %d %s {PlaneYaw:0f}".formatted(start[0] + .5, GROUND + start[1], LANE * .5));
         place.add("tellraw @a \"The course is built.\"");
+        // On the flat ground south of the lane, where the camera stands, looking north at the pot.
+        String spawn = "%d %d %d 180".formatted(start[0], GROUND, LANE + 5);
         var build = List.of(
                 "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false",
                 "gamerule spawnRadius 0",
                 "time set 4000", "weather clear",
-                // The camera stands south of the lane, so the player starts there looking north at the pot.
-                "setworldspawn %d %d %d 180".formatted(start[0], GROUND + start[1], LANE + 5),
+                "setworldspawn " + spawn,
                 "forceload add %d %d %d %d".formatted(b[0], b[2], b[3], b[5]),
                 // Blocks cannot go into the chunks this just asked for until they are loaded.
                 "schedule function stage:place 2s");
-        // A first spawn ignores the angle of the world's spawn point, so the tick turns each player north once.
-        String spawn = "%s %d %s 180 0".formatted(start[0] + .5, GROUND + start[1], LANE + 5.5);
-        var join = List.of("tp @a[tag=!stage] " + spawn, "tag @a[tag=!stage] add stage");
+        // A first spawn ignores the angle of the world's spawn point, so each player is turned north once.
+        var join = List.of("tp @a[tag=!stage] " + spawn + " 0", "tag @a[tag=!stage] add stage");
         return Map.of("build", String.join("\n", build) + "\n", "place", String.join("\n", place) + "\n",
                 "join", String.join("\n", join) + "\n");
     }
 
-    // Writes the datapack: demo/stage.txt and the datapack's folder are the usual arguments.
+    // The function that names every block of the lane's middle row that is not the drawing's, an empty place
+    // that has a block included: such a block is not what StageTerrain measured. spelled gives a block with
+    // all its properties, so that one which took another shape from its neighbours is caught too.
+    public String check(UnaryOperator<String> spelled) {
+        var drawn = lane();
+        var cells = new LinkedHashSet<>(drawn.keySet());
+        int[] b = bounds();
+        for (int x = b[0]; x <= b[3]; x++)
+            for (int y = 0; y <= b[4] - GROUND; y++) cells.add(List.of(x, y));
+        var check = new StringBuilder();
+        for (var at : cells) check.append("execute unless block %d %d %d %s run say the course differs from its drawing at %d %d\n"
+                .formatted(at.get(0), GROUND + at.get(1), LANE / 2, spelled.apply(drawn.getOrDefault(at, "minecraft:air")), at.get(0), at.get(1)));
+        return check + "tellraw @a \"The course was checked against its drawing.\"\n";
+    }
+
+    // Writes the datapack: the drawing and the datapack's folder, both from the project's folder.
     public static void main(String[] args) throws IOException {
-        var stage = parse(Files.readAllLines(Path.of(args[0])));
+        // The game's registries open a log file wherever they start, so Gradle starts this away from the project.
+        Path root = Path.of(System.getProperty("stage.root", "."));
+        var stage = parse(Files.readAllLines(root.resolve(args[0])));
         var terrain = StageTerrain.of(stage);
-        Path pack = Path.of(args[1]), functions = pack.resolve("data/stage/function");
+        Path pack = root.resolve(args[1]), functions = pack.resolve("data/stage/function");
         Files.createDirectories(functions);
         Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\": {\"pack_format\": 48, \"description\": \"Pot & Sledge demo course\"}}\n");
         for (var function : stage.functions().entrySet())
             Files.writeString(functions.resolve(function.getKey() + ".mcfunction"), function.getValue());
+        Files.writeString(functions.resolve("check.mcfunction"), stage.check(terrain::spelled));
         Path tick = pack.resolve("data/minecraft/tags/function/tick.json");
         Files.createDirectories(tick.getParent());
         Files.writeString(tick, "{\"values\": [\"stage:join\"]}\n");
-        // A block that took another shape from its neighbours is not the one StageTerrain measured.
-        var check = new StringBuilder();
-        stage.lane().forEach((at, block) -> check.append("execute unless block %d %d %d %s run say the course differs from its drawing at %d %d\n"
-                .formatted(at.get(0), GROUND + at.get(1), LANE / 2, terrain.spelled(block), at.get(0), at.get(1))));
-        Files.writeString(functions.resolve("check.mcfunction"), check + "tellraw @a \"The course was checked against its drawing.\"\n");
         int[] b = stage.bounds();
         System.out.printf("%d fills from x %d..%d, y %d..%d into %s%n", stage.fills().size(), b[0], b[3], b[1], b[4], pack.toAbsolutePath());
     }

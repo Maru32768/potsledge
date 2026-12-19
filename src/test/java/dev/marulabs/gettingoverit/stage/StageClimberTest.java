@@ -2,6 +2,7 @@ package dev.marulabs.gettingoverit.stage;
 
 import dev.marulabs.gettingoverit.physics.CollisionWorld;
 import dev.marulabs.gettingoverit.physics.CollisionWorld.Box;
+import dev.marulabs.gettingoverit.physics.PotPhysicsState;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -9,12 +10,15 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StageClimberTest {
+    // Boxes are measured from where the pot starts, the middle of the block at x = 0.
     private static final Box FLOOR = new Box(-100, -1, 100, 0, .8);
 
+    private static PotPhysicsState start() { return new PotPhysicsState(.5, 0, 0, 0); }
+
     @Test void replaysPlainStrokesUpATwoBlockStep(@TempDir Path dir) throws Exception {
-        var boxes = List.of(FLOOR, new Box(2, 0, 30, 2, .8));
+        var boxes = List.of(FLOOR, new Box(1.5, 0, 29.5, 2, .8));
         CollisionWorld world = s -> boxes;
-        var climber = new StageClimber(new int[] {0, 0}, new int[] {3, 2}, 1);
+        var climber = new StageClimber(StageClimberTest::start, new int[] {3, 2}, 0, 1);
         var result = climber.search(world, 4096);
         assertTrue(result.reached());
         for (var move : result.route()) {
@@ -30,7 +34,7 @@ class StageClimberTest {
 
     @Test void givesUpInsideAClosedBox() throws Exception {
         var box = List.of(FLOOR, new Box(-3, 0, -2, 3, .8), new Box(3, 0, 4, 3, .8), new Box(-3, 3, 4, 4, .8));
-        var climber = new StageClimber(new int[] {0, 0}, new int[] {0, 4}, 1);
+        var climber = new StageClimber(StageClimberTest::start, new int[] {0, 4}, 0, 1);
         var result = climber.search(s -> box, 64);
         assertFalse(result.reached());
         assertEquals(64, result.trials());
