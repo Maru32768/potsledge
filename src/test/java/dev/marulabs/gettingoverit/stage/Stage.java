@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,18 +12,30 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 // The demo course of demo/stage.txt, which explains the format: side views drawn in characters.
-public record Stage(Map<Character, String> legend, List<View> views, int[] start, int[] goal) {
+public record Stage(Map<Character, String> legend, List<View> views, int[] start, int[] goal, List<Turn> turns) {
     // The first row of air above a default flat world, and how many blocks deep the lane the pot climbs in is.
     public static final int GROUND = -60, LANE = 3;
     private static final int FILL_LIMIT = 32768;
 
     // rows run from the bottom up. The bottom-left block is at the world's x and y blocks above the ground, and
-    // each character fills the blocks from z0 to z1: the lane is 0 to LANE - 1, north of it is below 0.
-    public record View(int x, int y, int z0, int z1, List<String> rows) {}
+    // each character fills the blocks from z0 to z1: the lane is 0 to LANE - 1, north of it is below 0. In a
+    // view that looks east, x and z change places: a row runs south from z, and a character fills x0 to x1.
+    public record View(boolean east, int along, int y, int across0, int across1, List<String> rows) {
+        // {x0, z0, x1, z1} of a row's columns from one to another.
+        int[] box(int from, int to) {
+            return east ? new int[] {across0, along + from, across1, along + to} : new int[] {along + from, across0, along + to, across1};
+        }
+
+        int width() { return rows.stream().mapToInt(String::length).max().orElse(0); }
+    }
+
+    // The block column the pot comes to rest in, y blocks above the ground, and the yaw its plane takes there.
+    public record Turn(int x, int y, int z, int yaw) {}
 
     public static Stage parse(List<String> lines) {
         var legend = new LinkedHashMap<Character, String>();
         var views = new ArrayList<View>();
+        var turns = new ArrayList<Turn>();
         int[] start = null, goal = null;
         List<String> rows = null;
         for (int i = 0; i < lines.size(); i++) {
@@ -37,11 +50,13 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                         if (c != '.' && c != ' ' && !legend.containsKey(c)) throw new IllegalArgumentException("no block for '" + c + "'");
                     // The file reads top down.
                     rows.addFirst(row);
-                } else if (word[0].equals("@")) {
+                } else if (word[0].equals("@") || word[0].equals("@z")) {
                     rows = new ArrayList<>();
                     boolean lane = word.length == 3;
-                    int z0 = lane ? 0 : Integer.parseInt(word[3]), z1 = lane ? LANE - 1 : Integer.parseInt(word[4]);
-                    views.add(new View(Integer.parseInt(word[1]), Integer.parseInt(word[2]), Math.min(z0, z1), Math.max(z0, z1), rows));
+                    int a0 = lane ? 0 : Integer.parseInt(word[3]), a1 = lane ? LANE - 1 : Integer.parseInt(word[4]);
+                    views.add(new View(word[0].equals("@z"), Integer.parseInt(word[1]), Integer.parseInt(word[2]), Math.min(a0, a1), Math.max(a0, a1), rows));
+                } else if (word[0].equals("turn")) {
+                    turns.add(new Turn(Integer.parseInt(word[1]), Integer.parseInt(word[2]), Integer.parseInt(word[3]), Integer.parseInt(word[4])));
                 } else if (word[0].equals("start")) start = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
                 else if (word[0].equals("goal")) goal = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
                 else if (word[0].length() == 1 && word.length == 2 && !"|@;. ".contains(word[0])) legend.put(word[0].charAt(0), word[1]);
@@ -51,20 +66,23 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
             }
         }
         if (start == null || goal == null) throw new IllegalArgumentException("start and goal are both needed");
-        return new Stage(legend, views, start, goal);
+        return new Stage(legend, views, start, goal, turns);
     }
 
-    // The blocks by {x, y} in the lane's middle row, the only one a pot standing there touches, as they stand
-    // once every view has been placed over the ones before it. Air that a view draws stays in: below the
-    // ground it is a hole.
-    public Map<List<Integer>, String> lane() {
-        var blocks = new LinkedHashMap<List<Integer>, String>();
+    // The blocks by {x, y, z}, y above the ground, as they stand once every view has been placed over the ones
+    // before it. Air that a view draws stays in: below the ground it is a hole.
+    public Map<List<Integer>, String> blocks() {
+        var blocks = new HashMap<List<Integer>, String>();
         for (var view : views) {
-            if (view.z0 > LANE / 2 || view.z1 < LANE / 2) continue;
             for (int r = 0; r < view.rows.size(); r++) {
                 String row = view.rows.get(r);
-                for (int c = 0; c < row.length(); c++)
-                    if (legend.containsKey(row.charAt(c))) blocks.put(List.of(view.x + c, view.y + r), legend.get(row.charAt(c)));
+                for (int c = 0; c < row.length(); c++) {
+                    String block = legend.get(row.charAt(c));
+                    if (block == null) continue;
+                    int[] b = view.box(c, c);
+                    for (int x = b[0]; x <= b[2]; x++)
+                        for (int z = b[1]; z <= b[3]; z++) blocks.put(List.of(x, view.y + r, z), block);
+                }
             }
         }
         return blocks;
@@ -79,7 +97,8 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                 for (int c = 0, from = 0; c < row.length(); c++) {
                     if (row.charAt(c) == row.charAt(from)) continue;
                     String block = legend.get(row.charAt(from));
-                    if (block != null) fill(fills, view.x + from, GROUND + view.y + r, view.z0, view.x + c - 1, GROUND + view.y + r, view.z1, block);
+                    int[] b = view.box(from, c - 1);
+                    if (block != null) fill(fills, b[0], GROUND + view.y + r, b[1], b[2], GROUND + view.y + r, b[3], block);
                     from = c;
                 }
             }
@@ -109,8 +128,8 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
     public int[] bounds() {
         int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         for (var view : views) {
-            int width = view.rows.stream().mapToInt(String::length).max().orElse(0);
-            int[] low = {view.x, GROUND + view.y, view.z0}, high = {view.x + width - 1, GROUND + view.y + view.rows.size() - 1, view.z1};
+            int[] box = view.box(0, view.width() - 1);
+            int[] low = {box[0], GROUND + view.y, box[1]}, high = {box[2], GROUND + view.y + view.rows.size() - 1, box[3]};
             for (int i = 0; i < 3; i++) {
                 b[i] = Math.min(b[i], low[i]);
                 b[i + 3] = Math.max(b[i + 3], high[i]);
@@ -150,18 +169,28 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                 "join", String.join("\n", join) + "\n");
     }
 
-    // The function that names every block of the lane's middle row that is not the drawing's, an empty place
-    // that has a block included: such a block is not what StageTerrain measured. spelled gives a block with
-    // all its properties, so that one which took another shape from its neighbours is caught too.
+    // The function that names every block that is not the drawing's in the middle row of each lane, which is a
+    // view LANE blocks deep and the only row a pot in it touches. An empty place that has a block is named too:
+    // such a block is not what StageTerrain measured. spelled gives a block with all its properties, so that
+    // one which took another shape from its neighbours is caught as well.
     public String check(UnaryOperator<String> spelled) {
-        var drawn = lane();
-        var cells = new LinkedHashSet<>(drawn.keySet());
-        int[] b = bounds();
-        for (int x = b[0]; x <= b[3]; x++)
-            for (int y = 0; y <= b[4] - GROUND; y++) cells.add(List.of(x, y));
+        var drawn = blocks();
+        var cells = new LinkedHashSet<List<Integer>>();
+        for (var view : views) {
+            if (view.across1 - view.across0 != LANE - 1) continue;
+            for (int r = 0; r < view.rows.size(); r++) {
+                for (int c = 0; c < view.width(); c++) {
+                    int[] b = view.box(c, c);
+                    var cell = List.of((b[0] + b[2]) / 2, view.y + r, (b[1] + b[3]) / 2);
+                    // Below the ground an empty place of a view is the ground itself.
+                    if (view.y + r >= 0 || drawn.containsKey(cell)) cells.add(cell);
+                }
+            }
+        }
         var check = new StringBuilder();
-        for (var at : cells) check.append("execute unless block %d %d %d %s run say the course differs from its drawing at %d %d\n"
-                .formatted(at.get(0), GROUND + at.get(1), LANE / 2, spelled.apply(drawn.getOrDefault(at, "minecraft:air")), at.get(0), at.get(1)));
+        for (var at : cells) check.append("execute unless block %d %d %d %s run say the course differs from its drawing at %d %d %d\n"
+                .formatted(at.get(0), GROUND + at.get(1), at.get(2), spelled.apply(drawn.getOrDefault(at, "minecraft:air")),
+                        at.get(0), at.get(1), at.get(2)));
         return check + "tellraw @a \"The course was checked against its drawing.\"\n";
     }
 

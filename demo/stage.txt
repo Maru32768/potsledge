@@ -1,15 +1,23 @@
-; The demo course, as side views looking north: east is to the right.
+; The demo course, as side views. Most look north, with east to the right.
 ;
-;   <character> <block>   the block a character stands for. "." and " " leave the world as it is.
-;   @ <x> <y>             a view of the lane the pot climbs in, three blocks deep. Its bottom-left block is
-;                         at the world's x and y blocks above the ground. A later view goes over an earlier one.
-;   @ <x> <y> <z0> <z1>   a view that fills the blocks from z0 to z1 instead. The lane is 0 to 2 and the pot
-;                         touches only 1, so 0 holds what hangs on the rock and negative rows are the rock behind.
-;   |....|                a row of a view, top row first.
-;   start <x> <y>         where the pot stands at the beginning, by the same x and y.
-;   goal <x> <y>          where the pot stands at the end.
+;   <character> <block>    the block a character stands for. "." and " " leave the world as it is.
+;   @ <x> <y>              a view of the lane the pot starts in, three blocks deep. Its bottom-left block is
+;                          at the world's x and y blocks above the ground. A later view goes over an earlier one.
+;   @ <x> <y> <z0> <z1>    a view that fills the blocks from z0 to z1 instead. The lane is 0 to 2 and the pot
+;                          touches only 1, so 0 holds what hangs on the rock and negative rows are the rock behind.
+;   @z <z> <y> <x0> <x1>   a view that looks east, with south to the right. Its bottom-left block is at the
+;                          world's z, and it fills the blocks from x0 to x1.
+;   |....|                 a row of a view, top row first.
+;   start <x> <y>          where the pot stands at the beginning, by the same x and y, in the lane's middle row.
+;   turn <x> <y> <z> <yaw> where the route turns the pot's plane, in the order it comes to them: the block the
+;                          pot rests in, and the yaw its plane takes, 0 for east, 90 south, 180 west, -90 north.
+;                          Only climbStage reads these. A player turns by hand, anywhere on the pad.
+;   goal <x> <y>           where the pot stands at the end, in the lane's middle row.
 ;
-; Grass under another block turns to dirt in the game, so draw dirt there.
+; A view three blocks deep is a lane: a pot in it touches only its middle row, and stage:check compares that
+; row with the drawing, the empty places of the view included. So a lane's view reaches as high as the pot does.
+; Grass under another block turns to dirt in the game, so draw dirt there. A fence joins its neighbours in the
+; game, so spell out the sides it will join.
 
 G minecraft:grass_block
 D minecraft:dirt
@@ -57,9 +65,22 @@ t minecraft:torch
 r minecraft:poppy
 y minecraft:dandelion
 " minecraft:short_grass
+f minecraft:oak_fence[north=true,south=true]
+E minecraft:oak_fence[east=true,north=true,south=true]
+W minecraft:oak_fence[north=true,south=true,west=true]
+X minecraft:black_stained_glass
+= minecraft:chain[axis=z]
+n minecraft:oak_trapdoor[facing=west,half=top,open=true]
+O minecraft:waxed_chiseled_copper
+s minecraft:waxed_copper_trapdoor[facing=south,half=top,open=true]
+a minecraft:waxed_copper_trapdoor[facing=north,half=top,open=true]
+< minecraft:lightning_rod[facing=west]
 o minecraft:air
 
 start 3 0
+turn 22 48 1 90
+turn 22 49 13 0
+turn 41 53 13 -90
 goal 41 55
 
 ; The rock the course leans on, and the slices it falls away in to the north.
@@ -420,32 +441,38 @@ goal 41 55
 @ 53 15 -4 0
 |R|
 
-; The beacon behind the goal.
+; The beacon behind the goal, and a pot beside it, out of the way of a camera that looks along the summit.
 @ 41 55 -2 -2
 |*|
+@ 45 55 -1 -1
+|p|
 
 ; The course.
 @ 1 0
-|.................BBBB..............................................|
-|.................BBBB.......................p......................|
-|.................BBBB...............B$$$$$$$BB.....................|
-|.................BBBB.............-.BBBBBBBBBB.....................|
-|.................BBBB..............................................|
-|.................BBBB...........-..................................|
-|.................BBBB..............................................|
-|.................BBBB...BBBBBBB....................................|
-|.................BBBB..............................................|
-|.................BBBBQQ............................................|
-|.................BBBBQQ............................................|
-|.................BBBBQQQQ..........................................|
-|.................BBBBQQQQ..............................SSSS........|
-|.................BBBBQQQQQQ............................SSSS........|
-|.................BBBBQQQQQQ............................SSSS........|
-|.................BBBBQQQQQQuuuuu\......................SSSS........|
-|.................BBBBQQQQQQuuuuuu\.....................SSSS........|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|....................................B$$$$$$$BB.....................|
+|....................................BBBBBBBBBB.....................|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|...................................................................|
+|....................OOO............................................|
+|....................QQQ............................................|
+|....................QQQQQ..........................................|
+|....................QQQQQ..............................SSSS........|
+|....................QQQQQQQ............................SSSS........|
+|....................QQQQQQQ............................SSSS........|
+|....................QQQQQQQuuuuu\......................SSSS........|
+|....................QQQQQQQuuuuuu\.....................SSSS........|
 |................................uu\....................SSSS........|
-|................................uuugggg..YYYY..........SSSS........|
-|.........................................YYYYQQQQQQQ...SSSS........|
+|................................uuuYYYY................SSSS........|
+|............................................n....n.....SSSS........|
 |.......................................................SSSS........|
 |.....................................................NNSSSS........|
 |.....................................................SSSSSS........|
@@ -456,31 +483,31 @@ goal 41 55
 |.......SSSS...................................NNNSSSSSSSSSS........|
 |.......SSSS..............................NNNNNNNNSSSSSSSSSS........|
 |.......SSSS..............................NNNNNNNN..................|
-|.......SSSS......................NNNbbbbbNNNNNNNN..................|
-|.......SSSS...NNNNNNNNNNiiiiiiNNNNNNbbbbbNNNNNNNN..................|
-|.......SSSS........................................................|
-|.......SSSSSS......................................................|
-|.......SSSSSS......................................................|
-|.......SSSSSSSS....................................................|
-|.......SSSSSSSS................................................MMMC|
-|.......SSSSSSSSSS....qq........................................MMMM|
-|.......SSSSSSSSSS....qq........................................MMMM|
+|.......SSSS........................iNbbbbNNNNNNNN..................|
+|.......SSSX..NNNNNNNNNNNiiiiii.....iNbbbbNNNNNNNN..................|
+|.......SSSX..X.....................................................|
+|.......SSSX..X.....................................................|
+|.......SSSX..X.....................................................|
+|.......SSSX=.X.....................................................|
+|.......SSSX....................................................MMMC|
+|.......SSSX..........qq........................................MMMM|
+|.......SSSX..........qq........................................MMMM|
 |.......SSSSSSSSSSSSSSSSSSSSUUU.................................MMMM|
 |.......SSSSSSSSSSSSSSSSSSSSUUUFFF..............................MMMM|
-|..............................FFFPPPP..................qq......MMMM|
-|.......................................PPP..PPP..SSSSSSSSSSS...MMMM|
+|..............................FFFPPP...................qq......MMMM|
+|............................................PPP..SSSSSSSSSSS...MMMM|
 |...............................................................MMMM|
 |.............................................................CCCCCC|
 |.............................................................CCCCCC|
 |...........................................................CCCCCCCC|
 |...........................................................CCCCCCCC|
 |.........................................................CCCCCCCCCC|
-|.............................................."..ll.y."..CCCCCCCCCC|
-|............................................/GGGGDDGGGGGGCCCCCCCCCC|
-|.........................................../CSSSSSSSSSSSSCCCCCCCCCC|
-|..................................".....r./CCSSSSSSSSSSSSCCCCCCCCCC|
-|............................MM...GGGGooGGGDDDSSSSSSSSSSSSMMMMCCCCCC|
-|......................"r.C".MM.y.DDDDooDDDDDDSSSSSSSSSSSSMMMMCCCCCC|
+|................f............................."..ll.y."..CCCCCCCCCC|
+|................f.........................../GGGGDDGGGGGGCCCCCCCCCC|
+|................f........................../CSSSSSSSSSSSSCCCCCCCCCC|
+|...............EW.................".....r./CCSSSSSSSSSSSSCCCCCCCCCC|
+|................f...........MM...GGGGooGGGDDDSSSSSSSSSSSSMMMMCCCCCC|
+|................f....."r.C".MM.y.DDDDooDDDDDDSSSSSSSSSSSSMMMMCCCCCC|
 |..........HH...LLL...GGGGDGGDDGGGSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
 |"r.."HHy"HHHr"LLLLLy"DDDDDDDDDDDDSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
 
@@ -535,3 +562,39 @@ goal 41 55
 |......................................|
 |......................................|
 |....w.................................|
+
+; Out from the rock: south over the drop from the top calcite step.
+@z 3 46 21 23
+|............|
+|............|
+|............|
+|............|
+|............|
+|.........OOO|
+|...s..s..uuu|
+|.........uuu|
+
+; East, in front of the rock.
+@ 24 48 12 14
+|................|
+|................|
+|................|
+|................|
+|................|
+|......QQ....Y...|
+|.....<QQ........|
+|......QQ........|
+|......QQ........|
+|...UUUQQ........|
+
+; And north again, onto the summit.
+@z 3 50 40 42
+|............|
+|............|
+|............|
+|............|
+|............|
+|....a.......|
+|.........OOO|
+|.........uuu|
+|.........uuu|
