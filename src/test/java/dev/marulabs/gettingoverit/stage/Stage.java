@@ -117,6 +117,7 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
         place.add("tellraw @a \"The course is built.\"");
         var build = List.of(
                 "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false",
+                "gamerule spawnRadius 0",
                 "time set 4000", "weather clear",
                 // The camera stands south of the lane, so the player starts there looking north at the pot.
                 "setworldspawn %d %d %d 180".formatted(start[0], GROUND + start[1], LANE + 5),
