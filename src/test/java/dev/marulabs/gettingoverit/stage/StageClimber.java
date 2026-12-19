@@ -24,6 +24,8 @@ import java.util.function.Supplier;
 import static java.lang.Math.*;
 
 public final class StageClimber {
+    private static final int SECONDS = 280;
+    private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
     private static final Field[] FIELDS = Arrays.stream(PotPhysicsState.class.getDeclaredFields())
             .filter(f -> !Modifier.isStatic(f.getModifiers())).toArray(Field[]::new);
 
@@ -59,12 +61,12 @@ public final class StageClimber {
     }
 
     private final int[] start, goal;
-    private final Random random;
+    private final long seed;
 
     StageClimber(int[] start, int[] goal, long seed) {
         this.start = start;
         this.goal = goal;
-        random = new Random(seed);
+        this.seed = seed;
     }
 
     private PotPhysicsState initial() {
@@ -75,6 +77,16 @@ public final class StageClimber {
 
     private boolean atGoal(PotPhysicsState s) {
         return floor(s.u) == goal[0] && abs(s.v - goal[1]) < .001 && s.load > 0 && hypot(s.vu, s.vv) < .05;
+    }
+
+    private boolean staysAtGoal(PotPhysicsState s, CollisionWorld terrain) {
+        if (!atGoal(s)) return false;
+        var next = copy(s);
+        for (int i = 0; i < SETTLE.hold * HammerPhysics.STEPS; i++) {
+            HammerPhysics.substep(next, terrain.slice(next), 0, 0, PhysicsParams.DEFAULT);
+            if (!atGoal(next)) return false;
+        }
+        return true;
     }
 
     private record Cell(int x, int y, boolean airborne) {
@@ -133,7 +145,7 @@ public final class StageClimber {
         }).add(node);
     }
 
-    private Node pick() {
+    private Node pick(Random random) {
         var bucket = frontier.remove();
         bucket.priority += .025;
         frontier.add(bucket);
@@ -147,17 +159,20 @@ public final class StageClimber {
     }
 
     private Result search(Supplier<CollisionWorld> terrain, int threads, int limit) throws Exception {
+        archive.clear();
+        frontier.clear();
+        var random = new Random(seed);
         var worlds = ThreadLocal.withInitial(terrain);
         var best = new Node(initial(), null, null, 0);
         int tried = 0;
         save(best, tried);
-        long deadline = System.nanoTime() + 280_000_000_000L;
+        long begin = System.nanoTime();
         try (var pool = Executors.newFixedThreadPool(threads)) {
-            while (tried < limit && System.nanoTime() < deadline) {
+            while (tried < limit && System.nanoTime() - begin < SECONDS * 1_000_000_000L) {
                 // Draw and accept in a fixed order so scheduling cannot change the route for a seed.
                 var batch = new ArrayList<Callable<Node>>();
                 for (int i = 0; i < min(64, limit - tried); i++) {
-                    var parent = pick();
+                    var parent = pick(random);
                     var move = Stroke.draw(random);
                     batch.add(() -> parent.extend(move, worlds.get()));
                 }
@@ -165,10 +180,11 @@ public final class StageClimber {
                     var node = future.get();
                     save(node, ++tried);
                     if (atGoal(node.state)) {
-                        var rested = node.extend(new Stroke(0, 0, 0, 12), worlds.get());
-                        if (atGoal(rested.state)) return result(rested, true, tried);
+                        var rested = node.extend(SETTLE, worlds.get());
+                        if (staysAtGoal(rested.state, worlds.get())) return result(rested, true, tried);
                     }
-                    if (distance(Cell.of(node.state)) < distance(Cell.of(best.state))) best = node;
+                    if (node.state.load > 0 && (best.state.load == 0 ||
+                            distance(Cell.of(node.state)) < distance(Cell.of(best.state)))) best = node;
                 }
             }
         }
@@ -179,20 +195,38 @@ public final class StageClimber {
         var path = new ArrayList<Node>();
         for (Node node = last; node != null; node = node.parent) path.add(node);
         var from = path.getLast().state;
-        int previous = 0;
-        System.out.println("Trials between first visits to cells along the route (u, v):");
+        int previous = 0, most = 0;
+        String hardest = "";
+        System.out.println("Trials between first visits to route cells (u, v), ending at rest for a successful climb:");
         for (var node : path.reversed()) {
             var s = node.state;
-            if (node != last && hypot(s.u - from.u, s.v - from.v) < 5) continue;
-            int first = node == last ? tried : archive.get(Cell.of(s)).first;
-            if (first < previous) continue;
-            System.out.printf(Locale.ROOT, "  (%6.2f, %5.2f) -> (%6.2f, %5.2f) %7d%n",
+            double span = hypot(s.u - from.u, s.v - from.v);
+            if (node != last && span < 5) continue;
+            if (!reached && span < .5) continue;
+            int first = node == last && reached ? tried : archive.get(Cell.of(s)).first;
+            if (first <= previous) continue;
+            String stretch = String.format(Locale.ROOT, "(%6.2f, %5.2f) -> (%6.2f, %5.2f) %7d",
                     from.u, from.v, s.u, s.v, first - previous);
+            System.out.printf("  %s%n", stretch);
+            if (first - previous > most) {
+                most = first - previous;
+                hardest = stretch;
+            }
             previous = first;
             from = s;
         }
+        if (most > 0) System.out.println("Most trials: " + hardest);
+        if (!reached) {
+            System.out.printf("%d trials since the last milestone%n", tried - previous);
+            var highest = archive.keySet().stream().filter(c -> !c.airborne).mapToInt(Cell::y).max();
+            highest.ifPresent(y -> {
+                var columns = archive.keySet().stream().filter(c -> !c.airborne && c.y == y).mapToInt(Cell::x).summaryStatistics();
+                System.out.printf("Highest supported cells at y=%d, westernmost x=%d, easternmost x=%d%n",
+                        y, columns.getMin(), columns.getMax());
+            });
+        }
         System.out.printf(Locale.ROOT, "%s at (%.2f, %.2f) after %d trials%n",
-                reached ? "Reached goal" : "Goal not reached. Best progress", last.state.u, last.state.v, tried);
+                reached ? "Reached goal" : "Goal not reached. Best foothold", last.state.u, last.state.v, tried);
         return new Result(reached, path.reversed().stream().skip(1).map(Node::stroke).toList(), tried);
     }
 
@@ -207,7 +241,7 @@ public final class StageClimber {
             int[] a = Arrays.stream(line.split(" ")).mapToInt(Integer::parseInt).toArray();
             new Stroke(a[0], a[1], a[2], a[3]).play(s, terrain);
         }
-        if (!atGoal(s)) throw new IllegalStateException("Replay missed the goal: " + file);
+        if (!staysAtGoal(s, terrain)) throw new IllegalStateException("Replay missed the goal: " + file);
         System.out.println("Replay passed: " + file);
     }
 
@@ -216,7 +250,7 @@ public final class StageClimber {
         var stage = Stage.parse(Files.readAllLines(root.resolve(args[0])));
         long seed = args.length > 1 ? Long.parseLong(args[1]) : 1;
         int limit = args.length > 2 ? Integer.parseInt(args[2]) : 1_000_000;
-        System.out.printf("Seed %d, up to %d trials or 280 s%n", seed, limit);
+        System.out.printf("Seed %d, up to %d trials or %d s%n", seed, limit, SECONDS);
         var terrain = StageTerrain.of(stage);
         var climber = new StageClimber(stage.start(), stage.goal(), seed);
         long begin = System.nanoTime();

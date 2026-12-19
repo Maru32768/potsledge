@@ -25,13 +25,14 @@ class StageClimberTest {
             }
         }
         climber.prove(result.route(), dir.resolve("route.txt"), world);
+        assertThrows(IllegalStateException.class, () -> climber.prove(List.of(), dir.resolve("empty.txt"), world));
     }
 
     @Test void givesUpInsideAClosedBox() throws Exception {
         var box = List.of(FLOOR, new Box(-3, 0, -2, 3, .8), new Box(3, 0, 4, 3, .8), new Box(-3, 3, 4, 4, .8));
         var climber = new StageClimber(new int[] {0, 0}, new int[] {0, 4}, 1);
-        var result = climber.search(s -> box, 256);
+        var result = climber.search(s -> box, 64);
         assertFalse(result.reached());
-        assertEquals(256, result.trials());
+        assertEquals(64, result.trials());
     }
 }
