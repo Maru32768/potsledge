@@ -38,3 +38,23 @@ test {
     systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile
 }
 jar { from('LICENSE') }
+
+// The demo course of demo/stage.txt: buildStage writes its datapack and climbStage looks for a way up it.
+// Both start the game's registries, which open logs/latest.log wherever they run, so they run in build/ and
+// take their paths from the project's folder.
+tasks.register('buildStage', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.gettingoverit.stage.Stage'
+    workingDir layout.buildDirectory
+    systemProperty 'stage.root', projectDir
+    args 'demo/stage.txt', 'build/stage'
+}
+
+tasks.register('climbStage', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.gettingoverit.stage.StageClimber'
+    workingDir layout.buildDirectory
+    systemProperty 'stage.root', projectDir
+    maxHeapSize = '1g'
+    args 'demo/stage.txt'
+}

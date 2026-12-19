@@ -1,0 +1,537 @@
+; The demo course, as side views looking north: east is to the right.
+;
+;   <character> <block>   the block a character stands for. "." and " " leave the world as it is.
+;   @ <x> <y>             a view of the lane the pot climbs in, three blocks deep. Its bottom-left block is
+;                         at the world's x and y blocks above the ground. A later view goes over an earlier one.
+;   @ <x> <y> <z0> <z1>   a view that fills the blocks from z0 to z1 instead. The lane is 0 to 2 and the pot
+;                         touches only 1, so 0 holds what hangs on the rock and negative rows are the rock behind.
+;   |....|                a row of a view, top row first.
+;   start <x> <y>         where the pot stands at the beginning, by the same x and y.
+;   goal <x> <y>          where the pot stands at the end.
+;
+; Grass under another block turns to dirt in the game, so draw dirt there.
+
+G minecraft:grass_block
+D minecraft:dirt
+S minecraft:stone
+A minecraft:andesite
+T minecraft:tuff
+C minecraft:cobblestone
+M minecraft:mossy_cobblestone
+/ minecraft:cobblestone_stairs[facing=east]
+H minecraft:hay_block
+L minecraft:oak_log[axis=x]
+l minecraft:spruce_log
+d minecraft:deepslate
+z minecraft:cobbled_deepslate
+q minecraft:granite
+P minecraft:spruce_planks
+F minecraft:iron_block
+U minecraft:waxed_copper_block
+N minecraft:snow_block
+i minecraft:ice
+K minecraft:packed_ice
+b minecraft:blue_ice
+Q minecraft:calcite
+V minecraft:smooth_basalt
+Y minecraft:amethyst_block
+g minecraft:light_blue_stained_glass
+u minecraft:waxed_cut_copper
+\ minecraft:waxed_cut_copper_stairs[facing=west]
+B minecraft:stone_bricks
+m minecraft:mossy_stone_bricks
+k minecraft:cracked_stone_bricks
+j minecraft:deepslate_bricks
+J minecraft:cracked_deepslate_bricks
+h minecraft:deepslate_tiles
+- minecraft:lightning_rod[facing=east]
+$ minecraft:gold_block
+p minecraft:decorated_pot
+* minecraft:beacon
+c minecraft:coal_ore
+e minecraft:deepslate_iron_ore
+x minecraft:deepslate_copper_ore
+R minecraft:rail[shape=north_south]
+w minecraft:wall_torch[facing=south]
+t minecraft:torch
+r minecraft:poppy
+y minecraft:dandelion
+" minecraft:short_grass
+o minecraft:air
+
+start 3 0
+goal 41 55
+
+; The rock the course leans on, and the slices it falls away in to the north.
+@ -7 0 -6 -1
+|.................................jjjj.............................................|
+|.................................jjjjjj...........................................|
+|...............................jjjjjjjj...........................................|
+|..............................jjjjjjjjj...........................................|
+|..............................jjjjjjjjjj..........................................|
+|............................jjjjjjjjjjjj..........................................|
+|...........................jjjjjjjjjjjjj..........................................|
+|...........................jjjjjjjjjjjjjj.........................................|
+|.........................jjjjjjjjjjjjjjjjj........................................|
+|........................jjjjjjjjjjjjjjjjjjj.......................................|
+|........................jjjjjjjjjjjjjjjjjjj.......................................|
+|.......................jjjjjjjjjjjjjjjjjjjjjj.....................................|
+|......................jjjjjjjjjjjjjjjjjjjjjjjjjFFFjjjjjjjjjjj.....................|
+|.....................jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj....................|
+|.....................jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj...................|
+|.....................jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.................|
+|.....................jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj................|
+|.....................jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj...............|
+|.....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV..............|
+|.....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV..............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|.....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV............|
+|.....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...........|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...........|
+|...................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...........|
+|..................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|.................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|...............NNKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN..........|
+|...............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|..............NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|............NNKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN..........|
+|............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.........|
+|............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.........|
+|...........NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKNN........|
+|...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.......|
+|...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK........|
+|..........GdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddGG......|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddGG....|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddG...|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|...........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|...........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|...........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|...........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|.........GGdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|.......GGdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|......GddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddG..|
+|....GGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|....SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|...GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|...SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|..GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|.GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+|GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS|
+
+@ -4 0 -12 -7
+|...............................jjj..........................................|
+|...............................jjjjj........................................|
+|.............................jjjjjjj........................................|
+|............................jjjjjjjjj.......................................|
+|..........................jjjjjjjjjjj.......................................|
+|.........................jjjjjjjjjjjj.......................................|
+|.........................jjjjjjjjjjjjj......................................|
+|.......................VVVVVVVVVVVVVVVV.....................................|
+|......................VVVVVVVVVVVVVVVVVV....................................|
+|.....................VVVVVVVVVVVVVVVVVVVVV..................................|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...................|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...................|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV..................|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV..............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV.............|
+|....................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV.............|
+|...................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...........|
+|...................VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV...........|
+|...................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|...................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|...................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|....................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...........|
+|...................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN..........|
+|..................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|.................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.........|
+|................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|..............NNKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.........|
+|.............NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|...........NNKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.........|
+|...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN........|
+|...........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddd........|
+|..........GdddddddddddddddddddddddddddddddddddddddddddddddddddddddddG.......|
+|..........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddG......|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.......|
+|.........GdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddG......|
+|.........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddGG....|
+|.........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddG...|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|..........ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|.......GGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS...|
+|......GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG..|
+|....GGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|....SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|...GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|..GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|.GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+|GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS|
+
+@ -1 0 -18 -13
+|............................VVVV......................................|
+|...........................VVVVVV.....................................|
+|..........................VVVVVVV.....................................|
+|........................VVVVVVVVVV....................................|
+|.......................VVVVVVVVVVV....................................|
+|.....................VVVVVVVVVVVVVVV..................................|
+|.....................VVVVVVVVVVVVVVVV.................................|
+|....................VVVVVVVVVVVVVVVVVVV...............................|
+|...................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..................|
+|..................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKNN................|
+|..................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKNN..............|
+|..................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.............|
+|..................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN............|
+|.................NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKNN..........|
+|.................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|.................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|.................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|..................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..........|
+|..................KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN.........|
+|................NNKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.........|
+|...............NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN........|
+|.............GGddddddddddddddddddddddddddddddddddddddddddddddd........|
+|.............dddddddddddddddddddddddddddddddddddddddddddddddd.........|
+|..........GGGdddddddddddddddddddddddddddddddddddddddddddddddd.........|
+|..........dddddddddddddddddddddddddddddddddddddddddddddddddddG........|
+|..........dddddddddddddddddddddddddddddddddddddddddddddddddddd........|
+|.........Gdddddddddddddddddddddddddddddddddddddddddddddddddddd........|
+|.........dddddddddddddddddddddddddddddddddddddddddddddddddddddGG......|
+|.........dddddddddddddddddddddddddddddddddddddddddddddddddddddd.......|
+|.........ddddddddddddddddddddddddddddddddddddddddddddddddddddddGGGG...|
+|.........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|.........dddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...|
+|.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS...|
+|.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS...|
+|........GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS...|
+|.....GGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG..|
+|....GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|...GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|...SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|..GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|GGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS|
+
+@ 3 0 -24 -19
+|.........................NNN...................................|
+|.......................NNKKKNN.................................|
+|......................NKKKKKKK.................................|
+|....................NNKKKKKKKK.................................|
+|...................NKKKKKKKKKKNN...............................|
+|..................NKKKKKKKKKKKKKN..............................|
+|................NNKKKKKKKKKKKKKKKNNNNNNNNNNNNNN................|
+|...............NKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN...............|
+|...............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKNNN............|
+|...............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKN...........|
+|...............dddddddddddddddddddddddddddddddddddddGG.........|
+|...............ddddddddddddddddddddddddddddddddddddddd.........|
+|...............ddddddddddddddddddddddddddddddddddddddd.........|
+|...............ddddddddddddddddddddddddddddddddddddddd.........|
+|...............ddddddddddddddddddddddddddddddddddddddd.........|
+|.............GGdddddddddddddddddddddddddddddddddddddddG........|
+|...........GGdddddddddddddddddddddddddddddddddddddddddd........|
+|..........Gddddddddddddddddddddddddddddddddddddddddddd.........|
+|.........GddddddddddddddddddddddddddddddddddddddddddddG........|
+|.........ddddddddddddddddddddddddddddddddddddddddddddddG.......|
+|........GdddddddddddddddddddddddddddddddddddddddddddddddG......|
+|........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS......|
+|.......GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSGGG...|
+|.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG..|
+|........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|.....GGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|..GGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|.GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+|SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS|
+
+@ 6 0 -30 -25
+|......................GGG................................|
+|....................GGdddGG..............................|
+|..................GGdddddddG.............................|
+|................GGddddddddddGG...........................|
+|...............GddddddddddddddGGGGGGGGGGGG...............|
+|..............GdddddddddddddddddddddddddddGGG............|
+|..............dddddddddddddddddddddddddddddddGG..........|
+|.............GdddddddddddddddddddddddddddddddddGG........|
+|.............dddddddddddddddddddddddddddddddddddd........|
+|..............ddddddddddddddddddddddddddddddddddd........|
+|............GGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.......|
+|..........GGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS........|
+|........GGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.......|
+|.......GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.......|
+|.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG......|
+|......GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSGGGG..|
+|.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|......GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..|
+|..GGGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|.GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+
+@ 9 0 -36 -31
+|....................GGG............................|
+|................GGGGSSSGG..........................|
+|.............GGGSSSSSSSSSGGGGGGGGGGGGG.............|
+|.............SSSSSSSSSSSSSSSSSSSSSSSSSGGGG.........|
+|............GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSGG.......|
+|...........GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG......|
+|.......GGGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS......|
+|......GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.....|
+|......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSGGG..|
+|..GGGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG.|
+|.GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.|
+|GSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSG|
+
+; Its face.
+@ -6 0 -1 -1
+|................................hhhh............................................|
+|................................hhhhhJ..........................................|
+|..............................hhhhhhhJ..........................................|
+|.............................hhhhhhhhJ..........................................|
+|.............................h..................................................|
+|...........................hhh..................................................|
+|..........................hhhh..................................................|
+|..........................Jhhh..................................................|
+|........................JJJJJhhhhh..............................................|
+|.............................Jhhhhhh............................................|
+|.............................JhhhhhhhhJJJJ......................................|
+|.............................JhhhhhhhhJJJJJJ....................................|
+|.....................J.......JhhhhhhhhJJJJJJJJ...J....JJhhhh....................|
+|....................JJ........hhhh....JJJJJJJJJJJJ...JJJhhhhh...................|
+|....................JJ.................JJJJJJJJJJJJJJJJJhhhhhh..................|
+|.....................J.................JJJJJJJJJJJJJJJJJJhhhhhh.................|
+|.....................J.................JJJJJJJJJJJJJJJJJJhhhhhhh................|
+|.......................................JJJJJJJJJJJJJJJJJJJJhhhhh................|
+|.......................................QQQQQVVVVVQQQQQQQQQQQQQQ.................|
+|.......................................QQQVQQQQQQQVQQQQQQQQQQQQ.................|
+|..............................QQQ......QQVQYYYYYYYQV.QQQQQQQQQQ.................|
+|..............................QQQ......QVQYY.....YYQV.QQQQQQQQQ.................|
+|..............................QQQ......QVQYY.....YYQV..QQQQQQQQ.................|
+|........................................VQYY.....YYQV...........................|
+|....................QQ..................QVQYYYYYYYQV............................|
+|...................QQQQ.................QQVQQQQQQQV.............................|
+|....................QQQQ.................QQ.VVVVV...............................|
+|....................QQQ.........................................................|
+|...................QQQQ.....................QQQQQQQQ.................Q..........|
+|..................QQQQ..........QQQQQQQ.....QQQQQQQQQ..............QQQ..........|
+|.................NN...........NNNNNNNNNN....NNNNNNNNN.......NNNNNNNNNNN.........|
+|.................NN..........NNNNNNNNNNN....NNNNNNNNN.......NNNNNNNNNN..........|
+|................NNN..........NNNNNNNNNN.....NNNNNNNNN.......NNNNNNNNNN..........|
+|..............................NNNNNNNN........NN...............NNNNNNN..........|
+|.................................................................NNNNN..........|
+|.......................................................NNNN.......NNNN..........|
+|.......................................................NNNN.......NNNN..........|
+|.......................................................NNN.......NNNNNN.........|
+|................................................................NNNNNN..........|
+|.........................NNNNNNN.............................NNNNNNNNN..........|
+|...........N...........NNNNNNNNNN.............N.............NNNNNNNNNN..........|
+|..........NNN.........NNNNNNNNNNNN...........NNN............NNNNNNNNNN..........|
+|...........N...........NNNNNNNNNNN...........NNN............NNNNNNNNN...........|
+|.......................TTTTTTTzzzz...........TTT....x.......TTTTTzzzz...........|
+|........................TTTTTTTzzz..........TTTT.............T..................|
+|........................TTTTTTTTTT.......TTTTTTT.......................e........|
+|...................x....TTTTTTTTTT......TTTTTTTT......e.........................|
+|........................TTTTTTTTTT...e...TTTTTTT..e.............x...............|
+|........................TTTTTTTTTT..........TTTT.........PPPPPT..............e..|
+|........................TTTTTTTTTT..........TTTTz........l.TTlTT................|
+|........................TTTTTTTTTTT.........TTTTz.......xl.TTlTTT........TTTTT..|
+|..........x.............TTTTTTTTTTT.........TTTTz........l.zzlzTT........TTTTT..|
+|........................TTTTTTTTTTT.......x..TTT...........zzzzzz.........TTTT..|
+|.........................TTTTTTTTTT......l...TTl....l......zzzzz................|
+|.....MMM.......CCC.......MMMMMMMMMM......l.....l....l.....CCCCC............c....|
+|...MMMMMM.....CCCCC....c.MMMMMMMMM.......l.....l....l...CCC.................c..A|
+|...MMMMMM.....CCCCC.......MMMMMMMM.......l..c..l....l..CCCC.....c..............A|
+|...MMMMMM.....CCCCC......MMMMMMMMM......................CC......................|
+|....MMMMM....CCCCCC......MMMMMMMMMMMM.........c.............CC..................|
+|.....MMMMMMCCCCCCCC.....MMMMMMMMMMMMMM.....c.MMMM...........CCC.................|
+|.......MMMMMCCCCCCCM...MMMMMMMMMMMMMMMM.....MMMMCCc.......c.CCCCc.....MMM.......|
+|........MMMMCCCCCCMMc..MMMMMMMMMMMMMMMM.....MMMCCCc.........CCCC.....MMMM.......|
+|........MMMMMCCCCCMM...MMMMMMMMMMMMMMMM..c.cMMCCCC..........CCC.......MMM..c....|
+|...........MMMCCCMM.....MMMMM....MMMMCC.....CCCCCCC................c............|
+|.M.....c.......CCM................CCCCCC.........CCCCCCCC.......................|
+|MMM...........cCMM.................CCCCCCCC.......CCCCCCCC....c.................|
+|MMM.............M..................CCCCCCCC.......CCCCCCCC......................|
+
+; A tunnel and a geode cut into it.
+@ 38 15 -4 -1
+|ooooo............|
+|ooooo............|
+|ooooo............|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|.................|
+|..............ooo|
+|..............ooo|
+|..............ooo|
+
+; Rails into the tunnel.
+@ 53 15 -4 0
+|R|
+
+; The beacon behind the goal.
+@ 41 55 -2 -2
+|*|
+
+; The course.
+@ 1 0
+|.................BBBB..............................................|
+|.................BBBB.......................p......................|
+|.................BBBB...............B$$$$$$$BB.....................|
+|.................BBBB.............-.BBBBBBBBBB.....................|
+|.................BBBB..............................................|
+|.................BBBB...........-..................................|
+|.................BBBB..............................................|
+|.................BBBB...BBBBBBB....................................|
+|.................BBBB..............................................|
+|.................BBBBQQ............................................|
+|.................BBBBQQ............................................|
+|.................BBBBQQQQ..........................................|
+|.................BBBBQQQQ..............................SSSS........|
+|.................BBBBQQQQQQ............................SSSS........|
+|.................BBBBQQQQQQ............................SSSS........|
+|.................BBBBQQQQQQuuuuu\......................SSSS........|
+|.................BBBBQQQQQQuuuuuu\.....................SSSS........|
+|................................uu\....................SSSS........|
+|................................uuugggg..YYYY..........SSSS........|
+|.........................................YYYYQQQQQQQ...SSSS........|
+|.......................................................SSSS........|
+|.....................................................NNSSSS........|
+|.....................................................SSSSSS........|
+|...................................................NNSSSSSS........|
+|.......SSSS........................................SSSSSSSS........|
+|.......SSSS......................................NNSSSSSSSS........|
+|.......SSSS......................................SSSSSSSSSS........|
+|.......SSSS...................................NNNSSSSSSSSSS........|
+|.......SSSS..............................NNNNNNNNSSSSSSSSSS........|
+|.......SSSS..............................NNNNNNNN..................|
+|.......SSSS......................NNNbbbbbNNNNNNNN..................|
+|.......SSSS...NNNNNNNNNNiiiiiiNNNNNNbbbbbNNNNNNNN..................|
+|.......SSSS........................................................|
+|.......SSSSSS......................................................|
+|.......SSSSSS......................................................|
+|.......SSSSSSSS....................................................|
+|.......SSSSSSSS................................................MMMC|
+|.......SSSSSSSSSS....qq........................................MMMM|
+|.......SSSSSSSSSS....qq........................................MMMM|
+|.......SSSSSSSSSSSSSSSSSSSSUUU.................................MMMM|
+|.......SSSSSSSSSSSSSSSSSSSSUUUFFF..............................MMMM|
+|..............................FFFPPPP..................qq......MMMM|
+|.......................................PPP..PPP..SSSSSSSSSSS...MMMM|
+|...............................................................MMMM|
+|.............................................................CCCCCC|
+|.............................................................CCCCCC|
+|...........................................................CCCCCCCC|
+|...........................................................CCCCCCCC|
+|.........................................................CCCCCCCCCC|
+|.............................................."..ll.y."..CCCCCCCCCC|
+|............................................/GGGGDDGGGGGGCCCCCCCCCC|
+|.........................................../CSSSSSSSSSSSSCCCCCCCCCC|
+|..................................".....r./CCSSSSSSSSSSSSCCCCCCCCCC|
+|............................MM...GGGGooGGGDDDSSSSSSSSSSSSMMMMCCCCCC|
+|......................"r.C".MM.y.DDDDooDDDDDDSSSSSSSSSSSSMMMMCCCCCC|
+|..........HH...LLL...GGGGDGGDDGGGSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
+|"r.."HHy"HHHr"LLLLLy"DDDDDDDDDDDDSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
+
+; Torches on the face.
+@ 20 5 0 0
+|........w.............................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|..........w...........................|
+|......................................|
+|......................................|
+|......................................|
+|............................w.........|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|........................w.............|
+|......................................|
+|......................................|
+|..........w...........................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|w.....w...............................|
+|......................................|
+|......................................|
+|..................w..................w|
+|........................w....w........|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|......................................|
+|............................w.........|
+|................w.....................|
+|......................................|
+|......................................|
+|......................................|
+|....w.................................|
