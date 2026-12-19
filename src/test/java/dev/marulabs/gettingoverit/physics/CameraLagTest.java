@@ -1,6 +1,7 @@
 package dev.marulabs.gettingoverit.physics;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.util.function.DoubleFunction;
 import java.util.function.DoubleUnaryOperator;
 import org.junit.jupiter.api.Test;
 
@@ -75,5 +76,49 @@ class CameraLagTest {
             previous = lag.x();
         }
         assertEquals(1, lag.x(), .01);
+    }
+
+    // The camera's {x, y} at each whole second up to seconds while the shoulder follows path, a time every
+    // tested frame rate lands on.
+    private static double[][] path(int fps, DoubleFunction<double[]> path, double omega, double maxLag, int seconds) {
+        var lag = new CameraLag();
+        double[] start = path.apply(0);
+        lag.snap(start[0], start[1], 0);
+        double[][] at = new double[seconds + 1][];
+        for (int frame = 1; frame <= fps * seconds; frame++) {
+            double[] to = path.apply((double) frame / fps);
+            lag.follow(to[0], to[1], 0, omega, 1.0 / fps, maxLag);
+            if (frame % fps == 0) at[frame / fps] = new double[]{lag.x(), lag.y()};
+        }
+        return at;
+    }
+
+    @Test void theFrameRateDoesNotChangeAPathThatRunsIntoTheBound() {
+        // Falling sideways, then straight down once the sideways motion stops after a second.
+        DoubleFunction<double[]> fall = t -> new double[]{10 * Math.min(t, 1), -20 * t};
+        double maxLag = .45 * 6.5;
+        double[][] at60 = path(60, fall, OMEGA, maxLag, 2);
+        for (int fps : new int[]{30, 120, 144, 240}) {
+            double[][] other = path(fps, fall, OMEGA, maxLag, 2);
+            for (int second = 1; second <= 2; second++) {
+                assertEquals(at60[second][0], other[second][0], .005, fps + " FPS, x at " + second + " s");
+                assertEquals(at60[second][1], other[second][1], .005, fps + " FPS, y at " + second + " s");
+            }
+        }
+    }
+
+    @Test void landingAfterAFallAtTheBoundDoesNotSinkBelowTheShoulder() {
+        // {omega, how far it may trail, falling speed}: a slow camera at the default zoom, and the default
+        // camera zoomed all the way in.
+        for (double[] fall : new double[][]{{1, .45 * 6.5, 15}, {OMEGA, .45 * 2, 30}}) {
+            var lag = new CameraLag();
+            lag.snap(0, 0, 0);
+            for (int frame = 1; frame <= 60 * 4; frame++) {
+                double t = frame / 60.0, shoulder = -fall[2] * Math.min(t, 1);
+                lag.follow(0, shoulder, 0, fall[0], 1 / 60.0, fall[1]);
+                assertTrue(lag.y() >= shoulder - 1e-9, "omega " + fall[0] + ": " + (shoulder - lag.y())
+                        + " below at " + t + " s");
+            }
+        }
     }
 }

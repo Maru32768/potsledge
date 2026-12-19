@@ -11,15 +11,16 @@ public final class CameraLag {
     public static final double FIXED = 30;
 
     private final double[] position = new double[3], velocity = new double[3], target = new double[3];
+    private final double[] shown = new double[3];
 
-    public double x() { return position[0]; }
-    public double y() { return position[1]; }
-    public double z() { return position[2]; }
+    public double x() { return shown[0]; }
+    public double y() { return shown[1]; }
+    public double z() { return shown[2]; }
 
     public void snap(double x, double y, double z) {
         double[] at = {x, y, z};
         for (int i = 0; i < 3; i++) {
-            position[i] = target[i] = at[i];
+            position[i] = target[i] = shown[i] = at[i];
             velocity[i] = 0;
         }
     }
@@ -31,32 +32,30 @@ public final class CameraLag {
         target[2] = z;
     }
 
-    // maxLag bounds how far the point may trail, so a long fall cannot carry the target off the screen.
+    // maxLag bounds how far the point shown may trail, so a long fall cannot carry the target off the screen.
+    // The spring itself runs free: cutting it short would leave it a speed that depends on how often it was
+    // cut and can carry it past the target once that stops.
     public void follow(double x, double y, double z, double omega, double dt, double maxLag) {
         if (!(dt > 0)) return;
-        double[] next = {x, y, z}, drift = new double[3];
+        double[] next = {x, y, z};
         double decay = exp(-omega * dt), lag = 0;
         for (int i = 0; i < 3; i++) {
-            drift[i] = (next[i] - target[i]) / dt;
+            double drift = (next[i] - target[i]) / dt;
             if (omega >= FIXED) {
                 position[i] = next[i];
-                velocity[i] = drift[i];
+                velocity[i] = drift;
             } else {
                 // Relative to the target the spring settles 2 * drift / omega behind it; what is left decays.
-                double behind = 2 * drift[i] / omega;
-                double offset = position[i] - target[i] + behind, speed = velocity[i] - drift[i];
+                double behind = 2 * drift / omega;
+                double offset = position[i] - target[i] + behind, speed = velocity[i] - drift;
                 double grow = speed + omega * offset;
                 position[i] = next[i] - behind + (offset + grow * dt) * decay;
-                velocity[i] = drift[i] + (speed - omega * grow * dt) * decay;
+                velocity[i] = drift + (speed - omega * grow * dt) * decay;
             }
             target[i] = next[i];
             lag += (position[i] - target[i]) * (position[i] - target[i]);
         }
-        lag = sqrt(lag);
-        if (lag <= maxLag) return;
-        for (int i = 0; i < 3; i++) {
-            position[i] = target[i] + (position[i] - target[i]) * maxLag / lag;
-            velocity[i] = drift[i];
-        }
+        double scale = lag > maxLag * maxLag ? maxLag / sqrt(lag) : 1;
+        for (int i = 0; i < 3; i++) shown[i] = target[i] + (position[i] - target[i]) * scale;
     }
 }

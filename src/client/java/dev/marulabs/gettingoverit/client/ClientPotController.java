@@ -22,7 +22,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClientPotController implements ClientModInitializer {
@@ -33,6 +37,16 @@ public final class ClientPotController implements ClientModInitializer {
     // middle of the screen to its top edge at Minecraft's default field of view.
     private static final double MAX_LAG_PER_DISTANCE = .45;
     private static final CameraLag cameraLag = new CameraLag();
+    // How fast the lag is cut back once terrain would hide the shoulder from the trailing camera, and given
+    // back once it would not (1/s).
+    private static final double HIDE_RATE = 30, SHOW_RATE = 4;
+    // The share of the lag the camera shows, and the point it looks from before stepping back by the zoom.
+    private static double lagReach = 1;
+    private static Vec3 cameraPoint = Vec3.ZERO;
+    // The world's own projection from the last frame drawn, which takes in the field of view as it changes
+    // and the view's bobbing and shaking, and the camera position it projects from.
+    private static final Matrix4f worldProjection = new Matrix4f();
+    private static Vec3 worldEye;
     private static final DismountHoldTracker hold = new DismountHoldTracker();
 
     private static PotEntity driven;
@@ -230,6 +244,8 @@ public final class ClientPotController implements ClientModInitializer {
         reset(pot.snapshot());
         pot.applyClientFramePose(currSubstepPose, mc.player);
         cameraLag.snap(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ());
+        cameraPoint = new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z());
+        lagReach = 1;
         mc.player.stopUsingItem();
         mc.gameMode.stopDestroyBlock();
         mc.gui.setOverlayMessage(Component.translatable("message.getting-over-it-with-minecraft.dismount",
@@ -349,6 +365,33 @@ public final class ClientPotController implements ClientModInitializer {
         // Turning the plane keeps the shoulder where it is, so the lag carries on through it.
         cameraLag.follow(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ(), params.cameraFollow(), dt,
                 MAX_LAG_PER_DISTANCE * distance);
+        var shoulder = new Vec3(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ());
+        var lag = new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z()).subtract(shoulder);
+        var view = new PlaneBasis(viewYaw);
+        double want = clearReach(mc, shoulder, lag, new Vec3(view.nx() * distance, 0, view.nz() * distance));
+        lagReach += (want - lagReach) * -Math.expm1(-(want < lagReach ? HIDE_RATE : SHOW_RATE) * dt);
+        cameraPoint = shoulder.add(lag.scale(lagReach));
+    }
+
+    // The largest share of the lag from which the shoulder is in sight. Only the lag is held to blame: where a
+    // fixed camera could not see the shoulder either, the whole lag stays.
+    private static double clearReach(Minecraft mc, Vec3 shoulder, Vec3 lag, Vec3 back) {
+        if (lag.lengthSqr() < 1e-4 || !hidden(mc, shoulder.add(lag).add(back), shoulder)
+                || hidden(mc, shoulder.add(back), shoulder)) return 1;
+        for (double share = .75; share > 0; share -= .25) {
+            if (!hidden(mc, shoulder.add(lag.scale(share)).add(back), shoulder)) return share;
+        }
+        return 0;
+    }
+
+    private static boolean hidden(Minecraft mc, Vec3 eye, Vec3 shoulder) {
+        return mc.level.clip(new ClipContext(eye, shoulder, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player))
+                .getType() != HitResult.Type.MISS;
+    }
+
+    public static void worldDrawn(Vec3 eye, Matrix4f projection, Matrix4f view) {
+        worldEye = eye;
+        worldProjection.set(projection).mul(view);
     }
 
     // The server plays these for everyone else, a sync later; the driver hears them as they happen.
@@ -390,8 +433,7 @@ public final class ClientPotController implements ClientModInitializer {
 
     public static Vec3 camera(PotEntity pot, float partial) {
         var plane = new PlaneBasis(yaw(partial));
-        var start = driven == pot ? new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z())
-                : pot.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
+        var start = driven == pot ? cameraPoint : pot.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
         return start.add(plane.nx() * distance, 0, plane.nz() * distance);
     }
 
@@ -399,18 +441,17 @@ public final class ClientPotController implements ClientModInitializer {
         if (state == null || driven != mounted() || !active()) return;
         Minecraft mc = Minecraft.getInstance();
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
-        // The camera trails the shoulder, so the cursor is projected from where it is in the world.
-        var view = new PlaneBasis(yaw(partial));
-        var eye = camera(driven, partial);
+        // The camera trails the shoulder, so the cursor is projected from where it is in the world, as the
+        // world itself was.
         var shoulder = driven.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
         double along = PotPhysicsState.SHOULDER * Math.sin(driven.tilt(partial)) + state.targetU;
-        double rx = shoulder.x + along * state.plane.ux() - eye.x, ry = shoulder.y + state.targetV - eye.y;
-        double rz = shoulder.z + along * state.plane.uz() - eye.z;
-        double depth = -(rx * view.nx() + rz * view.nz());
-        if (depth > .05) {
-            double scale = cy / (depth * Math.tan(Math.toRadians(mc.options.fov().get()) * .5));
-            int x = cx + (int) Math.round(scale * (rx * view.ux() + rz * view.uz()));
-            int y = cy - (int) Math.round(scale * ry);
+        var clip = worldEye == null ? new Vector4f() : new Vector4f(
+                (float) (shoulder.x + along * state.plane.ux() - worldEye.x),
+                (float) (shoulder.y + state.targetV - worldEye.y),
+                (float) (shoulder.z + along * state.plane.uz() - worldEye.z), 1).mul(worldProjection);
+        if (clip.w > .05f) {
+            int x = Math.round((clip.x / clip.w + 1) * .5f * g.guiWidth());
+            int y = Math.round((1 - clip.y / clip.w) * .5f * g.guiHeight());
             for (int i : new int[]{-4, 2}) {
                 g.fill(x + i, y, x + i + 3, y + 1, 0xdfffdc86);
                 g.fill(x, y + i, x + 1, y + i + 3, 0xdfffdc86);
