@@ -17,11 +17,11 @@ import java.util.TreeMap;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class PhysicsConfigStore {
-    private static final int SCHEMA_VERSION = 5;
+    private static final int SCHEMA_VERSION = 6;
     // The schema version from which each parameter has meant what it means now. A file older than that loses
     // only that parameter to its default; one not listed has kept its meaning since OLDEST_MEANING.
     private static final Map<String, Integer> MEANING_SINCE = Map.of(
-            "mouseSensitivity", 1, "cursorPin", 5, "cursorPinMoving", 5);
+            "mouseSensitivity", 1, "cursorPin", 5, "cursorPinMoving", 5, "cameraFollow", 6);
     private static final int OLDEST_MEANING = 4;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile PhysicsParams current = PhysicsParams.DEFAULT;

@@ -27,16 +27,17 @@ public record PhysicsParams(
         double cursorReturn,
         double cursorReturnReach,
         double cursorPin,
-        double cursorPinMoving
+        double cursorPinMoving,
+        double cameraFollow
 ) {
     public static final PhysicsParams DEFAULT = new PhysicsParams(
-            1.5, .8, 10, .1, 4, 24, .22, 7, .6, 880, 60, .5, 225, 40, 1.75, 700, 1.2, 10, 15500, 7.2, 1.1, 1, 1);
+            1.5, .8, 10, .1, 4, 24, .22, 7, .6, 880, 60, .5, 225, 40, 1.75, 700, 1.2, 10, 15500, 7.2, 1.1, 1, 1, 8.5);
 
     // {min, max} per component, in declaration order.
     private static final double[][] RANGES = {
             {.1, 2.4}, {0, 2}, {0, 20}, {0, 20}, {.5, 40}, {5, 60}, {0, 2}, {2, 20}, {.5, 1}, {100, 3600}, {1, 200},
             {.01, 2}, {0, 3000}, {5, 200}, {.3, 4}, {0, 3000}, {0, 10}, {.1, 30}, {1000, 40000}, {0, 100}, {.1, 10},
-            {0, 1}, {0, 1}};
+            {0, 1}, {0, 1}, {1, CameraLag.FIXED}};
 
     private static final RecordComponent[] COMPONENTS = PhysicsParams.class.getRecordComponents();
 

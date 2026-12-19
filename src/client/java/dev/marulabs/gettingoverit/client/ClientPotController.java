@@ -29,6 +29,10 @@ public final class ClientPotController implements ClientModInitializer {
     private static final double SMOOTH_TURN_DEG_PER_SEC = 120.0;
     private static final double SMOOTH_ZOOM_RATE = 1.3;
     private static final double MIN_DISTANCE = 2.0, MAX_DISTANCE = 20.0;
+    // How far, per block of zoom, the camera may trail the shoulder: about two thirds of the way from the
+    // middle of the screen to its top edge at Minecraft's default field of view.
+    private static final double MAX_LAG_PER_DISTANCE = .45;
+    private static final CameraLag cameraLag = new CameraLag();
     private static final DismountHoldTracker hold = new DismountHoldTracker();
 
     private static PotEntity driven;
@@ -74,6 +78,7 @@ public final class ClientPotController implements ClientModInitializer {
                 generation = update.generation();
                 reset(update.state());
                 driven.applyClientFramePose(currSubstepPose, Minecraft.getInstance().player);
+                cameraLag.retarget(driven.getX(), driven.getY() + PotPhysicsState.SHOULDER, driven.getZ());
             }
         });
     }
@@ -222,6 +227,7 @@ public final class ClientPotController implements ClientModInitializer {
         sinceStrike = sinceScrape = sinceLanding = PotEntity.SCRAPE_GAP * HammerPhysics.STEPS;
         reset(pot.snapshot());
         pot.applyClientFramePose(currSubstepPose, mc.player);
+        cameraLag.snap(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ());
         mc.player.stopUsingItem();
         mc.gameMode.stopDestroyBlock();
         mc.gui.setOverlayMessage(Component.translatable("message.getting-over-it-with-minecraft.dismount",
@@ -335,6 +341,9 @@ public final class ClientPotController implements ClientModInitializer {
 
         float alpha = Mth.clamp((float) (accumulator / HammerPhysics.STEP_DT), 0f, 1f);
         pot.applyClientFramePose(interpolatePose(prevSubstepPose, currSubstepPose, alpha), mc.player);
+        // Turning the plane keeps the shoulder where it is, so the lag carries on through it.
+        cameraLag.follow(pot.getX(), pot.getY() + PotPhysicsState.SHOULDER, pot.getZ(), params.cameraFollow(), dt,
+                MAX_LAG_PER_DISTANCE * distance);
     }
 
     // The server plays these for everyone else, a sync later; the driver hears them as they happen.
@@ -376,7 +385,8 @@ public final class ClientPotController implements ClientModInitializer {
 
     public static Vec3 camera(PotEntity pot, float partial) {
         var plane = new PlaneBasis(yaw(partial));
-        var start = pot.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
+        var start = driven == pot ? new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z())
+                : pot.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
         return start.add(plane.nx() * distance, 0, plane.nz() * distance);
     }
 
@@ -384,12 +394,17 @@ public final class ClientPotController implements ClientModInitializer {
         if (state == null || driven != mounted() || !active()) return;
         Minecraft mc = Minecraft.getInstance();
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
-        double delta = Math.toRadians(state.plane.yawDeg() - yaw(partial));
-        double depth = distance - Math.sin(delta) * state.targetU;
+        // The camera trails the shoulder, so the cursor is projected from where it is in the world.
+        var view = new PlaneBasis(yaw(partial));
+        var eye = camera(driven, partial);
+        var shoulder = driven.getPosition(partial).add(0, PotPhysicsState.SHOULDER, 0);
+        double rx = shoulder.x + state.targetU * state.plane.ux() - eye.x, ry = shoulder.y + state.targetV - eye.y;
+        double rz = shoulder.z + state.targetU * state.plane.uz() - eye.z;
+        double depth = -(rx * view.nx() + rz * view.nz());
         if (depth > .05) {
             double scale = cy / (depth * Math.tan(Math.toRadians(mc.options.fov().get()) * .5));
-            int x = cx + (int) Math.round(scale * Math.cos(delta) * state.targetU);
-            int y = cy - (int) Math.round(scale * state.targetV);
+            int x = cx + (int) Math.round(scale * (rx * view.ux() + rz * view.uz()));
+            int y = cy - (int) Math.round(scale * ry);
             for (int i : new int[]{-4, 2}) {
                 g.fill(x + i, y, x + i + 3, y + 1, 0xdfffdc86);
                 g.fill(x, y + i, x + 1, y + i + 3, 0xdfffdc86);
