@@ -45,3 +45,12 @@ tasks.register('buildStage', JavaExec) {
     mainClass = 'dev.marulabs.gettingoverit.stage.Stage'
     args 'demo/stage.txt', 'build/stage'
 }
+
+tasks.register('climbStage', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.gettingoverit.stage.StageClimber'
+    workingDir layout.buildDirectory
+    systemProperty 'stage.root', projectDir
+    maxHeapSize = '1g'
+    args 'demo/stage.txt'
+}
