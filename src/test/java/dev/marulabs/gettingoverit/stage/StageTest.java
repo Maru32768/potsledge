@@ -12,13 +12,29 @@ class StageTest {
             "@ 1 1 -4 -2", "|S.|",
             "@ 3 0 0 0", "|o|");
 
-    @Test void laterViewsGoOverEarlierOnesInTheLane() {
-        var lane = Stage.parse(COURSE).lane();
-        assertEquals("minecraft:stone", lane.get(List.of(1, 0)));
-        assertEquals("minecraft:stone", lane.get(List.of(3, 1)));
-        assertEquals("minecraft:air", lane.get(List.of(2, 0)), "the air of the second view carves the first");
-        assertNull(lane.get(List.of(1, 1)), "scenery behind the lane is not in it");
-        assertEquals("minecraft:stone", lane.get(List.of(3, 0)), "the pot does not touch the lane's back row");
+    @Test void laterViewsGoOverEarlierOnes() {
+        var blocks = Stage.parse(COURSE).blocks();
+        assertEquals("minecraft:stone", blocks.get(List.of(1, 0, 1)));
+        assertEquals("minecraft:stone", blocks.get(List.of(3, 1, 2)));
+        assertEquals("minecraft:air", blocks.get(List.of(2, 0, 1)), "the air of the second view carves the first");
+        assertNull(blocks.get(List.of(1, 1, 1)), "scenery behind the lane is not in it");
+        assertEquals("minecraft:stone", blocks.get(List.of(1, 1, -3)));
+        assertEquals("minecraft:air", blocks.get(List.of(3, 0, 0)));
+        assertEquals("minecraft:stone", blocks.get(List.of(3, 0, 1)), "a view one row deep leaves the others");
+    }
+
+    @Test void aViewLookingEastRunsSouthAndFillsAcrossX() {
+        var stage = Stage.parse(List.of("S minecraft:stone", "start 0 0", "goal 0 0", "turn 5 1 7 90",
+                "@z 3 0 4 6", "|.S|", "|SS|"));
+        assertEquals(List.of("fill 4 -59 4 6 -59 4 minecraft:stone", "fill 4 -60 3 6 -60 4 minecraft:stone"),
+                stage.fills().reversed());
+        assertEquals("minecraft:stone", stage.blocks().get(List.of(5, 1, 4)));
+        assertNull(stage.blocks().get(List.of(5, 1, 3)));
+        assertArrayEquals(new int[] {4, -60, 3, 6, -59, 4}, stage.bounds());
+        assertEquals(new Stage.Turn(5, 1, 7, 90), stage.turns().getFirst());
+        String check = stage.check(block -> block);
+        assertTrue(check.contains("execute unless block 5 -59 3 minecraft:air run say the course differs from its drawing at 5 1 3\n"), check);
+        assertTrue(check.contains("execute unless block 5 -59 4 minecraft:stone run say"), check);
     }
 
     @Test void eachRunOfABlockIsOneFillAcrossItsDepth() {
@@ -59,10 +75,15 @@ class StageTest {
 
     @Test void theCourseInTheRepositoryStandsOnItsBlocks() throws Exception {
         var course = Stage.parse(java.nio.file.Files.readAllLines(java.nio.file.Path.of("demo/stage.txt")));
-        var lane = course.lane();
-        assertNull(lane.get(List.of(course.start()[0], course.start()[1])), "the pot starts in a block");
-        assertNull(lane.get(List.of(course.goal()[0], course.goal()[1])), "the goal is in a block");
-        assertNotNull(lane.get(List.of(course.goal()[0], course.goal()[1] - 1)), "the goal has no floor");
+        var blocks = course.blocks();
+        int lane = Stage.LANE / 2;
+        assertNull(blocks.get(List.of(course.start()[0], course.start()[1], lane)), "the pot starts in a block");
+        assertNull(blocks.get(List.of(course.goal()[0], course.goal()[1], lane)), "the goal is in a block");
+        assertNotNull(blocks.get(List.of(course.goal()[0], course.goal()[1] - 1, lane)), "the goal has no floor");
+        for (var turn : course.turns()) {
+            assertNull(blocks.get(List.of(turn.x(), turn.y(), turn.z())), "a turn is in a block: " + turn);
+            assertNotNull(blocks.get(List.of(turn.x(), turn.y() - 1, turn.z())), "a turn has no floor: " + turn);
+        }
     }
 
     @Test void namesTheLineOfACharacterWithoutABlock() {
