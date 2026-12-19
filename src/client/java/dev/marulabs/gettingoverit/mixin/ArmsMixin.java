@@ -23,8 +23,9 @@ abstract class ArmsMixin {
         if (entity.getVehicle() instanceof PotEntity pot) {
             float angle = pot.angle(age - entity.tickCount);
             leftArm.xRot = rightArm.xRot = -(float) Math.acos(-Math.sin(angle) * .866);
-            leftArm.yRot = (float) Math.atan2(.5, Math.cos(angle) * .866);
-            rightArm.yRot = -leftArm.yRot;
+            // The rider faces the camera, so the hammer's side of the plane is the rider's left, and both arms
+            // reach a little forward and towards it.
+            leftArm.yRot = rightArm.yRot = (float) Math.atan2(-Math.cos(angle) * .866, .5);
             leftArm.zRot = rightArm.zRot = 0;
             leftLeg.xRot = rightLeg.xRot = 0;
             leftLeg.yRot = rightLeg.yRot = 0;

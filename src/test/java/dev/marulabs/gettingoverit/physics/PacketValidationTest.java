@@ -30,6 +30,10 @@ class PacketValidationTest {
         assertTrue(valid(new State(0,0,0,45,0,1,0,0,0,0)));
         assertFalse(valid(new State(0,0,0,120,0,1,0,0,0,0)));
         assertFalse(valid(new State(0,0,0,185,0,1,0,0,0,0)));
+        assertTrue(valid(new State(0,0,0,0,0,1,0,0,0,0,123,160)));
+        assertFalse(valid(new State(0,0,0,0,0,1,0,0,0,0,-1,0)));
+        assertFalse(valid(new State(0,0,0,0,0,1,0,0,0,0,0,Math.nextUp(160f))));
+        assertFalse(valid(new State(0,0,0,0,0,1,0,0,0,0,0,Float.NaN)));
     }
 
     @Test void syncQueueDrainsJitterBurstAndDropsStaleGenerations() {

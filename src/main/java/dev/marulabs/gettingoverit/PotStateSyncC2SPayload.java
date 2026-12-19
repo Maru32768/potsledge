@@ -14,7 +14,7 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state) 
         return new PotStateSyncC2SPayload(b.readVarInt(), b.readVarInt(),
                 new State(b.readDouble(), b.readDouble(), b.readDouble(),
                         b.readFloat(), b.readFloat(), b.readFloat(),
-                        b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat()));
+                        b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readVarInt(), b.readFloat()));
     }
 
     private void write(RegistryFriendlyByteBuf b) {
@@ -22,6 +22,7 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state) 
         b.writeDouble(state.x()).writeDouble(state.y()).writeDouble(state.z());
         b.writeFloat(state.yaw()).writeFloat(state.angle()).writeFloat(state.length());
         b.writeFloat(state.targetU()).writeFloat(state.targetV()).writeFloat(state.impact()).writeFloat(state.scrape());
+        b.writeVarInt(state.block()).writeFloat(state.potSpeed());
     }
 
     @Override public Type<PotStateSyncC2SPayload> type() { return TYPE; }

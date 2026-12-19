@@ -318,4 +318,98 @@ class HammerPhysicsTest {
         assertEquals(0, s.angle, 1e-6);
         assertEquals(1.5, s.length, 1e-6);
     }
+
+    // {how far the cursor rose against the shoulder, how far the pot fell}. With no drift back to the head,
+    // only the body's fall and the mouse move the cursor.
+    private static double[] cursorRiseWhileFalling(PhysicsParams p, double countsU) {
+        var s = pose(5, 0, 1.5);
+        s.aim(.5, 0);
+        double v = s.v, cursor = s.targetV;
+        for (int i = 0; i < 64; i++) HammerPhysics.substep(s, List.of(), countsU, 0, p.with("cursorReturn", 0));
+        return new double[]{s.targetV - cursor, v - s.v};
+    }
+
+    @Test void aPinnedCursorStaysInTheWorldAndAFreeOneFollowsTheBody() {
+        var pinned = cursorRiseWhileFalling(P, 0);
+        assertTrue(pinned[1] > .3, "fell only " + pinned[1]);
+        assertEquals(pinned[1], pinned[0], 1e-9);
+        assertEquals(0, cursorRiseWhileFalling(P.with("cursorPin", 0), 0)[0], 1e-12);
+        var halfway = cursorRiseWhileFalling(P.with("cursorPin", .5), 0);
+        assertEquals(halfway[1] / 2, halfway[0], 1e-9);
+    }
+
+    @Test void theMovingMouseSwitchesToItsOwnPin() {
+        var moving = P.with("cursorPin", 1).with("cursorPinMoving", 0);
+        // 10 counts a substep is 3200 counts a second, a slow but deliberate stroke.
+        var stroked = cursorRiseWhileFalling(moving, 10);
+        assertTrue(Math.abs(stroked[0]) < .01 * stroked[1], "rose " + stroked[0] + " while falling " + stroked[1]);
+        var resting = cursorRiseWhileFalling(moving, 0);
+        assertEquals(resting[1], resting[0], 1e-9);
+    }
+
+    @Test void aBlocksGripSpeedDecidesWhetherASkimmingHeadBites() {
+        double[] grips = {P.gripSpeed(), 10 * P.gripSpeed()}, speed = new double[2];
+        for (int i = 0; i < 2; i++) {
+            var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
+            s.aim(s.headRelU(), s.headRelV() - .5);
+            s.vu = 3 * P.gripSpeed();
+            var floor = new Box(-50, -1, 50, 0, P.stoneFriction(), grips[i], 0);
+            for (int step = 0; step < 8; step++) HammerPhysics.substep(s, List.of(floor), 0, 0, P.with("headSlip", 0));
+            speed[i] = s.vu;
+        }
+        assertTrue(speed[1] < speed[0] - .5, "bit at " + speed[1] + ", skimmed at " + speed[0]);
+    }
+
+    // How far the pot coasts in a second from 5 blocks a second, the hammer held straight up off the floor.
+    private static double coast(Box floor) {
+        var s = pose(0, Math.PI / 2, 1.2);
+        s.vu = 5;
+        for (int i = 0; i < 320; i++) {
+            s.aim(0, 1.2);
+            HammerPhysics.substep(s, List.of(floor), 0, 0, P);
+        }
+        return s.u;
+    }
+
+    @Test void theDefaultIcesSlideInTheOrderABoatGlides() {
+        double previous = coast(FLOOR);
+        for (String id : new String[]{"minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice"}) {
+            var surface = Surface.DEFAULTS.get(id);
+            double slid = coast(new Box(-50, -1, 50, 0, surface.friction(), surface.gripSpeed(), 0));
+            assertTrue(slid > previous + .05, id + " slid " + slid + " after " + previous);
+            previous = slid;
+        }
+    }
+
+    @Test void thePotReportsHowHardItLands() {
+        for (double height : new double[]{.5, 2}) {
+            var s = pose(height, Math.PI / 2, 1.2);
+            float landing = 0;
+            for (int i = 0; i < 320; i++) {
+                s.aim(0, 1.2);
+                landing = Math.max(landing, HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P).potSpeed());
+            }
+            double fall = Math.sqrt(2 * P.gravity() * height);
+            assertEquals(fall, landing, .1 * fall, "from " + height);
+            for (int i = 0; i < 32; i++) {
+                s.aim(0, 1.2);
+                assertTrue(HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P).potSpeed() < .5, "resting");
+            }
+        }
+    }
+
+    @Test void theHeadReportsTheBlockItStrikes() {
+        var s = pose(0, 0, 1.5);
+        var wall = new Box(1.8, -5, 3, 5, P.stoneFriction(), P.gripSpeed(), 7);
+        boolean struck = false;
+        for (int i = 0; i < 160; i++) {
+            s.aim(2.5, 0);
+            var impact = HammerPhysics.substep(s, List.of(FLOOR, wall), 0, 0, P);
+            if (impact.speed() > 1) {
+                struck = true;
+                assertEquals(7, impact.block());
+            }
+        }
+        assertTrue(struck);
+    }
 }

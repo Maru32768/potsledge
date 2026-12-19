@@ -21,8 +21,12 @@ public final class HammerPhysics {
     // How sharply reaching out waits for the shaft to face the cursor. A hammer swung under the pot stays
     // short until it has come round; one that reached out early would plant its head and vault the pot away.
     private static final double EXTEND_FOCUS = 8;
+    // The mouse speed (sensitivity-scaled counts per second) from which the cursor is held by cursorPinMoving
+    // instead of cursorPin; slower than any deliberate stroke, so only a resting mouse counts as still.
+    private static final double PIN_MOVING_SPEED = 1000;
 
-    public record Impact(float speed, float scrape) {}
+    // block is the Box.block the head struck or rubbed; potSpeed is how fast the pot and torso met terrain.
+    public record Impact(float speed, float scrape, int block, float potSpeed) {}
 
     private HammerPhysics() {}
 
@@ -84,10 +88,12 @@ public final class HammerPhysics {
         state.extensionSpeed = relU * cos + relV * sin;
         state.omega = (relV * cos - relU * sin) / state.length;
 
-        // The cursor is pinned to the world, so it shifts against the body's own motion before it drifts back
-        // to the head. Only a cursor near the head drifts: one flung far ahead stays there until the head
-        // has swung most of the way to it.
-        double cursorU = state.targetU - du, cursorV = state.targetV - dv;
+        // A cursor pinned to the world shifts against the body's own motion before it drifts back to the head.
+        // Only a cursor near the head drifts: one flung far ahead stays there until the head has swung most of
+        // the way to it.
+        double moving = min(1, state.mouseSpeed / PIN_MOVING_SPEED);
+        double pin = params.cursorPin() + (params.cursorPinMoving() - params.cursorPin()) * moving;
+        double cursorU = state.targetU - du * pin, cursorV = state.targetV - dv * pin;
         double gapU = state.headRelU() - cursorU, gapV = state.headRelV() - cursorV;
         double far = (gapU * gapU + gapV * gapV) / (params.cursorReturnReach() * params.cursorReturnReach());
         double back = -expm1(-params.cursorReturn() * exp(-far) * dt);

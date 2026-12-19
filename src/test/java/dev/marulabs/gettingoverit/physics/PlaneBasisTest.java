@@ -32,9 +32,9 @@ class PlaneBasisTest {
     @Test void obliqueSlicingExcludesOffPlaneBlocksAndKeepsDiagonalSolids() {
         for (double yaw : new double[]{0, 37, 45, 90, 135, 180, -45, -135}) {
             var b = new PlaneBasis(yaw);
-            assertNotNull(b.sliceAabb(-0.5, 0.5, -0.5, 0.5, 0, 1, .375, 3));
+            assertNotNull(b.sliceAabb(-0.5, 0.5, -0.5, 0.5, 0, 1, .375, 3, 4, 0));
             double offX = b.nx() * 2.5, offZ = b.nz() * 2.5;
-            assertNull(b.sliceAabb(offX - .5, offX + .5, offZ - .5, offZ + .5, 0, 1, .375, 3));
+            assertNull(b.sliceAabb(offX - .5, offX + .5, offZ - .5, offZ + .5, 0, 1, .375, 3, 4, 0));
         }
     }
 

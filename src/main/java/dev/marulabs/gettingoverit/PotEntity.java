@@ -6,6 +6,7 @@ import dev.marulabs.gettingoverit.physics.PotPhysicsState;
 import dev.marulabs.gettingoverit.physics.PotSyncQueue;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -25,11 +26,15 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class PotEntity extends Entity {
     public static Consumer<PotEntity> clientDriverTick = pot -> {};
+    // The weakest blows, in blocks per second, that make a sound, and the fewest ticks between two of a kind.
+    public static final float STRIKE = 4, SCRAPE = 5, LANDING = 5;
+    public static final int STRIKE_GAP = 1, SCRAPE_GAP = 4, LANDING_GAP = 2;
 
     private static final EntityDataAccessor<Float> YAW = field();
     private static final EntityDataAccessor<Float> ANGLE = field();
@@ -41,7 +46,7 @@ public final class PotEntity extends Entity {
 
     private final PotSyncQueue syncQueue = new PotSyncQueue();
     private float previousAngle, renderAngle, previousLength = 1, renderLength = 1;
-    private long lastSound;
+    private long lastStrike = -100, lastScrape = -100, lastLanding = -100;
     private Vec3 destination;
     private int lerpSteps;
     private State prediction;
@@ -109,7 +114,8 @@ public final class PotEntity extends Entity {
 
     @Override protected void positionRider(Entity passenger, MoveFunction move) {
         move.accept(passenger, getX(), getY() - .18, getZ());
-        float yaw = planeYaw() - 90;
+        // Facing the plane's normal turns the rider towards the side camera.
+        float yaw = planeYaw();
         passenger.setYRot(yaw);
         passenger.setYBodyRot(yaw);
         passenger.setYHeadRot(yaw);
@@ -205,7 +211,7 @@ public final class PotEntity extends Entity {
         entityData.set(LENGTH, state.length());
         entityData.set(TARGET_U, state.targetU());
         entityData.set(TARGET_V, state.targetV());
-        effects(state);
+        effects(player, state);
         return true;
     }
 
@@ -245,15 +251,53 @@ public final class PotEntity extends Entity {
                 || level().getBlockCollisions(this, box).iterator().hasNext();
     }
 
-    private void effects(State state) {
-        if (tickCount - lastSound < 4 || state.impact() < 4 && state.scrape() < 5) return;
-        lastSound = tickCount;
-        double reach = length() * Math.cos(angle()), yaw = Math.toRadians(planeYaw());
-        double x = getX() + reach * Math.cos(yaw), z = getZ() + reach * Math.sin(yaw);
-        double y = getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle());
-        boolean strike = state.impact() >= 4;
-        level().playSound(null, x, y, z, strike ? SoundEvents.ANVIL_LAND : SoundEvents.STONE_HIT,
-                SoundSource.PLAYERS, strike ? .28f : .18f, 1.4f + random.nextFloat() * .3f);
-        ((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y, z, strike ? 6 : 2, .08, .08, .08, .03);
+    private void effects(ServerPlayer driver, State state) {
+        if (state.impact() >= STRIKE ? tickCount - lastStrike >= STRIKE_GAP
+                : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
+            if (state.impact() >= STRIKE) lastStrike = tickCount;
+            else lastScrape = tickCount;
+            double reach = length() * Math.cos(angle()), yaw = Math.toRadians(planeYaw());
+            headEffect(driver, getX() + reach * Math.cos(yaw), getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle()),
+                    getZ() + reach * Math.sin(yaw), state.impact(), state.block());
+        }
+        if (state.potSpeed() >= LANDING && tickCount - lastLanding >= LANDING_GAP) {
+            lastLanding = tickCount;
+            landingEffect(driver, getX(), getY(), getZ(), state.potSpeed());
+        }
+    }
+
+    // Everyone near hears and sees these but the driver: the server leaves the driver out, and the driver's
+    // client plays them itself the moment its own physics reports the blow. Below STRIKE it is a scrape.
+    public void headEffect(Player driver, double x, double y, double z, float impact, int block) {
+        boolean strike = impact >= STRIKE;
+        var sound = Block.stateById(block).getSoundType();
+        float volume = (sound.getVolume() + 1) * (strike ? Mth.clamp(impact / 16, .25f, 1) * .5f : .125f);
+        level().playSound(driver, x, y, z, strike ? sound.getBreakSound() : sound.getHitSound(), SoundSource.PLAYERS,
+                volume, sound.getPitch() * (strike ? .8f : .5f));
+        particles(driver, ParticleTypes.ELECTRIC_SPARK, x, y, z, strike ? 6 : 2, .08, .03);
+    }
+
+    // (x, y, z) is the bottom of the pot; the water leaves through its mouth.
+    public void landingEffect(Player driver, double x, double y, double z, float speed) {
+        y += PotPhysicsState.HEIGHT;
+        level().playSound(driver, x, y, z, SoundEvents.DECORATED_POT_HIT, SoundSource.PLAYERS,
+                Mth.clamp(speed / 15, .2f, 1), .9f + random.nextFloat() * .2f);
+        particles(driver, ParticleTypes.SPLASH, x, y, z, Mth.clamp(Math.round(speed * 1.5f), 4, 40), .15, .1);
+    }
+
+    // Spreads them as the server's particle packet does, so both sides look alike.
+    private void particles(Player driver, ParticleOptions type, double x, double y, double z,
+                           int count, double spread, double speed) {
+        if (level() instanceof ServerLevel server) {
+            for (ServerPlayer viewer : server.players()) {
+                if (viewer != driver) server.sendParticles(viewer, type, false, x, y, z, count, spread, spread, spread, speed);
+            }
+            return;
+        }
+        for (int i = 0; i < count; i++) {
+            level().addParticle(type, x + random.nextGaussian() * spread, y + random.nextGaussian() * spread,
+                    z + random.nextGaussian() * spread, random.nextGaussian() * speed, random.nextGaussian() * speed,
+                    random.nextGaussian() * speed);
+        }
     }
 }

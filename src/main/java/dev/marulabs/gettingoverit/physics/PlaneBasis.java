@@ -9,7 +9,8 @@ public record PlaneBasis(double yawDeg) {
     public double project(double x, double z) { return x * ux() + z * uz(); }
 
     public CollisionWorld.Box sliceAabb(double minDx, double maxDx, double minDz, double maxDz,
-                                        double minY, double maxY, double halfWidth, double friction) {
+                                        double minY, double maxY, double halfWidth,
+                                        double friction, double gripSpeed, int block) {
         double ux = ux(), uz = uz();
         double enter = Double.NEGATIVE_INFINITY, exit = Double.POSITIVE_INFINITY;
         if (Math.abs(ux) < 1e-12) {
@@ -29,8 +30,8 @@ public record PlaneBasis(double yawDeg) {
         if (enter >= exit - 1e-9) return null;
         if (exit - enter <= 2 * halfWidth) {
             double mid = (enter + exit) * .5;
-            return new CollisionWorld.Box(mid, minY, mid, maxY, friction);
+            return new CollisionWorld.Box(mid, minY, mid, maxY, friction, gripSpeed, block);
         }
-        return new CollisionWorld.Box(enter + halfWidth, minY, exit - halfWidth, maxY, friction);
+        return new CollisionWorld.Box(enter + halfWidth, minY, exit - halfWidth, maxY, friction, gripSpeed, block);
     }
 }

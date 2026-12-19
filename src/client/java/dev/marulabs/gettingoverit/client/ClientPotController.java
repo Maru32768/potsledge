@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
@@ -42,7 +43,10 @@ public final class ClientPotController implements ClientModInitializer {
     private static double accumulator;
     private static double pendingMouseU, pendingMouseV;
     private static int substepsSinceSync;
-    private static float syncImpact, syncScrape;
+    private static float syncImpact, syncScrape, syncLoudest, syncPot;
+    private static int syncBlock;
+    // Substeps since the driver's own client last played each kind of blow.
+    private static int sinceStrike, sinceScrape, sinceLanding;
     private static State prevSubstepPose, currSubstepPose;
     private static List<CollisionWorld.Box> cachedSlice = List.of();
     private static boolean sliceValid;
@@ -81,11 +85,15 @@ public final class ClientPotController implements ClientModInitializer {
         return mounted() != null && Minecraft.getInstance().screen == null;
     }
 
-    private static State capturePose(float impact, float scrape) {
+    private static State capturePose(float impact, float scrape, int block, float potSpeed) {
         float clampedAngle = Mth.clamp((float) state.angle, -(float) Math.PI, (float) Math.PI);
         return new State(state.x(), state.v, state.z(), (float) state.plane.yawDeg(),
                 clampedAngle, state.clampedLength(), (float) state.targetU, (float) state.targetV,
-                Mth.clamp(impact, 0f, 160f), Mth.clamp(scrape, 0f, 160f));
+                Mth.clamp(impact, 0f, 160f), Mth.clamp(scrape, 0f, 160f), block, Mth.clamp(potSpeed, 0f, 160f));
+    }
+
+    private static State capturePose() {
+        return capturePose(0, 0, 0, 0);
     }
 
     private static State interpolatePose(State a, State b, float alpha) {
@@ -107,12 +115,16 @@ public final class ClientPotController implements ClientModInitializer {
         // The slice spans 4.1 blocks around the shoulder; within a block of travel it still holds the full reach,
         // but a fast fall in one slow frame would leave it.
         if (!sliceValid || Math.abs(target.u - sliceU) > 1 || Math.abs(target.v - sliceV) > 1) {
-            cachedSlice = new LevelCollisionAdapter(mc.level, pot, PhysicsConfigStore.current().stoneFriction()).slice(target);
+            cachedSlice = collision(mc.level, pot).slice(target);
             sliceU = target.u;
             sliceV = target.v;
             sliceValid = true;
         }
         return cachedSlice;
+    }
+
+    private static LevelCollisionAdapter collision(Level level, PotEntity pot) {
+        return new LevelCollisionAdapter(level, pot, PhysicsConfigStore.current(), PhysicsConfigStore.surfaces());
     }
 
     private static void reset(State data) {
@@ -121,15 +133,15 @@ public final class ClientPotController implements ClientModInitializer {
         state.angle = data.angle();
         state.aim(data.targetU(), data.targetV());
         sliceValid = false;
-        HammerPhysics.fitToPlane(state,
-                new LevelCollisionAdapter(driven.level(), driven, PhysicsConfigStore.current().stoneFriction()));
+        HammerPhysics.fitToPlane(state, collision(driven.level(), driven));
         viewYaw = (float) state.plane.yawDeg();
         accumulator = 0;
         pendingMouseU = pendingMouseV = 0;
         substepsSinceSync = 0;
-        syncImpact = syncScrape = 0;
+        syncImpact = syncScrape = syncLoudest = syncPot = 0;
+        syncBlock = 0;
         lastFrameTime = Blaze3D.getTime();
-        prevSubstepPose = currSubstepPose = capturePose(0, 0);
+        prevSubstepPose = currSubstepPose = capturePose();
     }
 
     public static void aim(double dx, double dy) {
@@ -267,7 +279,7 @@ public final class ClientPotController implements ClientModInitializer {
             else state.rotateDegrees(smoothDelta);
             sliceValid = false;
             HammerPhysics.fitToPlane(state, s -> frameSlice(mc, pot, s));
-            prevSubstepPose = currSubstepPose = capturePose(0, 0);
+            prevSubstepPose = currSubstepPose = capturePose();
             indicator = 20;
         }
 
@@ -290,19 +302,46 @@ public final class ClientPotController implements ClientModInitializer {
             accumulator -= HammerPhysics.STEP_DT;
             prevSubstepPose = currSubstepPose;
             var hit = HammerPhysics.substep(state, frameSlice(mc, pot, state), stepMu, stepMv, params);
+            effects(mc, pot, hit);
             syncImpact = Math.max(syncImpact, hit.speed());
             syncScrape = Math.max(syncScrape, hit.scrape());
-            currSubstepPose = capturePose(0, 0);
+            if (Math.max(hit.speed(), hit.scrape()) > syncLoudest) {
+                syncLoudest = Math.max(hit.speed(), hit.scrape());
+                syncBlock = hit.block();
+            }
+            syncPot = Math.max(syncPot, hit.potSpeed());
+            currSubstepPose = capturePose();
             if (++substepsSinceSync >= HammerPhysics.STEPS) {
                 ClientPlayNetworking.send(new PotStateSyncC2SPayload(
-                        pot.getId(), generation, capturePose(syncImpact, syncScrape)));
+                        pot.getId(), generation, capturePose(syncImpact, syncScrape, syncBlock, syncPot)));
                 substepsSinceSync = 0;
-                syncImpact = syncScrape = 0;
+                syncImpact = syncScrape = syncLoudest = syncPot = 0;
+                syncBlock = 0;
             }
         }
 
         float alpha = Mth.clamp((float) (accumulator / HammerPhysics.STEP_DT), 0f, 1f);
         pot.applyClientFramePose(interpolatePose(prevSubstepPose, currSubstepPose, alpha), mc.player);
+    }
+
+    // The server plays these for everyone else, a sync later; the driver hears them as they happen.
+    private static void effects(Minecraft mc, PotEntity pot, HammerPhysics.Impact hit) {
+        sinceStrike++;
+        sinceScrape++;
+        sinceLanding++;
+        boolean strike = hit.speed() >= PotEntity.STRIKE && sinceStrike >= PotEntity.STRIKE_GAP * HammerPhysics.STEPS;
+        if (strike || hit.speed() < PotEntity.STRIKE && hit.scrape() >= PotEntity.SCRAPE
+                && sinceScrape >= PotEntity.SCRAPE_GAP * HammerPhysics.STEPS) {
+            if (strike) sinceStrike = 0;
+            else sinceScrape = 0;
+            double reach = state.headRelU();
+            pot.headEffect(mc.player, state.x() + reach * state.plane.ux(), state.headV(),
+                    state.z() + reach * state.plane.uz(), strike ? hit.speed() : 0, hit.block());
+        }
+        if (hit.potSpeed() >= PotEntity.LANDING && sinceLanding >= PotEntity.LANDING_GAP * HammerPhysics.STEPS) {
+            sinceLanding = 0;
+            pot.landingEffect(mc.player, state.x(), state.v, state.z(), hit.potSpeed());
+        }
     }
 
     private static void tickPot(PotEntity pot) {

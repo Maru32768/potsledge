@@ -3,19 +3,24 @@ package dev.marulabs.gettingoverit;
 import dev.marulabs.gettingoverit.physics.CollisionWorld;
 import dev.marulabs.gettingoverit.physics.PhysicsParams;
 import dev.marulabs.gettingoverit.physics.PotPhysicsState;
+import dev.marulabs.gettingoverit.physics.Surface;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-public record LevelCollisionAdapter(Level level, PotEntity pot, double stoneFriction) implements CollisionWorld {
-    public LevelCollisionAdapter(Level level, PotEntity pot) {
-        this(level, pot, PhysicsParams.DEFAULT.stoneFriction());
-    }
-
+// surfaces is keyed by block id, such as minecraft:ice.
+public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams params, Map<String, Surface> surfaces)
+        implements CollisionWorld {
     @Override public List<Box> slice(PotPhysicsState state) {
+        var plain = new Surface(params.stoneFriction(), params.gripSpeed());
+        // A block that some mod made slippery has no row of its own, so it slides like the plainest ice.
+        var slippery = surfaces.getOrDefault("minecraft:ice", new Surface(0, params.gripSpeed()));
         var result = new ArrayList<Box>();
         var plane = state.plane;
         double x = state.x(), y = state.v + PotPhysicsState.SHOULDER, z = state.z();
@@ -28,7 +33,8 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, double stoneFric
                 BlockPos.containing(bounds.maxX + 1, bounds.maxY + 1, bounds.maxZ + 1))) {
             var block = level.getBlockState(pos);
             if (block.isAir()) continue;
-            double friction = block.getBlock().getFriction() >= .95f ? 0 : stoneFriction;
+            var surface = surfaces.get(BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString());
+            if (surface == null) surface = block.getBlock().getFriction() >= .95f ? slippery : plain;
             var shape = block.getCollisionShape(level, pos, context);
             for (var local : shape.toAabbs()) {
                 var box = local.move(pos);
@@ -36,7 +42,7 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, double stoneFric
                 var sliced = plane.sliceAabb(
                         box.minX - state.originX, box.maxX - state.originX,
                         box.minZ - state.originZ, box.maxZ - state.originZ,
-                        box.minY, box.maxY, half, friction);
+                        box.minY, box.maxY, half, surface.friction(), surface.gripSpeed(), Block.getId(block));
                 if (sliced != null) result.add(sliced);
             }
         }
