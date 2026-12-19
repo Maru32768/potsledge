@@ -38,3 +38,10 @@ test {
     systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile
 }
 jar { from('LICENSE') }
+
+// The demo course of demo/stage.txt, as a datapack.
+tasks.register('buildStage', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.gettingoverit.stage.Stage'
+    args 'demo/stage.txt', 'build/stage'
+}

@@ -1,0 +1,29 @@
+; The demo course, as side views looking north: east is to the right.
+;
+;   <character> <block>   the block a character stands for. "." and " " leave the world as it is.
+;   @ <x> <y>             a view of the lane the pot climbs in. Its bottom-left block is x blocks east of the
+;                         course's west end and y blocks above the ground. A later view goes over an earlier one.
+;   @ <x> <y> <a> <b>     a view of scenery, filling the blocks from a to b blocks behind the lane.
+;   |....|                a row of a view, top row first.
+;   start <x> <y>         where the pot stands at the beginning.
+;   goal <x> <y>          where the pot stands at the end.
+
+G minecraft:grass_block
+D minecraft:dirt
+S minecraft:stone
+C minecraft:cobblestone
+H minecraft:hay_block
+L minecraft:oak_log[axis=x]
+_ minecraft:smooth_stone_slab
+o minecraft:air
+
+start 2 0
+goal 21 6
+
+@ 0 0
+|.....................SS|
+|....................SSS|
+|................__..SSS|
+|...........C....SS..SSS|
+|......H...CC....SS..SSS|
+|.....HH.LLCC.CCCSSSSSSS|
