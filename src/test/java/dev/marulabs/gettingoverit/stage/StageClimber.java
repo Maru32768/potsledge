@@ -314,7 +314,7 @@ public final class StageClimber {
         Path root = Path.of(System.getProperty("stage.root", "."));
         var stage = Stage.parse(Files.readAllLines(root.resolve(args[0])));
         long seed = args.length > 1 ? Long.parseLong(args[1]) : 1;
-        int limit = args.length > 2 ? Integer.parseInt(args[2]) : 1_000_000;
+        int limit = args.length > 2 ? Integer.parseInt(args[2]) : 2_000_000;
         int first = args.length > 3 ? Integer.parseInt(args[3]) : 0;
         System.out.printf("Seed %d, up to %d trials a leg and %d s in all%n", seed, limit, SECONDS);
         var terrain = StageTerrain.of(stage);
