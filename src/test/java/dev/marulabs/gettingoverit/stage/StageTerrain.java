@@ -54,6 +54,9 @@ public final class StageTerrain implements CollisionWorld {
         });
     }
 
+    // The block with every property spelled out, so that a comparison in the game leaves none open.
+    public String spelled(String block) { return BlockStateParser.serialize(state(block)); }
+
     // Every box within the reach LevelCollisionAdapter looks through, and a block more.
     @Override public List<Box> slice(PotPhysicsState state) {
         int x = (int) Math.floor(state.u + state.shoulderU()), y = (int) Math.floor(state.v + PotPhysicsState.SHOULDER);

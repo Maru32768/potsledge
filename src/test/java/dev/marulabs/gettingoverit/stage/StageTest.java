@@ -9,7 +9,8 @@ class StageTest {
             "; a comment", "S minecraft:stone", "o minecraft:air", "start 0 0", "goal 3 2",
             "@ 1 0", "|..S|", "|SSS|",
             "@ 2 0", "|o|",
-            "@ 1 1 2 4", "|S.|");
+            "@ 1 1 -4 -2", "|S.|",
+            "@ 3 0 0 0", "|o|");
 
     @Test void laterViewsGoOverEarlierOnesInTheLane() {
         var lane = Stage.parse(COURSE).lane();
@@ -17,12 +18,14 @@ class StageTest {
         assertEquals("minecraft:stone", lane.get(List.of(3, 1)));
         assertNull(lane.get(List.of(2, 0)), "the air of the second view carves the first");
         assertNull(lane.get(List.of(1, 1)), "scenery behind the lane is not in it");
+        assertEquals("minecraft:stone", lane.get(List.of(3, 0)), "the pot does not touch the lane's back row");
     }
 
     @Test void eachRunOfABlockIsOneFillAcrossItsDepth() {
         assertEquals(List.of(
                 "fill 1 -60 0 3 -60 2 minecraft:stone", "fill 3 -59 0 3 -59 2 minecraft:stone",
-                "fill 2 -60 0 2 -60 2 minecraft:air", "fill 1 -59 -4 1 -59 -2 minecraft:stone"), Stage.parse(COURSE).fills());
+                "fill 2 -60 0 2 -60 2 minecraft:air", "fill 1 -59 -4 1 -59 -2 minecraft:stone",
+                "fill 3 -60 0 3 -60 0 minecraft:air"), Stage.parse(COURSE).fills());
     }
 
     @Test void clearsOnlyTheCourseAndNeverTheGround() {

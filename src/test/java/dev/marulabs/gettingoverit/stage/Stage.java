@@ -15,7 +15,7 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
     private static final int FILL_LIMIT = 32768;
 
     // rows run from the bottom up. The bottom-left block is x east of the course's west end and y above the
-    // ground, and each character fills the blocks from z0 to z1: the lane is 0 to LANE - 1, behind it is below 0.
+    // ground, and each character fills the blocks from z0 to z1: the lane is 0 to LANE - 1, north of it is below 0.
     public record View(int x, int y, int z0, int z1, List<String> rows) {}
 
     public static Stage parse(List<String> lines) {
@@ -39,7 +39,7 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                     rows = new ArrayList<>();
                     boolean lane = word.length == 3;
                     views.add(new View(Integer.parseInt(word[1]), Integer.parseInt(word[2]),
-                            lane ? 0 : -Integer.parseInt(word[4]), lane ? LANE - 1 : -Integer.parseInt(word[3]), rows));
+                            lane ? 0 : Integer.parseInt(word[3]), lane ? LANE - 1 : Integer.parseInt(word[4]), rows));
                 } else if (word[0].equals("start")) start = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
                 else if (word[0].equals("goal")) goal = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
                 else if (word[0].length() == 1 && word.length == 2 && !"|@;. ".contains(word[0])) legend.put(word[0].charAt(0), word[1]);
@@ -52,11 +52,12 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
         return new Stage(legend, views, start, goal);
     }
 
-    // The lane's blocks by {x, y}, as they stand once every view has been placed over the ones before it.
+    // The blocks by {x, y} in the lane's middle row, the only one a pot standing there touches, as they stand
+    // once every view has been placed over the ones before it.
     public Map<List<Integer>, String> lane() {
         var blocks = new LinkedHashMap<List<Integer>, String>();
         for (var view : views) {
-            if (view.z1 < 0 || view.z0 > LANE - 1) continue;
+            if (view.z0 > LANE / 2 || view.z1 < LANE / 2) continue;
             for (int r = 0; r < view.rows.size(); r++) {
                 String row = view.rows.get(r);
                 for (int c = 0; c < row.length(); c++)
@@ -99,7 +100,7 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
         return b;
     }
 
-    // The functions of the datapack, by name. build is the one to call.
+    // The datapack's functions that need no knowledge of the game's blocks, by name. build is the one to call.
     public Map<String, String> functions() {
         int[] b = bounds();
         var place = new ArrayList<String>();
@@ -128,12 +129,17 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
     // Writes the datapack: demo/stage.txt and the datapack's folder are the usual arguments.
     public static void main(String[] args) throws IOException {
         var stage = parse(Files.readAllLines(Path.of(args[0])));
-        StageTerrain.of(stage);
+        var terrain = StageTerrain.of(stage);
         Path pack = Path.of(args[1]), functions = pack.resolve("data/stage/function");
         Files.createDirectories(functions);
         Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\": {\"pack_format\": 48, \"description\": \"Pot & Sledge demo course\"}}\n");
         for (var function : stage.functions().entrySet())
             Files.writeString(functions.resolve(function.getKey() + ".mcfunction"), function.getValue());
+        // A block that took another shape from its neighbours is not the one StageTerrain measured.
+        var check = new StringBuilder();
+        stage.lane().forEach((at, block) -> check.append("execute unless block %d %d %d %s run say the course differs from its drawing at %d %d\n"
+                .formatted(at.get(0), GROUND + at.get(1), LANE / 2, terrain.spelled(block), at.get(0), at.get(1))));
+        Files.writeString(functions.resolve("check.mcfunction"), check + "tellraw @a \"The course was checked against its drawing.\"\n");
         int[] b = stage.bounds();
         System.out.printf("%d fills from x %d..%d, y %d..%d into %s%n", stage.fills().size(), b[0], b[3], b[1], b[4], pack.toAbsolutePath());
     }
