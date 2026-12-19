@@ -124,7 +124,11 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                 "forceload add %d %d %d %d".formatted(b[0], b[2], b[3], b[5]),
                 // Blocks cannot go into the chunks this just asked for until they are loaded.
                 "schedule function stage:place 2s");
-        return Map.of("build", String.join("\n", build) + "\n", "place", String.join("\n", place) + "\n");
+        // A first spawn ignores the angle of the world's spawn point, so the tick turns each player north once.
+        String spawn = "%s %d %s 180 0".formatted(start[0] + .5, GROUND + start[1], LANE + 5.5);
+        var join = List.of("tp @a[tag=!stage] " + spawn, "tag @a[tag=!stage] add stage");
+        return Map.of("build", String.join("\n", build) + "\n", "place", String.join("\n", place) + "\n",
+                "join", String.join("\n", join) + "\n");
     }
 
     // Writes the datapack: demo/stage.txt and the datapack's folder are the usual arguments.
@@ -136,6 +140,9 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
         Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\": {\"pack_format\": 48, \"description\": \"Pot & Sledge demo course\"}}\n");
         for (var function : stage.functions().entrySet())
             Files.writeString(functions.resolve(function.getKey() + ".mcfunction"), function.getValue());
+        Path tick = pack.resolve("data/minecraft/tags/function/tick.json");
+        Files.createDirectories(tick.getParent());
+        Files.writeString(tick, "{\"values\": [\"stage:join\"]}\n");
         // A block that took another shape from its neighbours is not the one StageTerrain measured.
         var check = new StringBuilder();
         stage.lane().forEach((at, block) -> check.append("execute unless block %d %d %d %s run say the course differs from its drawing at %d %d\n"
