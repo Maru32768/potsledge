@@ -532,6 +532,18 @@ class AcceptanceTest {
         assertTrue(wallPush(1, 0, 600, 2) < stone - .05);
     }
 
+    @Test void theFloorStillGripsWhenTheHeadBracesDiagonallyAgainstAWall() {
+        s.setHeadOffset(1.36, -.8);
+        var terrain = List.of(STONE, STEP);
+        for (int i = 0; i < steps(.3); i++) {
+            s.aim(1.60, -.88);
+            HammerPhysics.substep(s, terrain, 0, 0, P);
+            assertTrue(s.load > 0);
+            assertEquals(0, s.u, 1e-6);
+            assertEquals(1.36, s.headU(), 1e-6);
+        }
+    }
+
     @Test void potKeepsMovingWhileTheHeadSlidesOnAWall() {
         var wall = new Box(1.14, -5, 2.0, 5, .2);
         s.setHeadOffset(1.0, 0.0);

@@ -115,14 +115,16 @@ final class Solver {
                 for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
                 if (moved < SETTLED) break;
             }
+            if (motorResponse == 1 && normalImpulse[BODY * 4 + FLOOR] > SETTLED
+                    && (normalImpulse[HAMMER * 4] > SETTLED || normalImpulse[HAMMER * 4 + 1] > SETTLED)) {
+                // A diagonal push can load the floor only once the wall grips. Recompute both loads
+                // with motor force bodyMass * (target - speed) / WALL_PUSH_TIME, up to its usual limit.
+                motorResponse = 1 / (1 + pairMass * WALL_PUSH_TIME / (bodyMass * dt));
+                Arrays.fill(grip, 0);
+                withFriction = false;
+                continue;
+            }
             if (!withFriction) {
-                if (motorResponse == 1 && normalImpulse[BODY * 4 + FLOOR] > SETTLED
-                        && (normalImpulse[HAMMER * 4] > SETTLED || normalImpulse[HAMMER * 4 + 1] > SETTLED)) {
-                    // Recompute the loads before setting grip. At equilibrium the motor force is
-                    // bodyMass * (target - speed) / WALL_PUSH_TIME, up to its usual limit.
-                    motorResponse = 1 / (1 + pairMass * WALL_PUSH_TIME / (bodyMass * dt));
-                    continue;
-                }
                 for (int slot = 0; slot < 8; slot++) grip[slot] = friction[slot] * normalImpulse[slot];
                 withFriction = true;
                 continue;
