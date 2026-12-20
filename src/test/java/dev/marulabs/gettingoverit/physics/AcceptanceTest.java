@@ -518,7 +518,7 @@ class AcceptanceTest {
 
     @Test void aGentleWallPushSlidesThePotOnlyOnSlipperyGround() {
         for (double side : new double[]{-1, 1}) {
-            for (double height : new double[]{-.4, 0, .4}) {
+            for (double height : new double[]{HEAD_ON_FLOOR, -.9, -.85, -.4, 0, .4}) {
                 assertEquals(0, wallPush(side, height, 400, GRIP), 1e-6);
                 assertTrue(wallPush(side, height, 400, Surface.DEFAULTS.get("minecraft:ice").friction()) > .05);
             }

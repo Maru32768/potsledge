@@ -101,6 +101,9 @@ final class Solver {
         // The projection after the sweep owns any length outside the travel; correcting it through the
         // velocity as well would add energy.
         double shortest = min(0, (MIN - length) / dt), longest = max(0, (MAX - length) / dt);
+        // A rigid first pass can lift a resting pot off the floor when the head is in a corner.
+        // Test the initial contact too, before that lift can rule out a gentler push.
+        boolean onFloor = gap[BODY * 4 + FLOOR] <= TOUCH && bodyY <= SETTLED;
         // Friction whose limit follows the normal impulse of the same solve can feed on itself: a head pulled
         // along a wall by the shaft presses harder the more it rubs, and the passes then diverge. So the
         // limits come from a solve without friction and stay fixed during the rest.
@@ -115,7 +118,7 @@ final class Solver {
                 for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
                 if (moved < SETTLED) break;
             }
-            if (motorResponse == 1 && normalImpulse[BODY * 4 + FLOOR] > SETTLED
+            if (motorResponse == 1 && (onFloor || normalImpulse[BODY * 4 + FLOOR] > SETTLED)
                     && (normalImpulse[HAMMER * 4] > SETTLED || normalImpulse[HAMMER * 4 + 1] > SETTLED)) {
                 // A diagonal push can load the floor only once the wall grips. Recompute both loads
                 // with motor force bodyMass * (target - speed) / WALL_PUSH_TIME, up to its usual limit.
