@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 
 // The invariants docs/physics-spec.md lists under "体とハンマーの動き", over random poses, terrain and input.
 class HammerPhysicsTest {
-    private static final PhysicsParams P = AcceptanceTest.MEASURED;
+    private static final PhysicsParams P = PhysicsParams.DEFAULT;
 
-    // Terrain at the measured calibration's grip speed.
+    // Terrain at the default grip speed.
     private static Box box(double left, double bottom, double right, double top, double friction) {
         return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
     }
@@ -345,8 +345,8 @@ class HammerPhysicsTest {
 
     @Test void theMovingMouseSwitchesToItsOwnPin() {
         var moving = P.with("cursorPin", 1).with("cursorPinMoving", 0);
-        // 10 counts a substep is 3200 counts a second, a slow but deliberate stroke.
-        var stroked = cursorRiseWhileFalling(moving, 10);
+        // 4800 counts a second after sensitivity, a slow but deliberate stroke.
+        var stroked = cursorRiseWhileFalling(moving, 15 / P.mouseSensitivity());
         assertTrue(Math.abs(stroked[0]) < .01 * stroked[1], "rose " + stroked[0] + " while falling " + stroked[1]);
         var resting = cursorRiseWhileFalling(moving, 0);
         assertEquals(resting[1], resting[0], 1e-9);

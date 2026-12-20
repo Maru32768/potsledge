@@ -51,11 +51,11 @@ class PhysicsConfigStoreTest {
         assertFalse(parsed.surfaces().containsKey("mymod:bad_row"));
     }
 
-    @Test void aFileFromBeforeThePotGripResetsOnlyTheTerrainFriction() {
+    @Test void aFileFromBeforeThePotGripResetsTheTerrainFrictionAndGripSpeed() {
         var parsed = PhysicsConfigStore.parseJson("{\"schemaVersion\":7,\"stoneFriction\":0.8,\"gripSpeed\":5.0}");
         assertEquals(PhysicsParams.DEFAULT.stoneFriction(), parsed.params().stoneFriction());
         assertEquals(PhysicsParams.DEFAULT.potGrip(), parsed.params().potGrip());
-        assertEquals(5.0, parsed.params().gripSpeed());
+        assertEquals(PhysicsParams.DEFAULT.gripSpeed(), parsed.params().gripSpeed());
     }
 
     @Test void mutatingAndResettingSurfacesPreservesOtherEntries() {
