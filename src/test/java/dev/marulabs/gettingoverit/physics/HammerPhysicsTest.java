@@ -392,6 +392,21 @@ class HammerPhysicsTest {
     @Test void thePotGripScalesOnlyThePotsFloorFriction() {
         double base = coast(FLOOR, P), slippery = coast(FLOOR, P.with("potGrip", .5));
         assertTrue(slippery > base + .05, "slid " + slippery + " after " + base);
+        assertEquals(.8, PhysicsParams.DEFAULT.stoneFriction() * PhysicsParams.DEFAULT.potGrip(), 1e-12);
+
+        // A head skidding on a ledge the pot is not standing on.
+        double[] speed = new double[2];
+        for (int i = 0; i < 2; i++) {
+            var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
+            s.aim(s.headRelU(), s.headRelV() - .5);
+            s.vu = 3 * P.gripSpeed();
+            var ledge = box(s.headU() - .3, -1, 50, 0, P.stoneFriction());
+            for (int step = 0; step < 8; step++) {
+                HammerPhysics.substep(s, List.of(ledge), 0, 0, P.with("potGrip", i == 0 ? 1 : 0));
+            }
+            speed[i] = s.vu;
+        }
+        assertEquals(speed[0], speed[1], 1e-12);
     }
 
     @Test void thePotReportsHowHardItLands() {
