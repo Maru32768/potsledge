@@ -72,12 +72,18 @@ public final class HammerPhysics {
         double swing = clamp(params.swingGain() * error * min(1, abs(error) / params.swingSoft()), -maxSwing, maxSwing)
                 * near;
         double facing = 1 - near * (1 - cos(error));
-        double reach = (distance - length) / params.extendReach();
+        double reach = distance - length;
         // The square is flat near the cursor, so the head settles there without the motor's force chattering,
         // and still saturates when it is far. A cursor behind the shoulder pulls the hammer in instead, so
         // it swings across short and reaches out only once it faces the cursor.
-        double extend = (facing >= 0 ? clamp(reach * abs(reach), -1, 1) : -1)
+        double extend = (facing >= 0 ? extensionDemand(reach, params) : -1)
                 * (reach > 0 && facing > 0 ? pow(facing, EXTEND_FOCUS) : facing * facing) * params.extendSpeed();
+
+        double gapX = state.targetU - length * cos, gapY = state.targetV - length * sin;
+        double wallSpeed = extensionDemand(gapX, params) * params.extendSpeed();
+        double wallWeight = horizontalShare(gapX, gapY);
+        // At the rim of the cursor circle even a straight push bends towards the centre.
+        if (moveU * gapX > 0) wallWeight = max(wallWeight, horizontalShare(moveU, moveV));
 
         var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), state.shoulderU(), dt);
         solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
@@ -85,7 +91,7 @@ public final class HammerPhysics {
                 state.vu + state.extensionSpeed * cos - state.omega * length * sin,
                 state.vv + state.extensionSpeed * sin + state.omega * length * cos);
         Impact impact = solver.step(cos, sin, length, swing * length, params.swingForce() * dt,
-                extend, params.extendForce() * dt, params);
+                extend, params.extendForce() * dt, wallSpeed, wallWeight, params);
 
         double du = solver.px[Solver.BODY] - state.u, dv = solver.py[Solver.BODY] - state.v;
         state.u = solver.px[Solver.BODY];
@@ -165,6 +171,16 @@ public final class HammerPhysics {
         state.setHeadOffset(side, up);
         state.extensionSpeed = relU * cos(state.angle) + relV * sin(state.angle);
         state.omega = (relV * cos(state.angle) - relU * sin(state.angle)) / state.length;
+    }
+
+    private static double extensionDemand(double gap, PhysicsParams params) {
+        double reach = gap / params.extendReach();
+        return clamp(reach * abs(reach), -1, 1);
+    }
+
+    private static double horizontalShare(double x, double y) {
+        double x2 = x * x;
+        return x2 == 0 ? 0 : x2 / (x2 + y * y);
     }
 
     private static double smoothstep(double x) {

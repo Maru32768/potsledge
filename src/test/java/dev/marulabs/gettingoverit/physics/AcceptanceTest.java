@@ -12,6 +12,7 @@ class AcceptanceTest {
     // The mouse sensitivity the reference recordings were taken at.
     private static final PhysicsParams RECORDED = P.with("mouseSensitivity", 1.926);
     private static final double GRIP = P.stoneFriction();
+    private static final Surface STONE_SURFACE = new Surface(GRIP, P.gripSpeed());
     private static final Box STONE = new Box(-100, -1, 100, 0, GRIP);
     private static final Box STEP = new Box(1.5, 0, 30, 2, GRIP);
     private static final double HEAD_ON_FLOOR = PotPhysicsState.HEAD - PotPhysicsState.SHOULDER;
@@ -507,7 +508,7 @@ class AcceptanceTest {
     }
 
     private static double wallPush(double side, double height, double counts, double friction) {
-        return wallPush(side, height, counts, friction, new Surface(GRIP, P.gripSpeed()));
+        return wallPush(side, height, counts, friction, STONE_SURFACE);
     }
 
     private static double wallPush(double side, double height, double counts, double friction, Surface surface) {
@@ -520,29 +521,54 @@ class AcceptanceTest {
         return -side * st.u;
     }
 
-    @Test void pushingAnIcyWallLeavesThePotOnStoneButMovesItOnIce() {
+    @Test void aHorizontalPushSlidesThePotAccordingToTheFloorAcrossWallMaterials() {
         double ice = Surface.DEFAULTS.get("minecraft:ice").friction();
-        for (String id : List.of("minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice")) {
-            Surface wall = Surface.DEFAULTS.get(id);
-            for (double side : new double[]{-1, 1}) {
-                for (double height : new double[]{HEAD_ON_FLOOR, -.4, 0, .4}) {
-                    assertEquals(0, wallPush(side, height, 900, GRIP, wall), 1e-6,
-                            id + " at height " + height);
+        for (double side : new double[]{-1, 1}) {
+            for (double height : new double[]{HEAD_ON_FLOOR, -.4, 0, .4}) {
+                for (double counts : new double[]{400, 600, 900}) {
+                    double onStone = wallPush(side, height, counts, GRIP);
+                    double onIce = wallPush(side, height, counts, ice);
+                    if (counts >= 600) assertTrue(onStone > .05);
+                    assertTrue(onIce > onStone + .05);
+                    for (var entry : Surface.DEFAULTS.entrySet()) {
+                        String context = entry.getKey() + " at height " + height + ", counts " + side * counts;
+                        assertEquals(onStone, wallPush(side, height, counts, GRIP, entry.getValue()), .001, context);
+                        assertEquals(onIce, wallPush(side, height, counts, ice, entry.getValue()), .001, context);
+                    }
                 }
-                assertTrue(wallPush(side, 0, 900, ice, wall) > .01);
             }
         }
     }
 
-    @Test void theHeadCanStillSlideUpAnIcyWallWhileThePotStaysOnStone() {
-        var ice = Surface.DEFAULTS.get("minecraft:ice");
-        var wall = new Box(1.5, 0, 2.5, 3, ice.friction(), ice.gripSpeed(), 0);
-        s.setHeadOffset(1.36, HEAD_ON_FLOOR);
-        s.aim(s.headRelU(), s.headRelV());
-        stroke(s, 900, 600, .15, .35, List.of(STONE, wall), P);
-        assertEquals(0, s.u, .001);
-        assertEquals(1.36, s.headU(), .001);
-        assertTrue(s.headV() > PotPhysicsState.SHOULDER);
+    private static PotPhysicsState wallStroke(Surface surface, double height, double countsU, double countsV) {
+        var wall = new Box(1.5, 0, 2.5, 3, surface.friction(), surface.gripSpeed(), 0);
+        var st = new PotPhysicsState(0, 0, 0, 0);
+        st.setHeadOffset(1.36, height);
+        st.aim(st.headRelU(), st.headRelV());
+        stroke(st, countsU, countsV, .15, .7, List.of(STONE, wall), P);
+        return st;
+    }
+
+    @Test void aFastSidewaysPushCoastsTheSameDistanceAfterLeavingTheWall() {
+        for (double height : new double[]{-.76, .72}) {
+            var stone = wallStroke(STONE_SURFACE, height, 900, 0);
+            assertTrue(stone.u < -1 && stone.headU() < 1.36);
+            assertEquals(0, stone.vu, .001);
+            for (var wall : Surface.DEFAULTS.values()) {
+                var ice = wallStroke(wall, height, 900, 0);
+                assertEquals(stone.u, ice.u, .001);
+                assertEquals(0, ice.vu, .001);
+            }
+        }
+    }
+
+    @Test void theHeadSlidesUpAnIcyWallButGripsAStoneWall() {
+        var stone = wallStroke(STONE_SURFACE, HEAD_ON_FLOOR, 200, 600);
+        var ice = wallStroke(Surface.DEFAULTS.get("minecraft:ice"), HEAD_ON_FLOOR, 200, 600);
+        assertEquals(1.36, stone.headU(), .001);
+        assertEquals(1.36, ice.headU(), .001);
+        assertEquals(PotPhysicsState.HEAD, stone.headV(), .001);
+        assertTrue(ice.headV() > PotPhysicsState.SHOULDER);
     }
 
     @Test void aGentleWallPushSlidesThePotOnlyOnSlipperyGround() {
