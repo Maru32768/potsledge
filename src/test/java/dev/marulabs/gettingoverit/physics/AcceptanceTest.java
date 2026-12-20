@@ -506,6 +506,32 @@ class AcceptanceTest {
         assertTrue(s.angle > .1, "angle=" + s.angle);
     }
 
+    private static double wallPush(double side, double height, double counts, double friction) {
+        var st = new PotPhysicsState(0, 0, 0, 0);
+        st.setHeadOffset(side * (1.5 - PotPhysicsState.HEAD), height);
+        st.aim(st.headRelU(), st.headRelV());
+        var floor = new Box(-100, -1, 100, 0, friction);
+        var wall = new Box(2 * side - .5, 0, 2 * side + .5, 3, GRIP);
+        stroke(st, side * counts, 0, .3, 0, List.of(floor, wall), P);
+        return -side * st.u;
+    }
+
+    @Test void aGentleWallPushSlidesThePotOnlyOnSlipperyGround() {
+        for (double side : new double[]{-1, 1}) {
+            for (double height : new double[]{-.4, 0, .4}) {
+                assertEquals(0, wallPush(side, height, 400, GRIP), 1e-6);
+                assertTrue(wallPush(side, height, 400, Surface.DEFAULTS.get("minecraft:ice").friction()) > .05);
+            }
+        }
+    }
+
+    @Test void aStrongWallPushOvercomesFloorFriction() {
+        double stone = wallPush(1, 0, 600, GRIP);
+        assertTrue(stone > .05, "stone " + stone);
+        assertTrue(wallPush(1, 0, 600, .2) > stone + .1);
+        assertTrue(wallPush(1, 0, 600, 2) < stone - .05);
+    }
+
     @Test void potKeepsMovingWhileTheHeadSlidesOnAWall() {
         var wall = new Box(1.14, -5, 2.0, 5, .2);
         s.setHeadOffset(1.0, 0.0);

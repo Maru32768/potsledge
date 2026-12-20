@@ -25,6 +25,9 @@ final class Solver {
     // short of the answer can add energy, so the cap is generous.
     private static final int MAX_PASSES = 1000;
     private static final double SETTLED = 1e-10;
+    // A rigid speed target would demand full motor force even for a nudge against a wall. Let the
+    // motors take this many seconds to accelerate the resting body towards their target.
+    private static final double WALL_PUSH_TIME = .075;
 
     // {left, bottom, right, top} of every shape, relative to its mass's position.
     private static final double[][][] SHAPES = {
@@ -100,18 +103,28 @@ final class Solver {
         double shortest = min(0, (MIN - length) / dt), longest = max(0, (MAX - length) / dt);
         // Friction whose limit follows the normal impulse of the same solve can feed on itself: a head pulled
         // along a wall by the shaft presses harder the more it rubs, and the passes then diverge. So the
-        // limits come from a first solve without friction and stay fixed during the second.
-        for (int round = 0; ; round++) {
+        // limits come from a solve without friction and stay fixed during the rest.
+        double motorResponse = 1;
+        boolean withFriction = false;
+        while (true) {
             for (int pass = 0; pass < MAX_PASSES; pass++) {
-                double moved = pair(0, -sin, cos, swingSpeed, -swingImpulse, swingImpulse)
-                        + pair(1, cos, sin, extendSpeed, -extendImpulse, extendImpulse)
-                        + pair(2, cos, sin, shortest, 0, POSITIVE_INFINITY)
-                        + pair(3, cos, sin, longest, NEGATIVE_INFINITY, 0);
+                double moved = pair(0, -sin, cos, swingSpeed, -swingImpulse, swingImpulse, motorResponse)
+                        + pair(1, cos, sin, extendSpeed, -extendImpulse, extendImpulse, motorResponse)
+                        + pair(2, cos, sin, shortest, 0, POSITIVE_INFINITY, 1)
+                        + pair(3, cos, sin, longest, NEGATIVE_INFINITY, 0, 1);
                 for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
                 if (moved < SETTLED) break;
             }
-            if (round == 0) {
+            if (!withFriction) {
+                if (motorResponse == 1 && normalImpulse[BODY * 4 + FLOOR] > SETTLED
+                        && (normalImpulse[HAMMER * 4] > SETTLED || normalImpulse[HAMMER * 4 + 1] > SETTLED)) {
+                    // Recompute the loads before setting grip. At equilibrium the motor force is
+                    // bodyMass * (target - speed) / WALL_PUSH_TIME, up to its usual limit.
+                    motorResponse = 1 / (1 + pairMass * WALL_PUSH_TIME / (bodyMass * dt));
+                    continue;
+                }
                 for (int slot = 0; slot < 8; slot++) grip[slot] = friction[slot] * normalImpulse[slot];
+                withFriction = true;
                 continue;
             }
             // A mass that travels past the end of a face within this substep never meets it: the sweep takes
@@ -307,9 +320,9 @@ final class Solver {
 
     // Drives the head's speed relative to the body along (nx, ny) to the target, keeping the summed impulse
     // within [low, high].
-    private double pair(int row, double nx, double ny, double target, double low, double high) {
+    private double pair(int row, double nx, double ny, double target, double low, double high, double response) {
         double speed = (vx[HAMMER] - vx[BODY]) * nx + (vy[HAMMER] - vy[BODY]) * ny;
-        double sum = clamp(pairImpulse[row] + (target - speed) * pairMass, low, high);
+        double sum = clamp((pairImpulse[row] + (target - speed) * pairMass) * response, low, high);
         double impulse = sum - pairImpulse[row];
         pairImpulse[row] = sum;
         for (int point = BODY; point <= HAMMER; point++) {
