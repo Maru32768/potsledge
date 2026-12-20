@@ -118,11 +118,23 @@ final class Solver {
                 for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
                 if (moved < SETTLED) break;
             }
+            int leftWall = HAMMER * 4, rightWall = leftWall + 1;
+            int wall = normalImpulse[leftWall] > normalImpulse[rightWall] ? leftWall : rightWall;
             if (motorResponse == 1 && (onFloor || normalImpulse[BODY * 4 + FLOOR] > SETTLED)
-                    && (normalImpulse[HAMMER * 4] > SETTLED || normalImpulse[HAMMER * 4 + 1] > SETTLED)) {
+                    && normalImpulse[wall] > SETTLED) {
                 // A diagonal push can load the floor only once the wall grips. Recompute both loads
                 // with motor force bodyMass * (target - speed) / WALL_PUSH_TIME, up to its usual limit.
                 motorResponse = 1 / (1 + pairMass * WALL_PUSH_TIME / (bodyMass * dt));
+                // At rest the rider can press with the hammer's weight plus as much of the body's
+                // weight as the wall grips. Keep the target along the wall so the head can still slide.
+                int intoWall = -NORMAL_X[wall & 3];
+                double push = (cos * extendSpeed - sin * swingSpeed) * intoWall;
+                double limit = (1 / bodyMass + friction[wall]) * params.gravity() * WALL_PUSH_TIME;
+                if (push > limit) {
+                    double excess = (push - limit) * intoWall;
+                    swingSpeed += sin * excess;
+                    extendSpeed -= cos * excess;
+                }
                 Arrays.fill(grip, 0);
                 withFriction = false;
                 continue;

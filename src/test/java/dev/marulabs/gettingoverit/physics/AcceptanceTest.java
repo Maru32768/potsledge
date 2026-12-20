@@ -507,13 +507,42 @@ class AcceptanceTest {
     }
 
     private static double wallPush(double side, double height, double counts, double friction) {
+        return wallPush(side, height, counts, friction, new Surface(GRIP, P.gripSpeed()));
+    }
+
+    private static double wallPush(double side, double height, double counts, double friction, Surface surface) {
         var st = new PotPhysicsState(0, 0, 0, 0);
         st.setHeadOffset(side * (1.5 - PotPhysicsState.HEAD), height);
         st.aim(st.headRelU(), st.headRelV());
         var floor = new Box(-100, -1, 100, 0, friction);
-        var wall = new Box(2 * side - .5, 0, 2 * side + .5, 3, GRIP);
+        var wall = new Box(2 * side - .5, 0, 2 * side + .5, 3, surface.friction(), surface.gripSpeed(), 0);
         stroke(st, side * counts, 0, .3, 0, List.of(floor, wall), P);
         return -side * st.u;
+    }
+
+    @Test void pushingAnIcyWallLeavesThePotOnStoneButMovesItOnIce() {
+        double ice = Surface.DEFAULTS.get("minecraft:ice").friction();
+        for (String id : List.of("minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice")) {
+            Surface wall = Surface.DEFAULTS.get(id);
+            for (double side : new double[]{-1, 1}) {
+                for (double height : new double[]{HEAD_ON_FLOOR, -.4, 0, .4}) {
+                    assertEquals(0, wallPush(side, height, 900, GRIP, wall), 1e-6,
+                            id + " at height " + height);
+                }
+                assertTrue(wallPush(side, 0, 900, ice, wall) > .01);
+            }
+        }
+    }
+
+    @Test void theHeadCanStillSlideUpAnIcyWallWhileThePotStaysOnStone() {
+        var ice = Surface.DEFAULTS.get("minecraft:ice");
+        var wall = new Box(1.5, 0, 2.5, 3, ice.friction(), ice.gripSpeed(), 0);
+        s.setHeadOffset(1.36, HEAD_ON_FLOOR);
+        s.aim(s.headRelU(), s.headRelV());
+        stroke(s, 900, 600, .15, .35, List.of(STONE, wall), P);
+        assertEquals(0, s.u, .001);
+        assertEquals(1.36, s.headU(), .001);
+        assertTrue(s.headV() > PotPhysicsState.SHOULDER);
     }
 
     @Test void aGentleWallPushSlidesThePotOnlyOnSlipperyGround() {
