@@ -14,12 +14,13 @@ import org.junit.jupiter.api.Test;
 
 class BlockSurfaceCatalogTest {
     private static final List<Entry> SAMPLE = List.of(
-            new Entry("minecraft:stone", "minecraft", "石", false, true, false),
-            new Entry("minecraft:ice", "minecraft", "氷", true, false, false),
-            new Entry("minecraft:packed_ice", "minecraft", "氷塊", true, false, false),
-            new Entry("create:brass_block", "create", "真鍮ブロック", false, true, false),
-            new Entry("create:slick_ice", "create", "滑る氷", true, false, false),
-            new Entry("oldmod:missing_tile", "oldmod", "oldmod:missing_tile", false, false, true));
+            new Entry("minecraft:stone", "minecraft", "Minecraft", "石", false, true, false),
+            new Entry("minecraft:ice", "minecraft", "Minecraft", "氷", true, false, false),
+            new Entry("minecraft:packed_ice", "minecraft", "Minecraft", "氷塊", true, false, false),
+            new Entry("create:brass_block", "create", "Create", "真鍮ブロック", false, true, false),
+            new Entry("ae2:sky_stone_block", "ae2", "Applied Energistics 2", "スカイストーンブロック", false, false, false),
+            new Entry("create:slick_ice", "create", "Create", "滑る氷", true, false, false),
+            new Entry("oldmod:missing_tile", "oldmod", "", "oldmod:missing_tile", false, false, true));
 
     @Test void filtersByModeAndSupportsModdedAndNearbyBlocks() {
         var surfaces = new HashMap<>(Surface.DEFAULTS);
@@ -32,7 +33,7 @@ class BlockSurfaceCatalogTest {
                 configured.stream().map(Entry::id).toList());
 
         var modded = BlockSurfaceCatalog.filter(SAMPLE, Filter.MODDED, "", surfaces);
-        assertEquals(List.of("create:brass_block", "create:slick_ice", "oldmod:missing_tile"),
+        assertEquals(List.of("create:brass_block", "ae2:sky_stone_block", "create:slick_ice", "oldmod:missing_tile"),
                 modded.stream().map(Entry::id).toList());
 
         var nearby = BlockSurfaceCatalog.filter(SAMPLE, Filter.NEARBY, "", surfaces);
@@ -58,6 +59,22 @@ class BlockSurfaceCatalogTest {
         var multiToken = BlockSurfaceCatalog.filter(SAMPLE, Filter.ALL, "CREATE\u3000氷", Surface.DEFAULTS);
         assertEquals(List.of("create:slick_ice"),
                 multiToken.stream().map(Entry::id).toList());
+
+        var byModDisplayName = BlockSurfaceCatalog.filter(SAMPLE, Filter.ALL, "Applied Energistics", Surface.DEFAULTS);
+        assertEquals(List.of("ae2:sky_stone_block"),
+                byModDisplayName.stream().map(Entry::id).toList());
+    }
+
+    @Test void stepsFrictionAndGripByExactSingleIncrementsWithinBounds() {
+        assertEquals(0.805, BlockSurfaceCatalog.stepFriction(0.8, 1), 1e-9);
+        assertEquals(0.795, BlockSurfaceCatalog.stepFriction(0.8, -1), 1e-9);
+        assertEquals(0.0, BlockSurfaceCatalog.stepFriction(0.0, -1), 1e-9);
+        assertEquals(2.0, BlockSurfaceCatalog.stepFriction(2.0, 1), 1e-9);
+
+        assertEquals(4.5, BlockSurfaceCatalog.stepGripSpeed(4.0, 1), 1e-9);
+        assertEquals(3.5, BlockSurfaceCatalog.stepGripSpeed(4.0, -1), 1e-9);
+        assertEquals(0.5, BlockSurfaceCatalog.stepGripSpeed(0.5, -1), 1e-9);
+        assertEquals(40.0, BlockSurfaceCatalog.stepGripSpeed(40.0, 1), 1e-9);
     }
 
     @Test void formatsSnapsAndParsesNumbersAccurately() {

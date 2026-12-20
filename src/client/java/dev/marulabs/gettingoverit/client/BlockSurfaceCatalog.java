@@ -16,6 +16,7 @@ final class BlockSurfaceCatalog {
     record Entry(
             String id,
             String namespace,
+            String modName,
             String displayName,
             boolean vanillaSlippery,
             boolean nearby,
@@ -121,8 +122,9 @@ final class BlockSurfaceCatalog {
         if (tokens.isEmpty()) return true;
         String idLower = entry.id().toLowerCase(Locale.ROOT);
         String nameLower = entry.displayName().toLowerCase(Locale.ROOT);
+        String modLower = entry.modName() == null ? "" : entry.modName().toLowerCase(Locale.ROOT);
         for (String token : tokens) {
-            if (!idLower.contains(token) && !nameLower.contains(token)) return false;
+            if (!idLower.contains(token) && !nameLower.contains(token) && !modLower.contains(token)) return false;
         }
         return true;
     }
@@ -141,6 +143,14 @@ final class BlockSurfaceCatalog {
         double clamped = Math.clamp(raw, min, max);
         double snapped = Math.round(clamped / GRIP_SPEED_STEP) * GRIP_SPEED_STEP;
         return Math.clamp(snapped, min, max);
+    }
+
+    static double stepFriction(double current, int direction) {
+        return snapFriction(current + Integer.signum(direction) * FRICTION_STEP);
+    }
+
+    static double stepGripSpeed(double current, int direction) {
+        return snapGripSpeed(current + Integer.signum(direction) * GRIP_SPEED_STEP);
     }
 
     static String formatFriction(double value) {
