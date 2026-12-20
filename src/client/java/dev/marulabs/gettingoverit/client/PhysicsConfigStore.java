@@ -42,36 +42,46 @@ public final class PhysicsConfigStore {
         return surfaces;
     }
 
+    record Snapshot(PhysicsParams params, Map<String, Surface> surfaces, int schemaVersion) {}
+
     public static void load() {
         Path file = path();
         current = PhysicsParams.DEFAULT;
         surfaces = Surface.DEFAULTS;
         if (!Files.isRegularFile(file)) return;
         try {
-            JsonObject obj = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
-            int ver = obj.has("schemaVersion") ? obj.get("schemaVersion").getAsInt() : 1;
-            PhysicsParams parsed = PhysicsParams.DEFAULT;
-            for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
-                String name = component.getName();
-                if (ver >= MEANING_SINCE.getOrDefault(name, OLDEST_MEANING) && isNumber(obj.get(name)))
-                    parsed = parsed.with(name, obj.get(name).getAsDouble());
-            }
-            current = parsed.sanitized();
-            if (obj.get("blockSurfaces") instanceof JsonObject table) surfaces = parseSurfaces(table);
-            if (ver < SCHEMA_VERSION) save();
+            Snapshot parsed = parseJson(Files.readString(file, StandardCharsets.UTF_8));
+            current = parsed.params();
+            surfaces = parsed.surfaces();
+            if (parsed.schemaVersion() < SCHEMA_VERSION) save();
         } catch (Exception ignored) {
             current = PhysicsParams.DEFAULT;
             surfaces = Surface.DEFAULTS;
         }
     }
 
+    static Snapshot parseJson(String raw) {
+        JsonObject obj = JsonParser.parseString(raw).getAsJsonObject();
+        int ver = obj.has("schemaVersion") ? obj.get("schemaVersion").getAsInt() : 1;
+        PhysicsParams parsed = PhysicsParams.DEFAULT;
+        for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
+            String name = component.getName();
+            if (ver >= MEANING_SINCE.getOrDefault(name, OLDEST_MEANING) && isNumber(obj.get(name)))
+                parsed = parsed.with(name, obj.get(name).getAsDouble());
+        }
+        PhysicsParams cleanParams = parsed.sanitized();
+        Map<String, Surface> cleanSurfaces = obj.get("blockSurfaces") instanceof JsonObject table
+                ? parseSurfaces(table, cleanParams) : Surface.DEFAULTS;
+        return new Snapshot(cleanParams, cleanSurfaces, ver);
+    }
+
     // A row missing one of its numbers takes the global value; a row that is not an object is skipped.
-    private static Map<String, Surface> parseSurfaces(JsonObject table) {
+    private static Map<String, Surface> parseSurfaces(JsonObject table, PhysicsParams fallback) {
         var parsed = new TreeMap<String, Surface>();
         for (var entry : table.entrySet()) {
             if (!(entry.getValue() instanceof JsonObject row)) continue;
-            double friction = isNumber(row.get("friction")) ? row.get("friction").getAsDouble() : current.stoneFriction();
-            double grip = isNumber(row.get("gripSpeed")) ? row.get("gripSpeed").getAsDouble() : current.gripSpeed();
+            double friction = isNumber(row.get("friction")) ? row.get("friction").getAsDouble() : fallback.stoneFriction();
+            double grip = isNumber(row.get("gripSpeed")) ? row.get("gripSpeed").getAsDouble() : fallback.gripSpeed();
             parsed.put(entry.getKey(), new Surface(friction, grip).sanitized());
         }
         return Map.copyOf(parsed);
@@ -85,7 +95,35 @@ public final class PhysicsConfigStore {
         current = next.sanitized();
     }
 
-    // The block table has no place on the tuning screen, so resetting the screen leaves it as the file has it.
+    public static synchronized void updateSurface(String blockId, Surface surface) {
+        if (blockId == null || blockId.isBlank() || surface == null) return;
+        var next = new TreeMap<>(surfaces);
+        next.put(blockId, surface.sanitized());
+        surfaces = Map.copyOf(next);
+    }
+
+    public static synchronized void removeSurface(String blockId) {
+        if (blockId == null || !surfaces.containsKey(blockId)) return;
+        var next = new TreeMap<>(surfaces);
+        next.remove(blockId);
+        surfaces = Map.copyOf(next);
+    }
+
+    public static synchronized void resetSurface(String blockId) {
+        if (blockId == null) return;
+        var fallback = Surface.DEFAULTS.get(blockId);
+        if (fallback != null) {
+            updateSurface(blockId, fallback);
+        } else {
+            removeSurface(blockId);
+        }
+    }
+
+    public static synchronized void resetSurfaces() {
+        surfaces = Surface.DEFAULTS;
+    }
+
+    // Resetting the physics tuning screen keeps per-block overrides intact; BlockSurfaceScreen resets them separately.
     public static void reset() {
         current = PhysicsParams.DEFAULT;
         save();
@@ -101,8 +139,12 @@ public final class PhysicsConfigStore {
     }
 
     public static String toJson() {
-        JsonObject tree = GSON.toJsonTree(current).getAsJsonObject();
-        tree.add("blockSurfaces", GSON.toJsonTree(new TreeMap<>(surfaces)));
+        return toJson(current, surfaces);
+    }
+
+    static String toJson(PhysicsParams params, Map<String, Surface> table) {
+        JsonObject tree = GSON.toJsonTree(params).getAsJsonObject();
+        tree.add("blockSurfaces", GSON.toJsonTree(new TreeMap<>(table)));
         tree.addProperty("schemaVersion", SCHEMA_VERSION);
         return GSON.toJson(tree);
     }

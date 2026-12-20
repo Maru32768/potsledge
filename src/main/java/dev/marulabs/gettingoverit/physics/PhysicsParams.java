@@ -48,6 +48,14 @@ public record PhysicsParams(
         return values()[index(name)];
     }
 
+    public static double min(String name) {
+        return RANGES[index(name)][0];
+    }
+
+    public static double max(String name) {
+        return RANGES[index(name)][1];
+    }
+
     public PhysicsParams with(String name, double value) {
         double[] v = values();
         v[index(name)] = value;

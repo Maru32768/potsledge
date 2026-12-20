@@ -16,10 +16,10 @@ public final class PhysicsTuningScreen extends Screen {
 
     private static final List<Spec> SPECS = List.of(
             new Spec("mouseSensitivity", "マウス感度", "ハンマー操作のマウス感度(既定:1.5)", .1, 2.4, .05, "%.2f"),
-            new Spec("stoneFriction", "地形の摩擦", "設定ファイルのblockSurfacesの表に無いブロックの、壺の底とヘッドの摩擦係数(既定:0.8)", 0, 2, .05, "%.2f"),
+            new Spec("stoneFriction", "地形の摩擦", "ブロック摩擦画面で個別設定していないブロックの、壺の底とヘッドの摩擦係数(既定:0.8)", 0, 2, .05, "%.2f"),
             new Spec("headGrip", "ヘッドの食いつき", "ヘッドの摩擦を地形の摩擦の何倍にするか(既定:10)", 0, 20, .5, "%.1f"),
             new Spec("headSlip", "ヘッドの滑り", "ヘッドが面を速く滑りながら当たったときの摩擦を、地形の摩擦の何倍にするか(既定:0.1)", 0, 20, .05, "%.2f"),
-            new Spec("gripSpeed", "食いつく速さ", "ヘッドが面に沿ってこの速さ(ブロック/秒)以下で当たると食いつき、2倍以上では滑る。blockSurfacesの表に無いブロックに使う(既定:4)", .5, 40, .5, "%.1f"),
+            new Spec("gripSpeed", "食いつく速さ", "ヘッドが面に沿ってこの速さ(ブロック/秒)以下で当たると食いつき、2倍以上では滑る。個別設定していないブロックに使う(既定:4)", .5, 40, .5, "%.1f"),
             new Spec("gravity", "重力", "重力加速度(ブロック/秒²、既定:24)", 5, 60, 1, "%.0f"),
             new Spec("airDrag", "空気抵抗", "速さが減っていく割合(1/秒、既定:0.22)", 0, 2, .01, "%.2f"),
             new Spec("bodyMass", "体の重さ", "ハンマーを1としたときの体(壺と上半身)の質量(既定:7)", 2, 20, .5, "%.1f"),
@@ -83,8 +83,9 @@ public final class PhysicsTuningScreen extends Screen {
         applyScrollLayout();
 
         int btnY = height - 25;
-        int btnW = Math.min(104, (width - 32) / 3);
-        int totalBtnW = btnW * 3 + 12;
+        int btnGap = 5;
+        int btnW = Math.min(102, (width - 24 - btnGap * 3) / 4);
+        int totalBtnW = btnW * 4 + btnGap * 3;
         int startBtnX = (width - totalBtnW) / 2;
 
         addRenderableWidget(Button.builder(Component.literal("初期値に戻す"), b -> {
@@ -93,14 +94,21 @@ public final class PhysicsTuningScreen extends Screen {
             for (ParamSlider slider : sliders) slider.syncFromStore();
         }).bounds(startBtnX, btnY, btnW, 20).build());
 
+        addRenderableWidget(Button.builder(Component.literal("ブロック摩擦"), b -> {
+            PhysicsConfigStore.save();
+            if (minecraft != null) minecraft.setScreen(new BlockSurfaceScreen(this));
+        }).bounds(startBtnX + (btnW + btnGap), btnY, btnW, 20)
+                .tooltip(Tooltip.create(Component.literal("バニラやMODのブロックごとに摩擦係数と食いつく速さを調整します")))
+                .build());
+
         addRenderableWidget(Button.builder(Component.literal("JSONコピー"), b -> {
             PhysicsConfigStore.save();
             if (minecraft != null) minecraft.keyboardHandler.setClipboard(PhysicsConfigStore.toJson());
             copiedNotice = true;
-        }).bounds(startBtnX + btnW + 6, btnY, btnW, 20).build());
+        }).bounds(startBtnX + (btnW + btnGap) * 2, btnY, btnW, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("完了"), b -> onClose())
-                .bounds(startBtnX + (btnW + 6) * 2, btnY, btnW, 20).build());
+                .bounds(startBtnX + (btnW + btnGap) * 3, btnY, btnW, 20).build());
     }
 
     private void applyScrollLayout() {

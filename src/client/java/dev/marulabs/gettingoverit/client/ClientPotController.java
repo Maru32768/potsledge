@@ -51,14 +51,14 @@ public final class ClientPotController implements ClientModInitializer {
 
     private static PotEntity driven;
     private static PotPhysicsState state;
-    private static KeyMapping left, right, tune;
+    private static KeyMapping left, right, tune, blockSurfaces;
     private static CameraType previousCamera;
     private static double distance = 6.5;
     private static float viewYaw;
     private static int indicator;
     private static int turn;
     private static int generation;
-    private static boolean leftHeld, rightHeld, tuneHeld;
+    private static boolean leftHeld, rightHeld, tuneHeld, blockSurfacesHeld;
 
     private static double lastFrameTime;
     private static double accumulator;
@@ -78,6 +78,7 @@ public final class ClientPotController implements ClientModInitializer {
         left = register("rotate_plane_left", GLFW.GLFW_KEY_Z);
         right = register("rotate_plane_right", GLFW.GLFW_KEY_C);
         tune = register("open_tuning", GLFW.GLFW_KEY_G);
+        blockSurfaces = register("open_block_surfaces", InputConstants.UNKNOWN.getValue());
         PotEntity.clientDriverTick = ClientPotController::tickPot;
         // The camera zooms out past the distance a sound fades to nothing, so the driver's own blows do not fade.
         PotEntity.driverSound = (x, y, z, sound, volume, pitch) -> Minecraft.getInstance().getSoundManager().play(
@@ -204,6 +205,15 @@ public final class ClientPotController implements ClientModInitializer {
             }
             return true;
         }
+        if (blockSurfaces != null && mc.screen == null && mc.player != null
+                && !key.equals(InputConstants.UNKNOWN)
+                && key.equals(KeyBindingHelper.getBoundKeyOf(blockSurfaces))) {
+            if (!blockSurfacesHeld) {
+                blockSurfacesHeld = true;
+                mc.setScreen(new BlockSurfaceScreen(null));
+            }
+            return true;
+        }
         if (left == null || right == null || !active()) return false;
         if (key.equals(KeyBindingHelper.getBoundKeyOf(left))) {
             if (!leftHeld) {
@@ -271,6 +281,7 @@ public final class ClientPotController implements ClientModInitializer {
 
     private static void syncMountedState(Minecraft mc) {
         if (tune != null && !isPhysicalDown(mc, tune)) tuneHeld = false;
+        if (blockSurfaces != null && !isPhysicalDown(mc, blockSurfaces)) blockSurfacesHeld = false;
         if (driven != null && mounted() != driven) detach(mc);
     }
 
@@ -288,6 +299,7 @@ public final class ClientPotController implements ClientModInitializer {
         if (!isPhysicalDown(mc, left)) leftHeld = false;
         if (!isPhysicalDown(mc, right)) rightHeld = false;
         if (tune != null && !isPhysicalDown(mc, tune)) tuneHeld = false;
+        if (blockSurfaces != null && !isPhysicalDown(mc, blockSurfaces)) blockSurfacesHeld = false;
         if (mc.isPaused()) {
             turn = 0;
             pendingMouseU = pendingMouseV = 0;

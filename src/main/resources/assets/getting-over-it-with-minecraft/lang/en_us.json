@@ -7,5 +7,7 @@
   "key.getting-over-it-with-minecraft.rotate_plane_left": "Snap plane left to 0/90/180/270°",
   "key.getting-over-it-with-minecraft.rotate_plane_right": "Snap plane right to 0/90/180/270°",
   "key.getting-over-it-with-minecraft.open_tuning": "Open physics tuning GUI",
-  "screen.getting-over-it-with-minecraft.tuning": "Pot & Sledge Physics Tuning"
+  "key.getting-over-it-with-minecraft.open_block_surfaces": "Open block friction GUI",
+  "screen.getting-over-it-with-minecraft.tuning": "Pot & Sledge Physics Tuning",
+  "screen.getting-over-it-with-minecraft.block_surfaces": "Pot & Sledge Block Friction"
 }
