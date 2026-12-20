@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.marulabs.gettingoverit.PotEntity;
+import dev.marulabs.gettingoverit.client.RiderLook;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,7 +26,12 @@ abstract class ArmsMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void grip(LivingEntity entity, float walk, float amount, float age, float yaw, float pitch, CallbackInfo ci) {
         if (entity.getVehicle() instanceof PotEntity pot) {
-            float angle = pot.angle(age - entity.tickCount);
+            float partial = age - entity.tickCount;
+            float angle = pot.angle(partial), tilt = pot.tilt(partial);
+            double eyeHeight = (BASE_Y - head.y + 4) * MODEL_SCALE / 16;
+            var look = RiderLook.atHammer(angle, pot.length(partial), tilt, eyeHeight);
+            head.yRot = look.yaw();
+            head.xRot = look.pitch();
             leftArm.xRot = rightArm.xRot = -(float) Math.acos(-Math.sin(angle) * .866);
             // The rider faces the camera, so the hammer's side of the plane is the rider's left, and both arms
             // reach a little forward and towards it.
@@ -35,7 +41,7 @@ abstract class ArmsMixin {
             leftLeg.yRot = rightLeg.yRot = 0;
             leftLeg.zRot = rightLeg.zRot = 0;
             leftLeg.y = rightLeg.y = 8;
-            gettingoverit$lean(pot.tilt(age - entity.tickCount));
+            gettingoverit$lean(tilt);
         } else if (gettingoverit$leaning) {
             // The model is shared by every player, and vanilla resets everything a lean moves but these.
             gettingoverit$leaning = false;
@@ -48,7 +54,8 @@ abstract class ArmsMixin {
     @Unique private boolean gettingoverit$leaning;
     // The middle of the pot's base in the model's units (sixteenths of a block, y down): the rider sits .18
     // below the pot's origin and is drawn at 15/16 of its size.
-    @Unique private static final float BASE_Y = 16 * (1.501f - .18f / .9375f);
+    @Unique private static final float MODEL_SCALE = .9375f;
+    @Unique private static final float BASE_Y = 16 * (1.501f - .18f / MODEL_SCALE);
 
     // Turns the rider about the pot's base, in the plane: the model's +x is the plane's +u.
     @Unique private void gettingoverit$lean(float tilt) {
