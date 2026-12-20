@@ -14,9 +14,14 @@ import org.junit.jupiter.api.Test;
 
 // The invariants docs/physics-spec.md lists under "体とハンマーの動き", over random poses, terrain and input.
 class HammerPhysicsTest {
-    private static final PhysicsParams P = PhysicsParams.DEFAULT;
+    private static final PhysicsParams P = AcceptanceTest.MEASURED;
+
+    // Terrain at the measured calibration's grip speed.
+    private static Box box(double left, double bottom, double right, double top, double friction) {
+        return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
+    }
     private static final PhysicsParams LIMP = P.with("swingForce", 0).with("extendForce", 0);
-    private static final Box FLOOR = new Box(-50, -1, 50, 0, P.stoneFriction());
+    private static final Box FLOOR = box(-50, -1, 50, 0, P.stoneFriction());
     // The shaft's angle when a hammer 1.6 long rests its head on the floor the pot stands on.
     private static final double HEAD_ON_FLOOR_ANGLE = Math.asin((HEAD - SHOULDER) / 1.6);
 
@@ -103,7 +108,7 @@ class HammerPhysicsTest {
         for (int i = 0; i < 14; i++) {
             double left = random.nextDouble(-6, 6), bottom = random.nextDouble(-.5, 5);
             double width = random.nextInt(5) == 0 ? 0 : random.nextDouble(.1, 3);
-            var box = new Box(left, bottom, left + width, bottom + random.nextDouble(.1, 3),
+            var box = box(left, bottom, left + width, bottom + random.nextDouble(.1, 3),
                     random.nextBoolean() ? P.stoneFriction() : 0);
             if (!inside(start, box, -.05)) boxes.add(box);
         }
@@ -239,7 +244,7 @@ class HammerPhysicsTest {
         s.setHeadOffset(1.5, 0);
         s.aim(1.5, 0);
         s.vu = 115;
-        var sliver = new Box(1.66, .5, 1.66, 1.6, P.stoneFriction());
+        var sliver = box(1.66, .5, 1.66, 1.6, P.stoneFriction());
         double[][] before = shapes(s);
         HammerPhysics.substep(s, List.of(sliver), 0, 0, P);
         assertFalse(inside(s, sliver, 1e-6), "head at " + s.headU());
@@ -251,7 +256,7 @@ class HammerPhysicsTest {
         s.setHeadOffset(1, 0);
         s.vu = 72;
         s.vv = -96;
-        HammerPhysics.substep(s, List.of(new Box(1.2, -.2, 2.2, .8, .8)), 0, 0, P);
+        HammerPhysics.substep(s, List.of(box(1.2, -.2, 2.2, .8, .8)), 0, 0, P);
         assertTrue(Math.hypot(s.vu, s.vv) <= HammerPhysics.MAX_POT_SPEED + 1e-9, "speed " + Math.hypot(s.vu, s.vv));
     }
 
@@ -263,7 +268,7 @@ class HammerPhysicsTest {
         s.aim(.35, 2.3435);
         s.vv = -22;
         s.omega = 13;
-        var terrain = List.of(new Box(-.5, 2.5, 1, 3.263, 0), new Box(.255, 1.58, 1.5, 2.5, .8));
+        var terrain = List.of(box(-.5, 2.5, 1, 3.263, 0), box(.255, 1.58, 1.5, 2.5, .8));
         for (int i = 0; i < 320; i++) {
             HammerPhysics.substep(s, terrain, 0, 0, P);
             assertTrue(s.length >= MIN && s.length <= MAX, "length " + s.length + " at step " + i);
@@ -276,7 +281,7 @@ class HammerPhysicsTest {
         rising.setHeadOffset(1, 0);
         rising.vu = 10;
         rising.vv = 20;
-        var impact = HammerPhysics.substep(rising, List.of(new Box(1.16, 0, 2.16, .921, 0)), 0, 0, P);
+        var impact = HammerPhysics.substep(rising, List.of(box(1.16, 0, 2.16, .921, 0)), 0, 0, P);
         assertEquals(0f, impact.speed());
         assertEquals(0f, impact.scrape());
         assertTrue(rising.vu > 9.9, "slowed to " + rising.vu);
@@ -285,7 +290,7 @@ class HammerPhysicsTest {
         runningOff.setHeadOffset(1, 0);
         runningOff.vu = 10;
         runningOff.vv = -20;
-        impact = HammerPhysics.substep(runningOff, List.of(new Box(.5, 3.5, .861, 3.9, 0)), 0, 0, P);
+        impact = HammerPhysics.substep(runningOff, List.of(box(.5, 3.5, .861, 3.9, 0)), 0, 0, P);
         assertEquals(0f, impact.speed());
         assertEquals(0f, impact.scrape());
         assertTrue(runningOff.vv < -19.9, "slowed to " + runningOff.vv);
@@ -361,24 +366,32 @@ class HammerPhysicsTest {
     }
 
     // How far the pot coasts in a second from 5 blocks a second, the hammer held straight up off the floor.
-    private static double coast(Box floor) {
+    private static double coast(Box floor, PhysicsParams p) {
         var s = pose(0, Math.PI / 2, 1.2);
         s.vu = 5;
         for (int i = 0; i < 320; i++) {
             s.aim(0, 1.2);
-            HammerPhysics.substep(s, List.of(floor), 0, 0, P);
+            HammerPhysics.substep(s, List.of(floor), 0, 0, p);
         }
         return s.u;
     }
 
     @Test void theDefaultIcesSlideInTheOrderABoatGlides() {
-        double previous = coast(FLOOR);
-        for (String id : new String[]{"minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice"}) {
-            var surface = Surface.DEFAULTS.get(id);
-            double slid = coast(new Box(-50, -1, 50, 0, surface.friction(), surface.gripSpeed(), 0));
-            assertTrue(slid > previous + .05, id + " slid " + slid + " after " + previous);
-            previous = slid;
+        for (var p : List.of(P, PhysicsParams.DEFAULT)) {
+            var stone = new Box(-50, -1, 50, 0, p.stoneFriction(), p.gripSpeed(), 0);
+            double previous = coast(stone, p);
+            for (String id : new String[]{"minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice"}) {
+                var surface = Surface.DEFAULTS.get(id);
+                double slid = coast(new Box(-50, -1, 50, 0, surface.friction(), surface.gripSpeed(), 0), p);
+                assertTrue(slid > previous + .05, id + " slid " + slid + " after " + previous);
+                previous = slid;
+            }
         }
+    }
+
+    @Test void thePotGripScalesOnlyThePotsFloorFriction() {
+        double base = coast(FLOOR, P), slippery = coast(FLOOR, P.with("potGrip", .5));
+        assertTrue(slippery > base + .05, "slid " + slippery + " after " + base);
     }
 
     @Test void thePotReportsHowHardItLands() {
@@ -517,7 +530,7 @@ class HammerPhysicsTest {
 
     // The shoulder moves as the pot leans, and the shaft's travel must hold however far the head has to follow.
     @Test void leaningKeepsTheShaftWithinItsTravel() {
-        var ledge = List.of(new Box(-10, -1, 0, 0, P.stoneFriction()));
+        var ledge = List.of(box(-10, -1, 0, 0, P.stoneFriction()));
         for (double[] head : new double[][]{{MAX, 0}, {-MAX, 0}, {MIN, 0}, {-MIN, 0}, {0, MAX}, {0, -MIN}}) {
             var s = new PotPhysicsState(0, 0, 0, 0);
             s.u = WIDTH / 4;
@@ -533,14 +546,14 @@ class HammerPhysicsTest {
 
     // The head keeps its place while the shaft has travel left, so a wall it only touches is not in the way.
     @Test void aWallTheHeadOnlyTouchesDoesNotHoldThePotUpright() {
-        var ledge = new Box(-10, -1, 0, 0, .8);
+        var ledge = box(-10, -1, 0, 0, .8);
         double[] leans = new double[2];
         for (int walled = 0; walled < 2; walled++) {
             var s = new PotPhysicsState(0, 0, 0, 0);
             s.u = .19;
             s.setHeadOffset(1.67, 0);
             s.aim(s.headRelU(), s.headRelV());
-            var terrain = walled == 0 ? List.of(ledge) : List.of(ledge, new Box(2, 1, 3, 2, .8));
+            var terrain = walled == 0 ? List.of(ledge) : List.of(ledge, box(2, 1, 3, 2, .8));
             assertEquals(2, s.headU() + HEAD, 1e-12);
             for (int i = 0; i < 960; i++) HammerPhysics.substep(s, terrain, 0, 0, P);
             leans[walled] = Math.toDegrees(s.tilt);
@@ -555,7 +568,7 @@ class HammerPhysicsTest {
         s.u = .33;
         s.setHeadOffset(-.9, .9);
         s.aim(s.headRelU(), s.headRelV());
-        for (int i = 0; i < 640; i++) HammerPhysics.substep(s, List.of(new Box(-10, -1, 0, 0, .8)), 0, 0, loose);
+        for (int i = 0; i < 640; i++) HammerPhysics.substep(s, List.of(box(-10, -1, 0, 0, .8)), 0, 0, loose);
         assertEquals(MAX_TILT, s.tilt);
         assertEquals(0, s.tiltSpeed);
         for (int i = 0; i < 320; i++) HammerPhysics.substep(s, List.of(), 0, 0, loose);

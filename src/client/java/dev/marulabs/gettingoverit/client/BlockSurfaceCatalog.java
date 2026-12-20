@@ -49,7 +49,7 @@ final class BlockSurfaceCatalog {
     static final List<Preset> PRESETS = List.of(
             new Preset("青氷", "青氷相当(摩擦:0.00 / 食いつき:0.5)", 0.0, 0.5),
             new Preset("氷", "氷相当(摩擦:0.03 / 食いつき:2.0)", 0.03, 2.0),
-            new Preset("石", "通常の石相当(摩擦:0.80 / 食いつき:4.0)", 0.8, 4.0),
+            new Preset("石", "通常の石相当(摩擦:0.175 / 食いつき:6.5)", 0.175, 6.5),
             new Preset("高摩擦", "とても滑りにくい(摩擦:1.50 / 食いつき:8.0)", 1.5, 8.0));
 
     record Rect(int x, int y, int width, int height) {

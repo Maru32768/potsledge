@@ -8,13 +8,22 @@ import org.junit.jupiter.api.Test;
 
 // The behaviour docs/physics-spec.md requires, checked only through the public contract.
 class AcceptanceTest {
-    private static final PhysicsParams P = PhysicsParams.DEFAULT;
+    // The reference measurements are reproduced at these values; DEFAULT is tuned for play away from them.
+    static final PhysicsParams MEASURED = PhysicsParams.DEFAULT.with("mouseSensitivity", 1.5)
+            .with("stoneFriction", .8).with("potGrip", 1).with("headGrip", 10).with("gripSpeed", 4)
+            .with("gravity", 24).with("swingSpeed", 880).with("swingGain", 60).with("swingForce", 225);
+    private static final PhysicsParams P = MEASURED;
+
+    // Terrain at the measured calibration's grip speed.
+    private static Box box(double left, double bottom, double right, double top, double friction) {
+        return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
+    }
     // The mouse sensitivity the reference recordings were taken at.
     private static final PhysicsParams RECORDED = P.with("mouseSensitivity", 1.926);
     private static final double GRIP = P.stoneFriction();
     private static final Surface STONE_SURFACE = new Surface(GRIP, P.gripSpeed());
-    private static final Box STONE = new Box(-100, -1, 100, 0, GRIP);
-    private static final Box STEP = new Box(1.5, 0, 30, 2, GRIP);
+    private static final Box STONE = box(-100, -1, 100, 0, GRIP);
+    private static final Box STEP = box(1.5, 0, 30, 2, GRIP);
     private static final double HEAD_ON_FLOOR = PotPhysicsState.HEAD - PotPhysicsState.SHOULDER;
     private final PotPhysicsState s = new PotPhysicsState(0, 0, 0, 0);
 
@@ -281,7 +290,7 @@ class AcceptanceTest {
     }
 
     @Test void hangingFromALedgeHoldsForAMinute() {
-        Box ledge = new Box(1.9, 1.8, 5, 2, GRIP);
+        Box ledge = box(1.9, 1.8, 5, 2, GRIP);
         s.setHeadOffset(2.0, 2.0 + PotPhysicsState.HEAD - PotPhysicsState.SHOULDER);
         s.aim(s.headRelU(), s.headRelV());
         idle(s, 1, List.of(ledge), P);
@@ -294,7 +303,7 @@ class AcceptanceTest {
     }
 
     @Test void fastHeadLandingOnALedgeDoesNotBounceOrSlip() {
-        Box cliff = new Box(1.2, -10, 8.0, 2.0, GRIP);
+        Box cliff = box(1.2, -10, 8.0, 2.0, GRIP);
         for (double fallSpeed : new double[]{-8.0, -14.0, -20.0}) {
             var drop = new PotPhysicsState(0, 1.4, 0, 0);
             drop.vv = fallSpeed;
@@ -321,7 +330,7 @@ class AcceptanceTest {
     }
 
     @Test void iceGivesTheHeadNoGrip() {
-        double stone = row(STONE), ice = row(new Box(-100, -1, 100, 0, 0));
+        double stone = row(STONE), ice = row(box(-100, -1, 100, 0, 0));
         assertTrue(stone > ice + .5, "stone row " + stone + " vs ice row " + ice);
     }
 
@@ -341,8 +350,8 @@ class AcceptanceTest {
     }
 
     @Test void slidingAcrossIceBlockSeamsDoesNotSnag() {
-        var tiles = List.of(new Box(-3, -1, -2, 0, 0), new Box(-2, -1, -1, 0, 0),
-                new Box(-1, -1, 0, 0, 0), new Box(0, -1, 1, 0, 0));
+        var tiles = List.of(box(-3, -1, -2, 0, 0), box(-2, -1, -1, 0, 0),
+                box(-1, -1, 0, 0, 0), box(0, -1, 1, 0, 0));
         s.vu = -4.0;
         s.setHeadOffset(0, 1.0);
         holdShoulderTarget(0, 1.0, .5, tiles.toArray(Box[]::new));
@@ -496,7 +505,7 @@ class AcceptanceTest {
     }
 
     @Test void onlyTheHeadCollidesNotTheShaft() {
-        var shaftObstacle = new Box(.55, 1.0, .75, 1.3, GRIP);
+        var shaftObstacle = box(.55, 1.0, .75, 1.3, GRIP);
         s.setHeadOffset(1.6 * Math.cos(-.35), 1.6 * Math.sin(-.35));
         float impact = 0;
         for (int i = 0; i < HammerPhysics.STEPS; i++) {
@@ -515,7 +524,7 @@ class AcceptanceTest {
         var st = new PotPhysicsState(0, 0, 0, 0);
         st.setHeadOffset(side * (1.5 - PotPhysicsState.HEAD), height);
         st.aim(st.headRelU(), st.headRelV());
-        var floor = new Box(-100, -1, 100, 0, friction);
+        var floor = box(-100, -1, 100, 0, friction);
         var wall = new Box(2 * side - .5, 0, 2 * side + .5, 3, surface.friction(), surface.gripSpeed(), 0);
         stroke(st, side * counts, 0, .3, 0, List.of(floor, wall), P);
         return -side * st.u;
@@ -600,7 +609,7 @@ class AcceptanceTest {
     }
 
     @Test void potKeepsMovingWhileTheHeadSlidesOnAWall() {
-        var wall = new Box(1.14, -5, 2.0, 5, .2);
+        var wall = box(1.14, -5, 2.0, 5, .2);
         s.setHeadOffset(1.0, 0.0);
         s.vv = 8.0;
         s.extensionSpeed = 4.0;
@@ -611,14 +620,14 @@ class AcceptanceTest {
     }
 
     @Test void turningThePlaneMovesTheHeadOutOfAWall() {
-        var headWall = new Box(.35, -1, 1.4, 3, GRIP);
+        var headWall = box(.35, -1, 1.4, 3, GRIP);
         s.setHeadOffset(PotPhysicsState.MIN, 0);
         HammerPhysics.fitToPlane(s, ignored -> List.of(headWall));
         assertTrue(s.headU() < .35 - PotPhysicsState.HEAD + 1e-6 && s.length >= PotPhysicsState.MIN);
     }
 
     // The pot stands with its middle a quarter of its width past the end of a block, the hammer held up.
-    private static final Box LEDGE = new Box(-10, -1, 0, 0, GRIP);
+    private static final Box LEDGE = box(-10, -1, 0, 0, GRIP);
 
     private static PotPhysicsState standingPastTheLedge() {
         var st = new PotPhysicsState(0, 0, 0, 0);

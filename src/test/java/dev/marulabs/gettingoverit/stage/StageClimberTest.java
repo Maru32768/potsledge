@@ -2,6 +2,7 @@ package dev.marulabs.gettingoverit.stage;
 
 import dev.marulabs.gettingoverit.physics.CollisionWorld;
 import dev.marulabs.gettingoverit.physics.CollisionWorld.Box;
+import dev.marulabs.gettingoverit.physics.PhysicsParams;
 import dev.marulabs.gettingoverit.physics.PotPhysicsState;
 import java.nio.file.Path;
 import java.util.List;
@@ -11,12 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StageClimberTest {
     // Boxes are measured from where the pot starts, the middle of the block at x = 0.
-    private static final Box FLOOR = new Box(-100, -1, 100, 0, .8);
+    private static final Box FLOOR = ground(-100, -1, 100, 0);
+
+    private static Box ground(double left, double bottom, double right, double top) {
+        var p = PhysicsParams.DEFAULT;
+        return new Box(left, bottom, right, top, p.stoneFriction(), p.gripSpeed(), 0);
+    }
 
     private static PotPhysicsState start() { return new PotPhysicsState(.5, 0, 0, 0); }
 
     @Test void replaysPlainStrokesUpATwoBlockStep(@TempDir Path dir) throws Exception {
-        var boxes = List.of(FLOOR, new Box(1.5, 0, 29.5, 2, .8));
+        var boxes = List.of(FLOOR, ground(1.5, 0, 29.5, 2));
         CollisionWorld world = s -> boxes;
         var climber = new StageClimber(StageClimberTest::start, List.of(), new int[] {3, 2, 0}, 0, 1);
         var result = climber.search(world, 4096);
@@ -34,7 +40,7 @@ class StageClimberTest {
     }
 
     @Test void givesUpInsideAClosedBox() throws Exception {
-        var box = List.of(FLOOR, new Box(-3, 0, -2, 3, .8), new Box(3, 0, 4, 3, .8), new Box(-3, 3, 4, 4, .8));
+        var box = List.of(FLOOR, ground(-3, 0, -2, 3), ground(3, 0, 4, 3), ground(-3, 3, 4, 4));
         var climber = new StageClimber(StageClimberTest::start, List.of(), new int[] {0, 4, 0}, 0, 1);
         var result = climber.search(s -> box, 64);
         assertFalse(result.reached());
@@ -44,7 +50,7 @@ class StageClimberTest {
     // The step is there only for a plane that faces south, and it lies to the south of where the pot starts.
     @Test void turnsItsPlaneWhereTheCourseDoes(@TempDir Path dir) throws Exception {
         var east = List.of(FLOOR);
-        var south = List.of(FLOOR, new Box(1.5, 0, 29.5, 2, .8));
+        var south = List.of(FLOOR, ground(1.5, 0, 29.5, 2));
         CollisionWorld world = s -> s.plane.yawDeg() == 90 ? south : east;
         var climber = new StageClimber(StageClimberTest::start, List.of(new Stage.Turn(2, 0, 0, 90)), new int[] {2, 2, 3}, 0, 1);
         var result = climber.search(world, 8192);

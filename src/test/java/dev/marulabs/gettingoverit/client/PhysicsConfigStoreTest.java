@@ -27,12 +27,12 @@ class PhysicsConfigStoreTest {
     }
 
     @Test void parseJsonHandlesPartialRowsInvalidRowsAndMissingTable() {
-        var missingTable = PhysicsConfigStore.parseJson("{\"schemaVersion\":7,\"stoneFriction\":0.6,\"gripSpeed\":5.0}");
+        var missingTable = PhysicsConfigStore.parseJson("{\"schemaVersion\":8,\"stoneFriction\":0.6,\"gripSpeed\":5.0}");
         assertEquals(Surface.DEFAULTS, missingTable.surfaces());
 
         String partial = """
                 {
-                  "schemaVersion": 7,
+                  "schemaVersion": 8,
                   "stoneFriction": 0.6,
                   "gripSpeed": 5.0,
                   "blockSurfaces": {
@@ -49,6 +49,13 @@ class PhysicsConfigStoreTest {
         assertEquals(new Surface(PhysicsParams.max("stoneFriction"), PhysicsParams.min("gripSpeed")),
                 parsed.surfaces().get("mymod:clamped"));
         assertFalse(parsed.surfaces().containsKey("mymod:bad_row"));
+    }
+
+    @Test void aFileFromBeforeThePotGripResetsOnlyTheTerrainFriction() {
+        var parsed = PhysicsConfigStore.parseJson("{\"schemaVersion\":7,\"stoneFriction\":0.8,\"gripSpeed\":5.0}");
+        assertEquals(PhysicsParams.DEFAULT.stoneFriction(), parsed.params().stoneFriction());
+        assertEquals(PhysicsParams.DEFAULT.potGrip(), parsed.params().potGrip());
+        assertEquals(5.0, parsed.params().gripSpeed());
     }
 
     @Test void mutatingAndResettingSurfacesPreservesOtherEntries() {

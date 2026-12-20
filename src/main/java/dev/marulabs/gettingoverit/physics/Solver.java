@@ -315,7 +315,7 @@ final class Solver {
                 int slot = mass * 4 + direction;
                 double distance = vertical ? gapY : gapX;
                 // Only the pot's bottom rubs; its sides and the torso slide freely.
-                double rub = shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() : 0;
+                double rub = shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() * params.potGrip() : 0;
                 if (mass == HAMMER) {
                     // A head that arrives skimming a face slides along it almost freely and only bites once it
                     // has slowed, so a hammer swung under the pot grazes the floor instead of stopping dead on it.
