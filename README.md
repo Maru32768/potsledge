@@ -1,8 +1,14 @@
 # Pot & Sledge
 
-**Pot & SledgeはMaru32768が開発･配布する非公式のMinecraft Modです。MojangおよびMicrosoftの承認は受けておらず、両社との提携関係もありません。**
+Pot & Sledgeは、[Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/)の独特なハンマー操作と物理挙動をMinecraftで再現するために制作したFabric Modです。
 
-Minecraft 1.21.1の地形を大壺とハンマーで登るFabric Modです。クライアントとサーバーの両方にFabric Loader 0.20.1以上、Fabric API 0.116.19+1.21.1、ModのJARを導入してください。ゲームの実行にはJava 21を使います。
+大壺に入り、マウスでハンマーを操りながら、Minecraftの地形を自由に登ることができます。
+
+**Pot & SledgeはMaru32768が開発･配布する非公式のMinecraft Modです。原作の公式移植ではありません。MojangおよびMicrosoftの承認は受けておらず、両社との提携関係もありません。**
+
+## 導入方法
+
+Minecraft 1.21.1とJava 21が必要です。クライアントとサーバーの両方にFabric Loader 0.20.1以上、Fabric API 0.116.19+1.21.1、ModのJARを導入してください。
 
 ## お問い合わせ
 
