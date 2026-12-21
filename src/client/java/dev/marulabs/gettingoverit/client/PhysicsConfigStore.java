@@ -21,19 +21,25 @@ import java.util.function.BiConsumer;
 public final class PhysicsConfigStore {
     static BiConsumer<Integer, String> patchSender = (id, patch) -> {};
 
-    private static JsonObject config = blank();
-    private static PhysicsRules offline = PhysicsRules.DEFAULT, server = offline;
-    // Patches the server has not answered yet, by id. They stay on top of whatever it says until then, so that a
-    // word it sent before one reached it does not undo that one here.
-    private static final TreeMap<Integer, JsonObject> sent = new TreeMap<>();
-    private static int lastId;
-    private static JsonObject pending = blank();
-    private static boolean canEdit;
+    // The config file.
+    private static JsonObject configTree = blank();
+    private static PhysicsRules configRules = PhysicsRules.DEFAULT;
     private static double sensitivity = PhysicsParams.DEFAULT.mouseSensitivity();
     private static boolean sensitivityChanged;
+
+    // The server's last word.
+    private static PhysicsRules serverRules = configRules;
+    private static boolean canEdit;
     private static int revision;
-    private static PhysicsParams current = PhysicsParams.DEFAULT;
-    private static Map<String, Surface> surfaces = Surface.DEFAULTS;
+
+    // This player's edits to the rules. The sent ones, by id, stay on top of whatever the server says until it
+    // answers them, so that a word it sent before one reached it does not undo that one here.
+    private static JsonObject unsent = blank();
+    private static final TreeMap<Integer, JsonObject> unanswered = new TreeMap<>();
+    private static int lastId;
+
+    // All of the above put together.
+    private static PhysicsRules shown = PhysicsRules.DEFAULT;
 
     private PhysicsConfigStore() {}
 
@@ -44,11 +50,11 @@ public final class PhysicsConfigStore {
     }
 
     public static PhysicsParams current() {
-        return current;
+        return shown.params();
     }
 
     public static Map<String, Surface> surfaces() {
-        return surfaces;
+        return shown.surfaces();
     }
 
     public static boolean canEdit() {
@@ -74,18 +80,18 @@ public final class PhysicsConfigStore {
 
     static void readConfig(String raw) {
         var tree = JsonParser.parseString(raw).getAsJsonObject();
-        offline = PhysicsRules.parse(tree);
+        configRules = PhysicsRules.parse(tree);
         var own = tree.get(PhysicsRules.SENSITIVITY);
         sensitivity = clampSensitivity(PhysicsRules.isNumber(own)
                 ? own.getAsDouble() : PhysicsParams.DEFAULT.mouseSensitivity());
         sensitivityChanged = false;
-        config = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? offline.toTree() : tree;
+        configTree = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? configRules.toTree() : tree;
     }
 
     // The rest of the file is what a world without settings of its own starts from, so it stays as it was.
     static String configJson() {
-        config.addProperty(PhysicsRules.SENSITIVITY, sensitivity);
-        return PhysicsRules.pretty(config);
+        configTree.addProperty(PhysicsRules.SENSITIVITY, sensitivity);
+        return PhysicsRules.pretty(configTree);
     }
 
     private static double clampSensitivity(double value) {
@@ -94,26 +100,27 @@ public final class PhysicsConfigStore {
 
     static void receive(int answered, boolean allowed, String rules) {
         try {
-            server = PhysicsRules.parse(rules);
+            serverRules = PhysicsRules.parse(rules);
         } catch (RuntimeException ignored) {
             return;
         }
         canEdit = allowed;
-        sent.headMap(answered, true).clear();
-        if (!allowed) {
-            sent.clear();
-            pending = blank();
-        }
+        unanswered.headMap(answered, true).clear();
+        if (!allowed) dropEdits();
         refresh();
     }
 
     // Off a server, or on one that never sends its rules, the config file's stand.
     static void leave() {
-        server = offline;
+        serverRules = configRules;
         canEdit = false;
-        sent.clear();
-        pending = blank();
+        dropEdits();
         refresh();
+    }
+
+    private static void dropEdits() {
+        unanswered.clear();
+        unsent = blank();
     }
 
     private static void refresh() {
@@ -122,11 +129,10 @@ public final class PhysicsConfigStore {
     }
 
     private static void apply() {
-        var rules = server;
-        for (var patch : sent.values()) rules = rules.patched(patch);
-        rules = rules.patched(pending);
-        current = rules.params().with(PhysicsRules.SENSITIVITY, sensitivity);
-        surfaces = rules.surfaces();
+        var rules = serverRules;
+        for (var patch : unanswered.values()) rules = rules.patched(patch);
+        rules = rules.patched(unsent);
+        shown = new PhysicsRules(rules.params().with(PhysicsRules.SENSITIVITY, sensitivity), rules.surfaces());
     }
 
     public static void update(String name, double value) {
@@ -134,7 +140,7 @@ public final class PhysicsConfigStore {
             sensitivity = clampSensitivity(value);
             sensitivityChanged = true;
         } else if (canEdit) {
-            pending.addProperty(name, value);
+            unsent.addProperty(name, value);
         }
         apply();
     }
@@ -152,15 +158,15 @@ public final class PhysicsConfigStore {
 
     private static void editRow(String blockId, JsonObject row) {
         if (!canEdit) return;
-        if (!(pending.get(PhysicsRules.SURFACES) instanceof JsonObject)) pending.add(PhysicsRules.SURFACES, new JsonObject());
-        pending.getAsJsonObject(PhysicsRules.SURFACES).add(blockId, row);
+        if (!(unsent.get(PhysicsRules.SURFACES) instanceof JsonObject)) unsent.add(PhysicsRules.SURFACES, new JsonObject());
+        unsent.getAsJsonObject(PhysicsRules.SURFACES).add(blockId, row);
         apply();
     }
 
     // Sent at once: one patch cannot both reset the table and hold rows edited after it.
     public static void resetSurfaces() {
         if (!canEdit) return;
-        pending.add(PhysicsRules.SURFACES, JsonNull.INSTANCE);
+        unsent.add(PhysicsRules.SURFACES, JsonNull.INSTANCE);
         apply();
         save();
     }
@@ -182,10 +188,10 @@ public final class PhysicsConfigStore {
             } catch (IOException ignored) {
             }
         }
-        if (pending.size() > 1) {
-            sent.put(++lastId, pending);
-            patchSender.accept(lastId, pending.toString());
-            pending = blank();
+        if (unsent.size() > 1) {
+            unanswered.put(++lastId, unsent);
+            patchSender.accept(lastId, unsent.toString());
+            unsent = blank();
         }
     }
 
@@ -195,6 +201,6 @@ public final class PhysicsConfigStore {
     }
 
     public static String toJson() {
-        return PhysicsRules.pretty(new PhysicsRules(current, surfaces).toTree());
+        return PhysicsRules.pretty(shown.toTree());
     }
 }
