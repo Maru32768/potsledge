@@ -9,6 +9,7 @@ import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -75,6 +76,16 @@ public final class ClientPotController implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         PhysicsConfigStore.load();
+        PhysicsConfigStore.patchSender = patch -> {
+            if (Minecraft.getInstance().getConnection() != null
+                    && ClientPlayNetworking.canSend(PhysicsRulesPatchC2SPayload.TYPE))
+                ClientPlayNetworking.send(new PhysicsRulesPatchC2SPayload(patch));
+        };
+        ClientPlayNetworking.registerGlobalReceiver(PhysicsRulesS2CPayload.TYPE,
+                (packet, context) -> PhysicsConfigStore.receive(packet.canEdit(), packet.rules()));
+        // A proxy moves its players between servers without a disconnect, so joining clears the last one's rules too.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> PhysicsConfigStore.leave());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PhysicsConfigStore::leave));
         left = register("rotate_plane_left", GLFW.GLFW_KEY_Z);
         right = register("rotate_plane_right", GLFW.GLFW_KEY_C);
         tune = register("open_tuning", GLFW.GLFW_KEY_G);
@@ -201,7 +212,7 @@ public final class ClientPotController implements ClientModInitializer {
         if (tune != null && mc.screen == null && mc.player != null && key.equals(KeyBindingHelper.getBoundKeyOf(tune))) {
             if (!tuneHeld) {
                 tuneHeld = true;
-                mc.setScreen(new PhysicsTuningScreen());
+                mc.setScreen(new PhysicsTuningScreen(null));
             }
             return true;
         }

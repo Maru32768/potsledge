@@ -1,5 +1,7 @@
 package dev.marulabs.gettingoverit.client;
 
+import static dev.marulabs.gettingoverit.client.PhysicsTuningScreen.text;
+
 import dev.marulabs.gettingoverit.BlockMaterials;
 import dev.marulabs.gettingoverit.client.BlockSurfaceCatalog.Entry;
 import dev.marulabs.gettingoverit.client.BlockSurfaceCatalog.Filter;
@@ -25,6 +27,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -82,11 +85,13 @@ public final class BlockSurfaceScreen extends Screen {
     private boolean syncingControls;
     private boolean entriesBuilt;
     private boolean dirty;
+    private boolean asked;
+    private int seenRevision;
     private String lastFrictionInputText = "";
     private String lastGripInputText = "";
 
     public BlockSurfaceScreen(Screen parent) {
-        super(Component.translatable("screen.getting-over-it-with-minecraft.block_surfaces"));
+        super(text("block_surfaces"));
         this.parent = parent;
     }
 
@@ -95,14 +100,18 @@ public final class BlockSurfaceScreen extends Screen {
             buildEntries();
             entriesBuilt = true;
         }
+        if (!asked) {
+            asked = true;
+            PhysicsConfigStore.ask();
+        }
         layout = BlockSurfaceCatalog.computeLayout(width, height);
         presetButtons.clear();
         confirmResetAll = false;
         copiedNotice = false;
 
         searchBox = new EditBox(font, layout.searchBox().x(), layout.searchBox().y(),
-                layout.searchBox().width(), layout.searchBox().height(), Component.literal("ブロックを検索"));
-        searchBox.setHint(Component.literal("名前･ID･MOD名で検索..."));
+                layout.searchBox().width(), layout.searchBox().height(), text("block_surfaces.search"));
+        searchBox.setHint(text("block_surfaces.search.hint"));
         searchBox.setMaxLength(120);
         searchBox.setValue(searchQuery);
         searchBox.setResponder(text -> {
@@ -122,11 +131,11 @@ public final class BlockSurfaceScreen extends Screen {
         double fMin = PhysicsParams.min("stoneFriction"), fMax = PhysicsParams.max("stoneFriction");
         frictionSlider = addRenderableWidget(new SurfaceSlider(
                 layout.frictionSlider(), fMin, fMax, true,
-                "壺の底とハンマーヘッドの摩擦係数(0で完全な無摩擦、材質ごとの既定値の基準:"
-                        + BlockSurfaceCatalog.formatFriction(PhysicsConfigStore.current().stoneFriction()) + ")"));
+                text("block_surfaces.friction.tooltip",
+                        BlockSurfaceCatalog.formatFriction(PhysicsConfigStore.current().stoneFriction()))));
 
         frictionInput = new EditBox(font, layout.frictionInput().x(), layout.frictionInput().y(),
-                layout.frictionInput().width(), layout.frictionInput().height(), Component.literal("摩擦係数"));
+                layout.frictionInput().width(), layout.frictionInput().height(), text("block_surfaces.friction"));
         frictionInput.setMaxLength(10);
         frictionInput.setResponder(this::onFrictionInputChanged);
         addRenderableWidget(frictionInput);
@@ -134,9 +143,11 @@ public final class BlockSurfaceScreen extends Screen {
         for (int i = 0; i < BlockSurfaceCatalog.PRESETS.size(); i++) {
             Preset preset = BlockSurfaceCatalog.PRESETS.get(i);
             Rect r = layout.presetButtons().get(i);
-            Button btn = Button.builder(Component.literal(preset.label()), b -> applyPreset(preset))
+            Button btn = Button.builder(text(preset.key()), b -> applyPreset(preset))
                     .bounds(r.x(), r.y(), r.width(), r.height())
-                    .tooltip(Tooltip.create(Component.literal(preset.tooltip())))
+                    .tooltip(Tooltip.create(text(preset.key() + ".tooltip",
+                            BlockSurfaceCatalog.formatFriction(preset.friction()),
+                            BlockSurfaceCatalog.formatGripSpeed(preset.gripSpeed()))))
                     .build();
             presetButtons.add(addRenderableWidget(btn));
         }
@@ -144,16 +155,16 @@ public final class BlockSurfaceScreen extends Screen {
         double gMin = PhysicsParams.min("gripSpeed"), gMax = PhysicsParams.max("gripSpeed");
         gripSlider = addRenderableWidget(new SurfaceSlider(
                 layout.gripSlider(), gMin, gMax, false,
-                "ヘッドがこの速さ(ブロック/秒)以下で当たると食いつき、2倍以上で滑る(材質ごとの既定値の基準:"
-                        + BlockSurfaceCatalog.formatGripSpeed(PhysicsConfigStore.current().gripSpeed()) + ")"));
+                text("block_surfaces.grip_speed.tooltip",
+                        BlockSurfaceCatalog.formatGripSpeed(PhysicsConfigStore.current().gripSpeed()))));
 
         gripInput = new EditBox(font, layout.gripInput().x(), layout.gripInput().y(),
-                layout.gripInput().width(), layout.gripInput().height(), Component.literal("食いつく速さの上限"));
+                layout.gripInput().width(), layout.gripInput().height(), text("block_surfaces.grip_speed"));
         gripInput.setMaxLength(10);
         gripInput.setResponder(this::onGripInputChanged);
         addRenderableWidget(gripInput);
 
-        resetBlockButton = addRenderableWidget(Button.builder(Component.literal("このブロックを初期値に戻す"), b -> {
+        resetBlockButton = addRenderableWidget(Button.builder(text("block_surfaces.reset_block"), b -> {
             Entry selected = selectedEntry();
             if (selected == null) return;
             cancelConfirmResetAll();
@@ -165,34 +176,34 @@ public final class BlockSurfaceScreen extends Screen {
         }).bounds(layout.resetBlockButton().x(), layout.resetBlockButton().y(),
                 layout.resetBlockButton().width(), layout.resetBlockButton().height()).build());
 
-        resetAllButton = addRenderableWidget(Button.builder(Component.literal("すべて初期値に戻す"), b -> {
+        resetAllButton = addRenderableWidget(Button.builder(text("block_surfaces.reset_all"), b -> {
             clearCopiedNotice();
             if (!confirmResetAll) {
                 confirmResetAll = true;
-                b.setMessage(Component.literal("本当に戻す?"));
+                b.setMessage(text("block_surfaces.reset_all.confirm"));
                 return;
             }
             confirmResetAll = false;
-            b.setMessage(Component.literal("すべて初期値に戻す"));
+            b.setMessage(text("block_surfaces.reset_all"));
             PhysicsConfigStore.resetSurfaces();
             pruneClearedMissingEntries();
             saveNow();
             rebuildFiltered(false);
         }).bounds(layout.resetAllButton().x(), layout.resetAllButton().y(),
                 layout.resetAllButton().width(), layout.resetAllButton().height())
-                .tooltip(Tooltip.create(Component.literal("ブロックごとの摩擦表を初期状態(氷･氷塊･青氷のみ)に戻します")))
+                .tooltip(Tooltip.create(text("block_surfaces.reset_all.tooltip")))
                 .build());
 
-        copyJsonButton = addRenderableWidget(Button.builder(Component.literal("JSONコピー"), b -> {
+        copyJsonButton = addRenderableWidget(Button.builder(text("copy_json"), b -> {
             cancelConfirmResetAll();
             saveNow();
             if (minecraft != null) minecraft.keyboardHandler.setClipboard(PhysicsConfigStore.toJson());
             copiedNotice = true;
-            b.setMessage(Component.literal("コピーしました"));
+            b.setMessage(text("block_surfaces.copied"));
         }).bounds(layout.copyJsonButton().x(), layout.copyJsonButton().y(),
                 layout.copyJsonButton().width(), layout.copyJsonButton().height()).build());
 
-        addRenderableWidget(Button.builder(Component.literal(parent != null ? "戻る" : "完了"), b -> onClose())
+        addRenderableWidget(Button.builder(parent != null ? CommonComponents.GUI_BACK : CommonComponents.GUI_DONE, b -> onClose())
                 .bounds(layout.doneButton().x(), layout.doneButton().y(),
                         layout.doneButton().width(), layout.doneButton().height()).build());
 
@@ -310,7 +321,16 @@ public final class BlockSurfaceScreen extends Screen {
         return findEntryById(filtered, selectedId);
     }
 
+    @Override public void tick() {
+        // Leaves a number alone while it is being typed.
+        if (seenRevision == PhysicsConfigStore.revision() || frictionInput.isFocused() || gripInput.isFocused()) return;
+        double scroll = scrollOffset;
+        rebuildFiltered(false);
+        scrollOffset = Mth.clamp(scroll, 0, maxScroll);
+    }
+
     private void rebuildFiltered(boolean resetScroll) {
+        seenRevision = PhysicsConfigStore.revision();
         filtered = BlockSurfaceCatalog.filter(allEntries, filter, searchQuery, PhysicsConfigStore.surfaces());
         updateFilterButtonLabel();
         int contentH = filtered.size() * BlockSurfaceCatalog.ROW_HEIGHT;
@@ -330,9 +350,8 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void updateFilterButtonLabel() {
-        filterButton.setMessage(Component.literal(filter.label + "(" + filtered.size() + ")"));
-        filterButton.setTooltip(Tooltip.create(Component.literal(
-                "表示フィルタを切り替え(すべて / 設定済み / MODのみ / 周囲)")));
+        filterButton.setMessage(text("block_surfaces.filter.count", text(filter.key()), filtered.size()));
+        filterButton.setTooltip(Tooltip.create(text("block_surfaces.filter.tooltip")));
     }
 
     private void ensureSelectedVisible() {
@@ -361,14 +380,14 @@ public final class BlockSurfaceScreen extends Screen {
     private void cancelConfirmResetAll() {
         if (confirmResetAll) {
             confirmResetAll = false;
-            if (resetAllButton != null) resetAllButton.setMessage(Component.literal("すべて初期値に戻す"));
+            if (resetAllButton != null) resetAllButton.setMessage(text("block_surfaces.reset_all"));
         }
     }
 
     private void clearCopiedNotice() {
         if (copiedNotice) {
             copiedNotice = false;
-            if (copyJsonButton != null) copyJsonButton.setMessage(Component.literal("JSONコピー"));
+            if (copyJsonButton != null) copyJsonButton.setMessage(text("copy_json"));
         }
     }
 
@@ -383,14 +402,15 @@ public final class BlockSurfaceScreen extends Screen {
         syncingControls = true;
         try {
             Entry selected = selectedEntry();
-            boolean hasSelection = selected != null;
-            frictionSlider.active = hasSelection;
-            frictionInput.setEditable(hasSelection);
-            gripSlider.active = hasSelection;
-            gripInput.setEditable(hasSelection);
-            for (Button btn : presetButtons) btn.active = hasSelection;
+            boolean editable = selected != null && PhysicsConfigStore.canEdit();
+            frictionSlider.active = editable;
+            frictionInput.setEditable(editable);
+            gripSlider.active = editable;
+            gripInput.setEditable(editable);
+            for (Button btn : presetButtons) btn.active = editable;
+            resetAllButton.active = PhysicsConfigStore.canEdit();
 
-            if (!hasSelection) {
+            if (selected == null) {
                 frictionSlider.setActual(PhysicsConfigStore.current().stoneFriction());
                 setFrictionInputText("");
                 frictionInput.setTextColor(COLOR_INPUT_OK);
@@ -408,7 +428,7 @@ public final class BlockSurfaceScreen extends Screen {
             gripSlider.setActual(current.gripSpeed());
             setGripInputText(BlockSurfaceCatalog.formatGripSpeed(current.gripSpeed()));
             gripInput.setTextColor(COLOR_INPUT_OK);
-            resetBlockButton.active = !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
+            resetBlockButton.active = editable && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
         } finally {
             syncingControls = false;
         }
@@ -438,7 +458,7 @@ public final class BlockSurfaceScreen extends Screen {
             boolean syncFrictionSlider, boolean syncGripSlider,
             boolean updateFrictionText, boolean updateGripText) {
         Entry selected = selectedEntry();
-        if (selected == null) return;
+        if (selected == null || !PhysicsConfigStore.canEdit()) return;
         cancelConfirmResetAll();
         clearCopiedNotice();
         Surface next = new Surface(friction, gripSpeed).sanitized();
@@ -666,7 +686,7 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() {
-        return false;
+        return parent != null && parent.isPauseScreen();
     }
 
     @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -682,7 +702,8 @@ public final class BlockSurfaceScreen extends Screen {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
 
-        g.drawCenteredString(font, title, width / 2, 7, 0xffffff);
+        g.drawCenteredString(font, PhysicsConfigStore.canEdit() ? title : text("block_surfaces.read_only", title),
+                width / 2, 7, 0xffffff);
         Entry tooltipTarget = renderListPanel(g, mouseX, mouseY);
         Entry detailTooltipTarget = renderDetailHeader(g, mouseX, mouseY);
 
@@ -696,12 +717,12 @@ public final class BlockSurfaceScreen extends Screen {
         Rect view = layout.listViewport();
 
         if (filtered.isEmpty()) {
-            String emptyMessage = switch (filter) {
-                case MODDED -> searchQuery.isBlank() ? "MODで追加されたブロックはありません" : "一致するMODブロックがありません";
-                case NEARBY -> "周囲に該当するブロックがありません";
-                case CONFIGURED -> "個別設定されたブロックがありません";
-                case ALL -> "一致するブロックがありません";
-            };
+            Component emptyMessage = text(switch (filter) {
+                case MODDED -> searchQuery.isBlank() ? "block_surfaces.empty.no_mods" : "block_surfaces.empty.modded";
+                case NEARBY -> "block_surfaces.empty.nearby";
+                case CONFIGURED -> "block_surfaces.empty.configured";
+                case ALL -> "block_surfaces.empty.all";
+            });
             g.drawCenteredString(font, emptyMessage, view.x() + view.width() / 2,
                     view.y() + view.height() / 2 - 4, 0xff9aa0a6);
             return null;
@@ -769,7 +790,7 @@ public final class BlockSurfaceScreen extends Screen {
         Rect panel = layout.detailPanel();
         Entry selected = selectedEntry();
         if (selected == null) {
-            g.drawCenteredString(font, "ブロックを選択してください",
+            g.drawCenteredString(font, text("block_surfaces.select"),
                     panel.x() + panel.width() / 2, panel.y() + 18, 0xff9aa0a6);
             return null;
         }
@@ -786,7 +807,7 @@ public final class BlockSurfaceScreen extends Screen {
 
         String displayName = ellipsize(selected.displayName(), maxTextW);
         String idLine = ellipsize(selected.id(), maxTextW);
-        String statusLine = ellipsize(sourceLabel(selected, resolved.source()), maxTextW);
+        String statusLine = ellipsize(sourceLabel(selected, resolved.source()).getString(), maxTextW);
 
         int lineStartY = iconRect.height() < 32 ? iconRect.y() : iconRect.y() + 1;
         g.drawString(font, displayName, textX, lineStartY, 0xffffffff, false);
@@ -805,10 +826,10 @@ public final class BlockSurfaceScreen extends Screen {
         var lines = new ArrayList<Component>();
         lines.add(Component.literal(entry.displayName()));
         lines.add(Component.literal(entry.id()).withStyle(s -> s.withColor(entry.isModded() ? 0x9cd6a4 : 0x9aa4b2)));
-        lines.add(Component.literal("摩擦係数: " + BlockSurfaceCatalog.formatFriction(resolved.surface().friction())
-                + " / 食いつく速さの上限: " + BlockSurfaceCatalog.formatGripSpeed(resolved.surface().gripSpeed()))
+        lines.add(text("block_surfaces.values", BlockSurfaceCatalog.formatFriction(resolved.surface().friction()),
+                BlockSurfaceCatalog.formatGripSpeed(resolved.surface().gripSpeed()))
                 .withStyle(s -> s.withColor(sourceColor(resolved.source()) & 0xffffff)));
-        lines.add(Component.literal("適用元: " + sourceLabel(entry, resolved.source()))
+        lines.add(text("block_surfaces.source", sourceLabel(entry, resolved.source()))
                 .withStyle(s -> s.withColor(0xc8ced8)));
         g.renderComponentTooltip(font, lines, mouseX, mouseY);
     }
@@ -858,16 +879,16 @@ public final class BlockSurfaceScreen extends Screen {
         };
     }
 
-    private static String sourceLabel(Entry entry, Surface.Source source) {
+    private static Component sourceLabel(Entry entry, Surface.Source source) {
         if (entry.missing() && source != Surface.Source.MATERIAL_DEFAULT && source != Surface.Source.SLIPPERY_FALLBACK) {
-            return "未導入ブロック(設定保持中)";
+            return text("block_surfaces.source.missing");
         }
-        return switch (source) {
-            case CUSTOM -> "個別設定済み";
-            case DEFAULT_TABLE -> "既定値(氷系テーブル)";
-            case SLIPPERY_FALLBACK -> "氷扱い(バニラ摩擦>=0.95)";
-            case MATERIAL_DEFAULT -> "既定値(材質ごと)";
-        };
+        return text(switch (source) {
+            case CUSTOM -> "block_surfaces.source.custom";
+            case DEFAULT_TABLE -> "block_surfaces.source.default_table";
+            case SLIPPERY_FALLBACK -> "block_surfaces.source.slippery";
+            case MATERIAL_DEFAULT -> "block_surfaces.source.material";
+        });
     }
 
     private final class SurfaceSlider extends AbstractSliderButton {
@@ -876,13 +897,13 @@ public final class BlockSurfaceScreen extends Screen {
         private final boolean frictionMode;
         private double actual;
 
-        SurfaceSlider(Rect rect, double min, double max, boolean frictionMode, String tooltip) {
+        SurfaceSlider(Rect rect, double min, double max, boolean frictionMode, Component tooltip) {
             super(rect.x(), rect.y(), rect.width(), rect.height(), Component.empty(), 0.0);
             this.min = min;
             this.max = max;
             this.frictionMode = frictionMode;
             this.actual = min;
-            setTooltip(Tooltip.create(Component.literal(tooltip)));
+            setTooltip(Tooltip.create(tooltip));
             updateMessage();
         }
 
@@ -898,10 +919,11 @@ public final class BlockSurfaceScreen extends Screen {
         }
 
         @Override protected void updateMessage() {
-            String label = frictionMode
-                    ? "摩擦係数: " + BlockSurfaceCatalog.formatFriction(actual)
-                    : "食いつく速さの上限: " + BlockSurfaceCatalog.formatGripSpeed(actual);
-            setMessage(Component.literal(label));
+            setMessage(frictionMode
+                    ? CommonComponents.optionNameValue(text("block_surfaces.friction"),
+                            Component.literal(BlockSurfaceCatalog.formatFriction(actual)))
+                    : CommonComponents.optionNameValue(text("block_surfaces.grip_speed"),
+                            Component.literal(BlockSurfaceCatalog.formatGripSpeed(actual))));
         }
 
         @Override protected void applyValue() {

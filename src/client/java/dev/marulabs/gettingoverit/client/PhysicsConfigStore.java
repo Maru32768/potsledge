@@ -1,40 +1,41 @@
 package dev.marulabs.gettingoverit.client;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import dev.marulabs.gettingoverit.WorldRules;
 import dev.marulabs.gettingoverit.physics.PhysicsParams;
+import dev.marulabs.gettingoverit.physics.PhysicsRules;
 import dev.marulabs.gettingoverit.physics.Surface;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Map;
-import java.util.TreeMap;
-import net.fabricmc.loader.api.FabricLoader;
+import java.util.function.Consumer;
 
+// The settings this client plays by: its own mouse sensitivity, and the rules of the server it is on. An
+// edit to the rules takes effect here at once and goes to the server with the next save(); the server's
+// answer then stands, whether it took the edit or not.
 public final class PhysicsConfigStore {
-    private static final int SCHEMA_VERSION = 9;
-    // The schema version from which each parameter has meant what it means now. A file older than that loses
-    // only that parameter to its default; one not listed has kept its meaning since OLDEST_MEANING.
-    private static final Map<String, Integer> MEANING_SINCE = Map.of(
-            "mouseSensitivity", 1, "cursorPin", 5, "cursorPinMoving", 5, "cameraFollow", 6, "tiltRock", 7,
-            "tiltRighting", 7, "stoneFriction", 8, "gripSpeed", 8);
-    private static final int OLDEST_MEANING = 4;
-    // The ice rows every file older than version 9 was saved with, whether or not its player had touched them.
-    private static final Map<String, Surface> ICE_BEFORE_9 = Map.of(
-            "minecraft:ice", new Surface(.03, 2), "minecraft:packed_ice", new Surface(.015, 1));
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static volatile PhysicsParams current = PhysicsParams.DEFAULT;
-    private static volatile Map<String, Surface> surfaces = Surface.DEFAULTS;
+    static Consumer<String> patchSender = patch -> {};
+
+    private static JsonObject config = blank();
+    private static PhysicsRules offline = PhysicsRules.DEFAULT, server = offline;
+    private static JsonObject pending = blank();
+    private static boolean canEdit;
+    private static double sensitivity = PhysicsParams.DEFAULT.mouseSensitivity();
+    private static boolean sensitivityChanged;
+    private static int revision;
+    private static PhysicsParams current = PhysicsParams.DEFAULT;
+    private static Map<String, Surface> surfaces = Surface.DEFAULTS;
 
     private PhysicsConfigStore() {}
 
-    private static Path path() {
-        return FabricLoader.getInstance().getConfigDir().resolve("getting-over-it-with-minecraft.json");
+    private static JsonObject blank() {
+        var tree = new JsonObject();
+        tree.addProperty(PhysicsRules.VERSION, PhysicsRules.SCHEMA_VERSION);
+        return tree;
     }
 
     public static PhysicsParams current() {
@@ -45,112 +46,143 @@ public final class PhysicsConfigStore {
         return surfaces;
     }
 
-    record Snapshot(PhysicsParams params, Map<String, Surface> surfaces, int schemaVersion) {}
+    public static boolean canEdit() {
+        return canEdit;
+    }
+
+    // Goes up whenever the server's word may have changed what the screens show.
+    static int revision() {
+        return revision;
+    }
 
     public static void load() {
-        Path file = path();
-        current = PhysicsParams.DEFAULT;
-        surfaces = Surface.DEFAULTS;
-        if (!Files.isRegularFile(file)) return;
+        var file = WorldRules.configFile();
+        if (Files.isRegularFile(file)) {
+            try {
+                readConfig(Files.readString(file));
+            } catch (IOException | RuntimeException ignored) {
+                readConfig(blank().toString());
+            }
+        }
+        leave();
+    }
+
+    static void readConfig(String raw) {
+        var tree = JsonParser.parseString(raw).getAsJsonObject();
+        offline = PhysicsRules.parse(tree);
+        var own = tree.get(PhysicsRules.SENSITIVITY);
+        sensitivity = clampSensitivity(PhysicsRules.isNumber(own)
+                ? own.getAsDouble() : PhysicsParams.DEFAULT.mouseSensitivity());
+        sensitivityChanged = false;
+        config = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? offline.toTree() : tree;
+    }
+
+    // The rest of the file is what a world without settings of its own starts from, so it stays as it was.
+    static String configJson() {
+        config.addProperty(PhysicsRules.SENSITIVITY, sensitivity);
+        return PhysicsRules.pretty(config);
+    }
+
+    private static double clampSensitivity(double value) {
+        return PhysicsParams.DEFAULT.with(PhysicsRules.SENSITIVITY, value).sanitized().mouseSensitivity();
+    }
+
+    static void receive(boolean allowed, String rules) {
         try {
-            Snapshot parsed = parseJson(Files.readString(file, StandardCharsets.UTF_8));
-            current = parsed.params();
-            surfaces = parsed.surfaces();
-            if (parsed.schemaVersion() < SCHEMA_VERSION) save();
-        } catch (Exception ignored) {
-            current = PhysicsParams.DEFAULT;
-            surfaces = Surface.DEFAULTS;
+            server = PhysicsRules.parse(rules);
+        } catch (RuntimeException ignored) {
+            return;
         }
+        canEdit = allowed;
+        if (!allowed) pending = blank();
+        refresh();
     }
 
-    static Snapshot parseJson(String raw) {
-        JsonObject obj = JsonParser.parseString(raw).getAsJsonObject();
-        int ver = obj.has("schemaVersion") ? obj.get("schemaVersion").getAsInt() : 1;
-        PhysicsParams parsed = PhysicsParams.DEFAULT;
-        for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
-            String name = component.getName();
-            if (ver >= MEANING_SINCE.getOrDefault(name, OLDEST_MEANING) && isNumber(obj.get(name)))
-                parsed = parsed.with(name, obj.get(name).getAsDouble());
+    // Off a server, or on one that never sends its rules, the config file's stand.
+    static void leave() {
+        server = offline;
+        canEdit = false;
+        pending = blank();
+        refresh();
+    }
+
+    private static void refresh() {
+        revision++;
+        apply();
+    }
+
+    private static void apply() {
+        var rules = server.patched(pending);
+        current = rules.params().with(PhysicsRules.SENSITIVITY, sensitivity);
+        surfaces = rules.surfaces();
+    }
+
+    public static void update(String name, double value) {
+        if (name.equals(PhysicsRules.SENSITIVITY)) {
+            sensitivity = clampSensitivity(value);
+            sensitivityChanged = true;
+        } else if (canEdit) {
+            pending.addProperty(name, value);
         }
-        PhysicsParams cleanParams = parsed.sanitized();
-        Map<String, Surface> cleanSurfaces = obj.get("blockSurfaces") instanceof JsonObject table
-                ? parseSurfaces(table, cleanParams, ver) : Surface.DEFAULTS;
-        return new Snapshot(cleanParams, cleanSurfaces, ver);
+        apply();
     }
 
-    // A row missing one of its numbers takes the global value; a row that is not an object is skipped.
-    private static Map<String, Surface> parseSurfaces(JsonObject table, PhysicsParams fallback, int ver) {
-        var parsed = new TreeMap<String, Surface>();
-        for (var entry : table.entrySet()) {
-            if (!(entry.getValue() instanceof JsonObject row)) continue;
-            double friction = isNumber(row.get("friction")) ? row.get("friction").getAsDouble() : fallback.stoneFriction();
-            double grip = isNumber(row.get("gripSpeed")) ? row.get("gripSpeed").getAsDouble() : fallback.gripSpeed();
-            var surface = new Surface(friction, grip).sanitized();
-            if (ver < 9 && surface.equals(ICE_BEFORE_9.get(entry.getKey()))) surface = Surface.DEFAULTS.get(entry.getKey());
-            parsed.put(entry.getKey(), surface);
-        }
-        return Map.copyOf(parsed);
+    public static void updateSurface(String blockId, Surface surface) {
+        var row = new JsonObject();
+        row.add("friction", new JsonPrimitive(surface.friction()));
+        row.add("gripSpeed", new JsonPrimitive(surface.gripSpeed()));
+        editRow(blockId, row);
     }
 
-    private static boolean isNumber(JsonElement element) {
-        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber();
+    public static void resetSurface(String blockId) {
+        editRow(blockId, null);
     }
 
-    public static void update(PhysicsParams next) {
-        current = next.sanitized();
+    private static void editRow(String blockId, JsonObject row) {
+        if (!canEdit) return;
+        if (!(pending.get(PhysicsRules.SURFACES) instanceof JsonObject)) pending.add(PhysicsRules.SURFACES, new JsonObject());
+        pending.getAsJsonObject(PhysicsRules.SURFACES).add(blockId, row);
+        apply();
     }
 
-    public static synchronized void updateSurface(String blockId, Surface surface) {
-        if (blockId == null || blockId.isBlank() || surface == null) return;
-        var next = new TreeMap<>(surfaces);
-        next.put(blockId, surface.sanitized());
-        surfaces = Map.copyOf(next);
-    }
-
-    public static synchronized void removeSurface(String blockId) {
-        if (blockId == null || !surfaces.containsKey(blockId)) return;
-        var next = new TreeMap<>(surfaces);
-        next.remove(blockId);
-        surfaces = Map.copyOf(next);
-    }
-
-    public static synchronized void resetSurface(String blockId) {
-        if (blockId == null) return;
-        var fallback = Surface.DEFAULTS.get(blockId);
-        if (fallback != null) {
-            updateSurface(blockId, fallback);
-        } else {
-            removeSurface(blockId);
-        }
-    }
-
-    public static synchronized void resetSurfaces() {
-        surfaces = Surface.DEFAULTS;
+    // Sent at once: one patch cannot both reset the table and hold rows edited after it.
+    public static void resetSurfaces() {
+        if (!canEdit) return;
+        pending.add(PhysicsRules.SURFACES, JsonNull.INSTANCE);
+        apply();
+        save();
     }
 
     // Resetting the physics tuning screen keeps per-block overrides intact; BlockSurfaceScreen resets them separately.
     public static void reset() {
-        current = PhysicsParams.DEFAULT;
+        for (RecordComponent component : PhysicsParams.class.getRecordComponents())
+            update(component.getName(), PhysicsParams.DEFAULT.get(component.getName()));
         save();
     }
 
     public static void save() {
-        try {
-            Path file = path();
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, toJson(), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
+        if (sensitivityChanged) {
+            sensitivityChanged = false;
+            try {
+                var file = WorldRules.configFile();
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, configJson());
+            } catch (IOException ignored) {
+            }
+        }
+        if (pending.size() > 1) {
+            server = server.patched(pending);
+            patchSender.accept(pending.toString());
+            pending = blank();
         }
     }
 
-    public static String toJson() {
-        return toJson(current, surfaces);
+    // The server's answer says whether this player may edit by now, which an /op can have changed.
+    static void ask() {
+        patchSender.accept(blank().toString());
     }
 
-    static String toJson(PhysicsParams params, Map<String, Surface> table) {
-        JsonObject tree = GSON.toJsonTree(params).getAsJsonObject();
-        tree.add("blockSurfaces", GSON.toJsonTree(new TreeMap<>(table)));
-        tree.addProperty("schemaVersion", SCHEMA_VERSION);
-        return GSON.toJson(tree);
+    public static String toJson() {
+        return PhysicsRules.pretty(new PhysicsRules(current, surfaces).toTree());
     }
 }

@@ -34,6 +34,7 @@ public final class GettingOverIt implements ModInitializer {
             PayloadTypeRegistry.playC2S().register(layout.type, layout.codec);
         PayloadTypeRegistry.playC2S().register(PotDismountC2SPayload.TYPE, PotDismountC2SPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(PotCorrection.TYPE, PotCorrection.CODEC);
+        WorldRules.register();
         ServerPlayNetworking.PlayPayloadHandler<PotStateSyncC2SPayload> sync = (packet, context) -> {
             if (context.player().getVehicle() instanceof PotEntity pot && pot.getId() == packet.entityId())
                 pot.accept(context.player(), packet.generation(), packet.state());

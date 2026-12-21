@@ -27,15 +27,10 @@ final class BlockSurfaceCatalog {
     }
 
     enum Filter {
-        ALL("すべて"),
-        CONFIGURED("設定済み"),
-        MODDED("MODのみ"),
-        NEARBY("周囲");
+        ALL, CONFIGURED, MODDED, NEARBY;
 
-        final String label;
-
-        Filter(String label) {
-            this.label = label;
+        String key() {
+            return "block_surfaces.filter." + name().toLowerCase(Locale.ROOT);
         }
 
         Filter next() {
@@ -44,13 +39,13 @@ final class BlockSurfaceCatalog {
         }
     }
 
-    record Preset(String label, String tooltip, double friction, double gripSpeed) {}
+    record Preset(String key, double friction, double gripSpeed) {}
 
     static final List<Preset> PRESETS = List.of(
-            new Preset("青氷", "青氷相当(摩擦:0.00 / 食いつき:0.5)", 0.0, 0.5),
-            new Preset("氷", "氷相当(摩擦:0.005 / 食いつき:2.0)", 0.005, 2.0),
-            new Preset("石", "通常の石相当(摩擦:0.15 / 食いつき:6.0)", 0.15, 6.0),
-            new Preset("高摩擦", "とても滑りにくい(摩擦:1.50 / 食いつき:8.0)", 1.5, 8.0));
+            new Preset("block_surfaces.preset.blue_ice", 0.0, 0.5),
+            new Preset("block_surfaces.preset.ice", 0.005, 2.0),
+            new Preset("block_surfaces.preset.stone", 0.15, 6.0),
+            new Preset("block_surfaces.preset.high_friction", 1.5, 8.0));
 
     record Rect(int x, int y, int width, int height) {
         int right() {

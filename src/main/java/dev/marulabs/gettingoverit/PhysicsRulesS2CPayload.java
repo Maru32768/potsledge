@@ -1,0 +1,19 @@
+package dev.marulabs.gettingoverit;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+// rules is PhysicsRules' JSON; canEdit says whether this player's patches are taken.
+public record PhysicsRulesS2CPayload(boolean canEdit, String rules) implements CustomPacketPayload {
+    // Below the 1 MiB that a payload to the client may hold.
+    public static final int MAX_LENGTH = 1_000_000;
+    public static final Type<PhysicsRulesS2CPayload> TYPE = new Type<>(GettingOverIt.id("rules"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, PhysicsRulesS2CPayload> CODEC = StreamCodec.of(
+            (b, packet) -> {
+                b.writeBoolean(packet.canEdit);
+                b.writeUtf(packet.rules, MAX_LENGTH);
+            }, b -> new PhysicsRulesS2CPayload(b.readBoolean(), b.readUtf(MAX_LENGTH)));
+
+    @Override public Type<PhysicsRulesS2CPayload> type() { return TYPE; }
+}
