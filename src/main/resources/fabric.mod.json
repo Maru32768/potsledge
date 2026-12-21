@@ -7,7 +7,9 @@
   "authors": ["Maru32768"],
   "contact": {
     "homepage": "https://github.com/Maru32768/potsledge",
-    "issues": "https://github.com/Maru32768/potsledge/issues"
+    "issues": "https://github.com/Maru32768/potsledge/issues",
+    "support-ja": "https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja",
+    "support-en": "https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en"
   },
   "license": "MIT",
   "environment": "*",
