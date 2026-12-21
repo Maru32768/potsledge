@@ -24,7 +24,9 @@ final class Solver {
     // A heavy body hanging from the head converges by only a few percent per pass, and a solve that stops
     // short of the answer can add energy, so the cap is generous.
     private static final int MAX_PASSES = 1000;
+    private static final int MAX_FRICTION_PASSES = 20;
     private static final double SETTLED = 1e-10;
+    private static final double GRIP_TOLERANCE = 1e-4;
     // A rigid speed target would demand full motor force even for a nudge against a wall. Let the
     // motors take this many seconds to accelerate the resting body towards their target.
     private static final double WALL_PUSH_TIME = .075;
@@ -49,14 +51,17 @@ final class Solver {
     // how hard they push up.
     double overhang, load;
     private final double[] pairImpulse = new double[4];
-    private final double[] gap = new double[8], depth = new double[8], friction = new double[8];
+    private final double[] gap = new double[8], depth = new double[8];
+    final double[] friction = new double[8];
     private final int[] block = new int[8];
     // The block of the box that last cut a sweep short.
     private int swept;
     // How far along the face the mass has to travel, backwards or forwards, to be past the end of it.
     private final double[] clearBack = new double[8], clearAhead = new double[8];
-    private final double[] normalImpulse = new double[8], tangentImpulse = new double[8], grip = new double[8];
-    private final boolean[] held = new boolean[2], passing = new boolean[8];
+    final double[] normalImpulse = new double[8], tangentImpulse = new double[8];
+    private final double[] grip = new double[8];
+    private final boolean[] held = new boolean[2];
+    final boolean[] passing = new boolean[8];
 
     // balance is how far along the shaft the hammer's unit mass sits: 1 puts all of it in the head.
     Solver(List<Box> terrain, double bodyMass, double balance, double shoulderX, double dt) {
@@ -107,8 +112,13 @@ final class Solver {
         int leftWall = HAMMER * 4, rightWall = leftWall + 1;
         int wall = wallSpeed < 0 ? leftWall : rightWall;
         // Friction whose limit follows the normal impulse of the same solve can feed on itself: a head pulled
-        // along a wall by the shaft presses harder the more it rubs, and the passes then diverge. So the
-        // limits come from a solve without friction and stay fixed during the rest.
+        // along a wall by the shaft presses harder the more it rubs, and the passes then diverge. So each
+        // contact's limit starts from the frictionless normal impulse and never grows above it; when friction
+        // unloads a contact past its Coulomb cone, bracket that limit down until every contact obeys its
+        // final normal impulse.
+        double[] gripLow = new double[8], gripHigh = new double[8];
+        boolean[] narrowing = new boolean[8];
+        int frictionPasses = 0;
         double motorResponse = 1;
         boolean withFriction = false;
         while (true) {
@@ -119,6 +129,54 @@ final class Solver {
                         + pair(3, cos, sin, longest, NEGATIVE_INFINITY, 0, 1);
                 for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
                 if (moved < SETTLED) break;
+            }
+            if (withFriction) {
+                boolean retry = false;
+                if (frictionPasses < MAX_FRICTION_PASSES) {
+                    for (int slot = 0; slot < 8; slot++) {
+                        double cap = passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
+                        double slip = abs(tangentImpulse[slot]);
+                        if (slip > cap + SETTLED) {
+                            narrowing[slot] = true;
+                            gripHigh[slot] = min(gripHigh[slot], grip[slot]);
+                            if (gripLow[slot] > cap) gripLow[slot] = cap;
+                            grip[slot] = .5 * (gripLow[slot] + gripHigh[slot]);
+                            retry = true;
+                        } else if (narrowing[slot]) {
+                            if (slip < grip[slot] - SETTLED) {
+                                gripLow[slot] = gripHigh[slot] = grip[slot];
+                                narrowing[slot] = false;
+                            } else {
+                                gripLow[slot] = max(gripLow[slot], grip[slot]);
+                                double tol = max(SETTLED, GRIP_TOLERANCE * gripHigh[slot]);
+                                if (gripHigh[slot] - gripLow[slot] > tol) {
+                                    grip[slot] = .5 * (gripLow[slot] + gripHigh[slot]);
+                                    retry = true;
+                                } else {
+                                    gripHigh[slot] = gripLow[slot];
+                                    narrowing[slot] = false;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Once bracketing hits its cap, fall back to the valid lower bound, then zero if coupled
+                    // contacts still unload each other.
+                    for (int slot = 0; slot < 8; slot++) {
+                        double cap = passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
+                        if (abs(tangentImpulse[slot]) > cap + SETTLED) {
+                            double next = frictionPasses == MAX_FRICTION_PASSES ? min(gripLow[slot], cap) : 0;
+                            if (next >= grip[slot] - SETTLED) next = 0;
+                            grip[slot] = gripLow[slot] = gripHigh[slot] = next;
+                            narrowing[slot] = false;
+                            retry = true;
+                        }
+                    }
+                }
+                if (retry) {
+                    frictionPasses++;
+                    continue;
+                }
             }
             boolean pushing = abs(wallSpeed) > SETTLED && (gap[wall] <= TOUCH || normalImpulse[wall] > SETTLED);
             if (motorResponse == 1 && (onFloor || normalImpulse[BODY * 4 + FLOOR] > SETTLED)
@@ -144,7 +202,13 @@ final class Solver {
                 continue;
             }
             if (!withFriction) {
-                for (int slot = 0; slot < 8; slot++) grip[slot] = friction[slot] * normalImpulse[slot];
+                for (int slot = 0; slot < 8; slot++) {
+                    gripLow[slot] = 0;
+                    gripHigh[slot] = friction[slot] * normalImpulse[slot];
+                    grip[slot] = gripHigh[slot];
+                    narrowing[slot] = false;
+                }
+                frictionPasses = 0;
                 withFriction = true;
                 continue;
             }
@@ -160,7 +224,17 @@ final class Solver {
                 passing[slot] = along > clearAhead[slot] || -along > clearBack[slot];
                 released |= passing[slot];
             }
-            if (!released) break;
+            if (released) {
+                for (int slot = 0; slot < 8; slot++) {
+                    gripLow[slot] = 0;
+                    gripHigh[slot] = passing[slot] ? 0 : grip[slot];
+                    if (passing[slot]) grip[slot] = 0;
+                    narrowing[slot] = false;
+                }
+                frictionPasses = 0;
+                continue;
+            }
+            break;
         }
         capPotSpeed();
 
@@ -208,7 +282,10 @@ final class Solver {
                 py[mass] += freeY;
             }
             px[mass] += freeX;
-            if (freeY != wantY) {
+            // A contact that already closed its gap can overshoot by solver tolerance; let the next substep
+            // resolve the remaining impact velocity with friction instead of zeroing it frictionlessly here.
+            int slotY = mass * 4 + (wantY < 0 ? FLOOR : 3);
+            if (freeY != wantY && !(normalImpulse[slotY] > 0 && abs(freeY - wantY) <= TOUCH)) {
                 double speed = abs(vy[mass]);
                 if (mass == BODY) pot = max(pot, speed);
                 else if (speed > hit) {
@@ -217,7 +294,8 @@ final class Solver {
                 }
                 stop(mass, 0, 1);
             }
-            if (freeX != wantX) {
+            int slotX = mass * 4 + (wantX < 0 ? 0 : 1);
+            if (freeX != wantX && !(normalImpulse[slotX] > 0 && abs(freeX - wantX) <= TOUCH)) {
                 double speed = abs(vx[mass]);
                 if (mass == BODY) pot = max(pot, speed);
                 else if (speed > hit) {
