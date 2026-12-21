@@ -225,13 +225,8 @@ final class Solver {
                 released |= passing[slot];
             }
             if (released) {
-                for (int slot = 0; slot < 8; slot++) {
-                    gripLow[slot] = 0;
-                    gripHigh[slot] = passing[slot] ? 0 : grip[slot];
-                    if (passing[slot]) grip[slot] = 0;
-                    narrowing[slot] = false;
-                }
-                frictionPasses = 0;
+                Arrays.fill(grip, 0);
+                withFriction = false;
                 continue;
             }
             break;

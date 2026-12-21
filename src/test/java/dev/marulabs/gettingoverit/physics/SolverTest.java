@@ -121,8 +121,41 @@ class SolverTest {
         var edge = new PotPhysicsState(0, .5, 0, 0);
         edge.setHeadOffset(1.0 - HEAD + .002, 1.0 + HEAD - (.5 + SHOULDER));
         edge.vu = -6;
-        edge.aim(-1.0, 1.0);
-        assertFrictionWithinCoulombCone(runSubstep(edge, List.of(floor, corner), P), "corner release");
+        edge.aim(edge.headRelU(), edge.headRelV());
+        Solver edgeSolver = runSubstep(edge, List.of(floor, corner), P);
+        assertTrue(edgeSolver.passing[Solver.HAMMER * 4 + 2], "expected head floor contact to release past corner");
+        assertFrictionWithinCoulombCone(edgeSolver, "corner release");
+    }
+
+    // Releasing a brushed wall via passing must rebuild remaining friction limits from the frictionless solve,
+    // rather than inheriting a limit shrunk while that wall temporarily unloaded the floor.
+    @Test void releasingAPassedWallRestoresFrictionOnRemainingFloor() {
+        var wall = new Box(1.643125, 3.199, 3, 4, P.stoneFriction(), P.gripSpeed(), 1);
+        var floor = new Box(1, 2, 3, 2.92 - .021875, P.stoneFriction(), P.gripSpeed(), 2);
+
+        var floorOnlyState = new PotPhysicsState(0, 2, 0, 0);
+        floorOnlyState.setHeadOffset(1.5, 0);
+        floorOnlyState.vu = 6;
+        floorOnlyState.vv = -9;
+        floorOnlyState.aim(1.5, 0);
+
+        var withWallState = new PotPhysicsState(0, 2, 0, 0);
+        withWallState.setHeadOffset(1.5, 0);
+        withWallState.vu = 6;
+        withWallState.vv = -9;
+        withWallState.aim(1.5, 0);
+
+        Solver floorOnly = runSubstep(floorOnlyState, List.of(floor), P);
+        Solver withWall = runSubstep(withWallState, List.of(wall, floor), P);
+
+        assertTrue(withWall.passing[Solver.HAMMER * 4 + 1], "expected brushed wall contact to release via passing");
+        assertFrictionWithinCoulombCone(floorOnly, "floor only");
+        assertFrictionWithinCoulombCone(withWall, "passed wall + floor");
+
+        int headFloor = Solver.HAMMER * 4 + 2;
+        assertEquals(floorOnly.normalImpulse[headFloor], withWall.normalImpulse[headFloor], 1e-6);
+        assertEquals(floorOnly.tangentImpulse[headFloor], withWall.tangentImpulse[headFloor], 1e-6);
+        assertEquals(floorOnly.vx[Solver.HAMMER], withWall.vx[Solver.HAMMER], 1e-6);
     }
 
     // Closing a small floor gap while the head is also on the floor must not lose landing friction to a
