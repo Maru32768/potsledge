@@ -30,7 +30,7 @@ Gradleの起動にJDK 25、コンパイル･テスト･ゲームにJDK 21を�
 - `physics`パッケージはMinecraftのクラスを使わない。そのためテストはゲームなしで動く。この境界を保つ。
 - 入口は`HammerPhysics.substep`で、1/320秒だけ`PotPhysicsState`を進め、接触の強さ(`Impact`)を返す。体とヘッドの2つの質点、モーター、地形との接触は`Solver`がまとめて解く。
 - 座標は平面の横がu、縦がvで、`PlaneBasis`と`PotPhysicsState`の原点(`originX`、`originZ`)がワールドのx･zへ戻す。平面を回すと、原点が今の位置へ移ってuは0になる。
-- 地形は`CollisionWorld.slice`が返す、平面で切った箱の一覧。実装は2つある。`LevelCollisionAdapter`はワールドのブロックを切り、摩擦を`Surface`の表から決める。テスト側の`StageTerrain`はデモコースを切る(ゲームのレジストリだけを立ち上げる)。
+- 地形は`CollisionWorld.slice`が返す、平面で切った箱の一覧。実装は2つある。`LevelCollisionAdapter`はワールドのブロックを切り、摩擦を`Surface`の表から、表に無ければ`BlockMaterials`の材質ごとの既定値から決める。テスト側の`StageTerrain`はデモコースを切る(ゲームのレジストリだけを立ち上げる)。
 
 ### クライアントが物理を進め、サーバーは検査する
 

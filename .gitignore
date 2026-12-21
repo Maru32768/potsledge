@@ -38,3 +38,7 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# logs the tests leave when they start the game registries
+
+/logs/
