@@ -21,7 +21,7 @@
     - `potSpeed`は、壺と上半身が地形に当たった速さ(法線方向に近づく速さ)の最大値です。地面に置いたままの壺では0に近くなります。
     - 速さはどれも0以上160以下です。
   - `terrain`は進行平面で切った地形の箱(`CollisionWorld.Box`)の一覧です。箱ごとに、摩擦係数(`friction`)、ヘッドが食いつく速さ(`gripSpeed`、`params.gripSpeed()`と同じ意味)、ブロックを見分けるための整数(`block`)を持ちます。`block`は物理では使わず、`Impact`に返すだけです。MOD側は、ブロックの状態のID(`Block.getId`)を入れます。
-  - 箱の摩擦係数と食いつく速さは、MOD側(`LevelCollisionAdapter`)がブロックIDの表(`Surface`)から決めます。表に無いブロックは`params.stoneFriction()`と`params.gripSpeed()`を使います。ただし、表に無く、バニラの滑りやすさ(`Block.getFriction()`)が0.95以上のブロックは、表の`minecraft:ice`の値を使います(表に無ければ摩擦0)。既定の表(`Surface.DEFAULTS`)は、氷、氷塊、青氷の順によく滑ります。
+  - 箱の摩擦係数と食いつく速さは、MOD側(`LevelCollisionAdapter`)がブロックIDの表(`Surface`)から決めます。表に無いブロックは、材質ごとの既定値(`BlockMaterials`)に、`params.stoneFriction()`と`params.gripSpeed()`のそれぞれの既定値に対する比を掛けて使います。材質が分からないブロックでは、`params`の値そのものになります。ただし、表に無く、バニラの滑りやすさ(`Block.getFriction()`)が0.95以上のブロックは、表の`minecraft:ice`の値を使います(表に無ければ摩擦0)。既定の表(`Surface.DEFAULTS`)は、氷、氷塊、青氷の順によく滑ります。
 - `fitToPlane`は、進行平面を回したときにヘッドが地形に埋まっていたら、近くの空いている姿勢へ移すMOD側の処理です。今の実装をそのまま使います。ハンマーの速度を表す状態を`PotPhysicsState`に足したら、`fitToPlane`でもそれを0にします。壺の傾きは変えません。
 
 ### `PotPhysicsState`
@@ -39,7 +39,7 @@
 ### `PhysicsParams`
 
 - `double`だけを並べたレコードです。`get`･`with`･`sanitized`は部品の数によらず動くので、部品と`DEFAULT`と`RANGES`を足せば使えます。
-- `mouseSensitivity`(既定1.95、0.1〜2.4)と`stoneFriction`(ブロックIDの表に無いブロックの摩擦)は残します。`stoneFriction`の既定値と範囲は、摩擦の扱いに合わせて決めます。表の値も、`stoneFriction`と`gripSpeed`の範囲に収めます。
+- `mouseSensitivity`(既定1.95、0.1〜2.4)と`stoneFriction`(ブロックIDの表に無いブロックの摩擦の基準)は残します。`stoneFriction`の既定値と範囲は、摩擦の扱いに合わせて決めます。表の値も、`stoneFriction`と`gripSpeed`の範囲に収めます。
 - 部品を変えたら、`PhysicsTuningScreen`の`SPECS`(日本語のラベルと説明)と、`PhysicsConfigStore`の`SCHEMA_VERSION`も直します。
 - 設定ファイルの版が古くても、`PhysicsConfigStore`は意味の変わっていない部品の値を引き継ぎます。部品の意味を変えたら、`MEANING_SINCE`にその部品と新しい版を書きます。そうすると、それより古い設定ファイルのその部品だけが既定値に戻ります。
 

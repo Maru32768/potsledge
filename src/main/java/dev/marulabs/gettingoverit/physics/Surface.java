@@ -14,11 +14,14 @@ public record Surface(double friction, double gripSpeed) {
             "minecraft:packed_ice", new Surface(.015, 1),
             "minecraft:blue_ice", new Surface(0, .5));
 
+    // What the global sliders stand at by default: a material's values are relative to it.
+    public static final Surface BASE = new Surface(PhysicsParams.DEFAULT.stoneFriction(), PhysicsParams.DEFAULT.gripSpeed());
+
     public enum Source {
         CUSTOM,
         DEFAULT_TABLE,
         SLIPPERY_FALLBACK,
-        GLOBAL_DEFAULT
+        MATERIAL_DEFAULT
     }
 
     public record Resolved(Surface surface, Source source) {
@@ -32,8 +35,12 @@ public record Surface(double friction, double gripSpeed) {
         return new Surface(p.stoneFriction(), p.gripSpeed());
     }
 
-    public static Surface plainFallback(PhysicsParams params) {
-        return new Surface(params.stoneFriction(), params.gripSpeed());
+    // This material's grip once the global sliders are moved from BASE to params.
+    public Surface scaled(PhysicsParams params) {
+        return new Surface(
+                Math.min(friction * (params.stoneFriction() / BASE.friction), PhysicsParams.max("stoneFriction")),
+                Math.clamp(gripSpeed * (params.gripSpeed() / BASE.gripSpeed),
+                        PhysicsParams.min("gripSpeed"), PhysicsParams.max("gripSpeed")));
     }
 
     public static Surface slipperyFallback(PhysicsParams params, Map<String, Surface> surfaces) {
@@ -47,8 +54,8 @@ public record Surface(double friction, double gripSpeed) {
         return vanillaSlippery ? slippery : plain;
     }
 
-    public static Resolved resolve(String blockId, boolean vanillaSlippery, PhysicsParams params,
-            Map<String, Surface> surfaces) {
+    public static Resolved resolve(String blockId, boolean vanillaSlippery, Surface material,
+            PhysicsParams params, Map<String, Surface> surfaces) {
         var explicit = surfaces.get(blockId);
         if (explicit != null) {
             var source = explicit.equals(DEFAULTS.get(blockId)) ? Source.DEFAULT_TABLE : Source.CUSTOM;
@@ -57,7 +64,7 @@ public record Surface(double friction, double gripSpeed) {
         if (vanillaSlippery) {
             return new Resolved(slipperyFallback(params, surfaces), Source.SLIPPERY_FALLBACK);
         }
-        return new Resolved(plainFallback(params), Source.GLOBAL_DEFAULT);
+        return new Resolved(material.scaled(params), Source.MATERIAL_DEFAULT);
     }
 
     public static boolean isDefaultEntry(String blockId, Map<String, Surface> surfaces) {

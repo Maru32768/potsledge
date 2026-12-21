@@ -1,6 +1,7 @@
 package dev.marulabs.gettingoverit.stage;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.marulabs.gettingoverit.BlockMaterials;
 import dev.marulabs.gettingoverit.physics.CollisionWorld;
 import dev.marulabs.gettingoverit.physics.PhysicsParams;
 import dev.marulabs.gettingoverit.physics.PlaneBasis;
@@ -124,9 +125,9 @@ public final class StageTerrain implements CollisionWorld {
         if (block != null && !block.isAir()) {
             var params = PhysicsParams.DEFAULT;
             // As LevelCollisionAdapter picks it.
-            var surface = Surface.DEFAULTS.get(BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString());
-            if (surface == null) surface = block.getBlock().getFriction() >= .95f
-                    ? Surface.DEFAULTS.get("minecraft:ice") : new Surface(params.stoneFriction(), params.gripSpeed());
+            var surface = Surface.resolve(BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString(),
+                    block.getBlock().getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
+                    BlockMaterials.of(block.getBlock()), params, Surface.DEFAULTS).surface();
             cuts = new ArrayList<>();
             for (var local : block.getCollisionShape(EmptyBlockGetter.INSTANCE, pos).toAabbs()) {
                 var box = local.move(pos);

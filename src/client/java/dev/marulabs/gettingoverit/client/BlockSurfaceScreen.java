@@ -1,5 +1,6 @@
 package dev.marulabs.gettingoverit.client;
 
+import dev.marulabs.gettingoverit.BlockMaterials;
 import dev.marulabs.gettingoverit.client.BlockSurfaceCatalog.Entry;
 import dev.marulabs.gettingoverit.client.BlockSurfaceCatalog.Filter;
 import dev.marulabs.gettingoverit.client.BlockSurfaceCatalog.Layout;
@@ -121,7 +122,7 @@ public final class BlockSurfaceScreen extends Screen {
         double fMin = PhysicsParams.min("stoneFriction"), fMax = PhysicsParams.max("stoneFriction");
         frictionSlider = addRenderableWidget(new SurfaceSlider(
                 layout.frictionSlider(), fMin, fMax, true,
-                "壺の底とハンマーヘッドの摩擦係数(0で完全な無摩擦、共通既定:"
+                "壺の底とハンマーヘッドの摩擦係数(0で完全な無摩擦、材質ごとの既定値の基準:"
                         + BlockSurfaceCatalog.formatFriction(PhysicsConfigStore.current().stoneFriction()) + ")"));
 
         frictionInput = new EditBox(font, layout.frictionInput().x(), layout.frictionInput().y(),
@@ -143,7 +144,7 @@ public final class BlockSurfaceScreen extends Screen {
         double gMin = PhysicsParams.min("gripSpeed"), gMax = PhysicsParams.max("gripSpeed");
         gripSlider = addRenderableWidget(new SurfaceSlider(
                 layout.gripSlider(), gMin, gMax, false,
-                "ヘッドがこの速さ(ブロック/秒)以下で当たると食いつき、2倍以上で滑る(共通既定:"
+                "ヘッドがこの速さ(ブロック/秒)以下で当たると食いつき、2倍以上で滑る(材質ごとの既定値の基準:"
                         + BlockSurfaceCatalog.formatGripSpeed(PhysicsConfigStore.current().gripSpeed()) + ")"));
 
         gripInput = new EditBox(font, layout.gripInput().x(), layout.gripInput().y(),
@@ -372,7 +373,9 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private Surface.Resolved resolveEntry(Entry entry) {
-        return Surface.resolve(entry.id(), entry.vanillaSlippery(),
+        BlockState state = blockStates.get(entry.id());
+        Surface material = state == null ? Surface.BASE : BlockMaterials.of(state.getBlock());
+        return Surface.resolve(entry.id(), entry.vanillaSlippery(), material,
                 PhysicsConfigStore.current(), PhysicsConfigStore.surfaces());
     }
 
@@ -851,19 +854,19 @@ public final class BlockSurfaceScreen extends Screen {
             case CUSTOM -> COLOR_CUSTOM;
             case DEFAULT_TABLE -> COLOR_DEFAULT_TABLE;
             case SLIPPERY_FALLBACK -> COLOR_SLIPPERY;
-            case GLOBAL_DEFAULT -> COLOR_GLOBAL;
+            case MATERIAL_DEFAULT -> COLOR_GLOBAL;
         };
     }
 
     private static String sourceLabel(Entry entry, Surface.Source source) {
-        if (entry.missing() && source != Surface.Source.GLOBAL_DEFAULT && source != Surface.Source.SLIPPERY_FALLBACK) {
+        if (entry.missing() && source != Surface.Source.MATERIAL_DEFAULT && source != Surface.Source.SLIPPERY_FALLBACK) {
             return "未導入ブロック(設定保持中)";
         }
         return switch (source) {
             case CUSTOM -> "個別設定済み";
             case DEFAULT_TABLE -> "既定値(氷系テーブル)";
             case SLIPPERY_FALLBACK -> "氷扱い(バニラ摩擦>=0.95)";
-            case GLOBAL_DEFAULT -> "共通値を使用中";
+            case MATERIAL_DEFAULT -> "既定値(材質ごと)";
         };
     }
 

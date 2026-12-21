@@ -18,7 +18,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams params, Map<String, Surface> surfaces)
         implements CollisionWorld {
     @Override public List<Box> slice(PotPhysicsState state) {
-        var plain = Surface.plainFallback(params);
         // A block that some mod made slippery has no row of its own, so it slides like the plainest ice.
         var slippery = Surface.slipperyFallback(params, surfaces);
         var result = new ArrayList<Box>();
@@ -38,7 +37,7 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
             var surface = Surface.resolveSurface(
                     BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString(),
                     block.getBlock().getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
-                    plain, slippery, surfaces);
+                    BlockMaterials.of(block.getBlock()).scaled(params), slippery, surfaces);
             var shape = block.getCollisionShape(level, pos, context);
             for (var local : shape.toAabbs()) {
                 var box = local.move(pos);
