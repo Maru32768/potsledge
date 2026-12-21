@@ -150,7 +150,8 @@ public final class PhysicsTuningScreen extends Screen {
             ParamSlider s = sliders.get(i);
             int y = baseYs.get(i) - (int) Math.round(scrollOffset);
             s.setY(y);
-            s.visible = y + s.getHeight() > top && y < bottom;
+            // A row reaching under the footer would take the clicks meant for its buttons.
+            s.visible = y >= top && y + s.getHeight() <= bottom;
         }
     }
 
