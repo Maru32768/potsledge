@@ -76,13 +76,13 @@ public final class ClientPotController implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         PhysicsConfigStore.load();
-        PhysicsConfigStore.patchSender = patch -> {
+        PhysicsConfigStore.patchSender = (id, patch) -> {
             if (Minecraft.getInstance().getConnection() != null
                     && ClientPlayNetworking.canSend(PhysicsRulesPatchC2SPayload.TYPE))
-                ClientPlayNetworking.send(new PhysicsRulesPatchC2SPayload(patch));
+                ClientPlayNetworking.send(new PhysicsRulesPatchC2SPayload(id, patch));
         };
         ClientPlayNetworking.registerGlobalReceiver(PhysicsRulesS2CPayload.TYPE,
-                (packet, context) -> PhysicsConfigStore.receive(packet.canEdit(), packet.rules()));
+                (packet, context) -> PhysicsConfigStore.receive(packet.answered(), packet.canEdit(), packet.rules()));
         // A proxy moves its players between servers without a disconnect, so joining clears the last one's rules too.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> PhysicsConfigStore.leave());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PhysicsConfigStore::leave));

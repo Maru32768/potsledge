@@ -45,12 +45,12 @@ public final class WorldRules {
         PayloadTypeRegistry.playS2C().register(PhysicsRulesS2CPayload.TYPE, PhysicsRulesS2CPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(PhysicsRulesPatchC2SPayload.TYPE, PhysicsRulesPatchC2SPayload.CODEC);
         ServerLifecycleEvents.SERVER_STARTING.register(server -> load(worldFile(server), configFile()));
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player, 0));
         ServerPlayNetworking.registerGlobalReceiver(PhysicsRulesPatchC2SPayload.TYPE, (packet, context) -> {
             var player = context.player();
             if (canEdit(player) && patch(packet.patch(), worldFile(player.server)))
-                PlayerLookup.all(player.server).forEach(WorldRules::send);
-            else send(player);
+                PlayerLookup.all(player.server).forEach(each -> send(each, each == player ? packet.id() : 0));
+            else send(player, packet.id());
         });
     }
 
@@ -95,6 +95,10 @@ public final class WorldRules {
             return false;
         }
         if (next.equals(rules)) return false;
+        if (next.toTree().toString().length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
+            LOGGER.warn("Ignored a settings patch that makes them too long to send");
+            return false;
+        }
         rules = next;
         save(world);
         return true;
@@ -107,17 +111,24 @@ public final class WorldRules {
 
     private static void save(Path world) {
         try {
-            Files.writeString(world, PhysicsRules.pretty(rules.toTree()));
+            write(world, PhysicsRules.pretty(rules.toTree()));
         } catch (IOException e) {
             LOGGER.error("Could not save {}", world, e);
         }
+    }
+
+    // A write cut short leaves the old file whole.
+    public static void write(Path file, String text) throws IOException {
+        var next = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.writeString(next, text);
+        Files.move(next, file, StandardCopyOption.ATOMIC_MOVE);
     }
 
     private static boolean canEdit(ServerPlayer player) {
         return player.hasPermissions(EDIT_LEVEL) || player.server.isSingleplayerOwner(player.getGameProfile());
     }
 
-    private static void send(ServerPlayer player) {
+    private static void send(ServerPlayer player, int answered) {
         // An older copy of the mod does not know the packet and plays by its own config file.
         if (!ServerPlayNetworking.canSend(player, PhysicsRulesS2CPayload.TYPE)) return;
         String json = rules.toTree().toString();
@@ -125,6 +136,6 @@ public final class WorldRules {
             LOGGER.error("The settings are too long to send to {}: {} characters", player.getScoreboardName(), json.length());
             return;
         }
-        ServerPlayNetworking.send(player, new PhysicsRulesS2CPayload(canEdit(player), json));
+        ServerPlayNetworking.send(player, new PhysicsRulesS2CPayload(answered, canEdit(player), json));
     }
 }

@@ -12,16 +12,21 @@ import java.io.IOException;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.TreeMap;
+import java.util.function.BiConsumer;
 
 // The settings this client plays by: its own mouse sensitivity, and the rules of the server it is on. An
 // edit to the rules takes effect here at once and goes to the server with the next save(); the server's
-// answer then stands, whether it took the edit or not.
+// answer to it then stands, whether it took the edit or not.
 public final class PhysicsConfigStore {
-    static Consumer<String> patchSender = patch -> {};
+    static BiConsumer<Integer, String> patchSender = (id, patch) -> {};
 
     private static JsonObject config = blank();
     private static PhysicsRules offline = PhysicsRules.DEFAULT, server = offline;
+    // Patches the server has not answered yet, by id. They stay on top of whatever it says until then, so that a
+    // word it sent before one reached it does not undo that one here.
+    private static final TreeMap<Integer, JsonObject> sent = new TreeMap<>();
+    private static int lastId;
     private static JsonObject pending = blank();
     private static boolean canEdit;
     private static double sensitivity = PhysicsParams.DEFAULT.mouseSensitivity();
@@ -87,14 +92,18 @@ public final class PhysicsConfigStore {
         return PhysicsParams.DEFAULT.with(PhysicsRules.SENSITIVITY, value).sanitized().mouseSensitivity();
     }
 
-    static void receive(boolean allowed, String rules) {
+    static void receive(int answered, boolean allowed, String rules) {
         try {
             server = PhysicsRules.parse(rules);
         } catch (RuntimeException ignored) {
             return;
         }
         canEdit = allowed;
-        if (!allowed) pending = blank();
+        sent.headMap(answered, true).clear();
+        if (!allowed) {
+            sent.clear();
+            pending = blank();
+        }
         refresh();
     }
 
@@ -102,6 +111,7 @@ public final class PhysicsConfigStore {
     static void leave() {
         server = offline;
         canEdit = false;
+        sent.clear();
         pending = blank();
         refresh();
     }
@@ -112,7 +122,9 @@ public final class PhysicsConfigStore {
     }
 
     private static void apply() {
-        var rules = server.patched(pending);
+        var rules = server;
+        for (var patch : sent.values()) rules = rules.patched(patch);
+        rules = rules.patched(pending);
         current = rules.params().with(PhysicsRules.SENSITIVITY, sensitivity);
         surfaces = rules.surfaces();
     }
@@ -166,20 +178,20 @@ public final class PhysicsConfigStore {
             try {
                 var file = WorldRules.configFile();
                 Files.createDirectories(file.getParent());
-                Files.writeString(file, configJson());
+                WorldRules.write(file, configJson());
             } catch (IOException ignored) {
             }
         }
         if (pending.size() > 1) {
-            server = server.patched(pending);
-            patchSender.accept(pending.toString());
+            sent.put(++lastId, pending);
+            patchSender.accept(lastId, pending.toString());
             pending = blank();
         }
     }
 
     // The server's answer says whether this player may edit by now, which an /op can have changed.
     static void ask() {
-        patchSender.accept(blank().toString());
+        patchSender.accept(0, blank().toString());
     }
 
     public static String toJson() {

@@ -322,8 +322,9 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     @Override public void tick() {
+        if (seenRevision == PhysicsConfigStore.revision()) return;
         // Leaves a number alone while it is being typed.
-        if (seenRevision == PhysicsConfigStore.revision() || frictionInput.isFocused() || gripInput.isFocused()) return;
+        if (PhysicsConfigStore.canEdit() && (frictionInput.isFocused() || gripInput.isFocused())) return;
         double scroll = scrollOffset;
         rebuildFiltered(false);
         scrollOffset = Mth.clamp(scroll, 0, maxScroll);

@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +51,24 @@ class WorldRulesTest {
         for (String patch : new String[]{"{}", "", "[]", "null", "{\"gravity\":", "{\"schemaVersion\":9,\"gravity\":30}"})
             assertFalse(WorldRules.patch(patch, world), patch);
         assertEquals(saved, PhysicsRules.parse(Files.readString(world)));
+    }
+
+    @Test void rulesThatWouldNotFitInAPacketAreNotTaken() throws IOException {
+        // Rows of a block no mod here has, as a file from another set of mods may hold.
+        var table = new StringBuilder();
+        for (int i = 0; table.length() < PhysicsRulesS2CPayload.MAX_LENGTH - 2000; i++)
+            table.append(i == 0 ? "" : ",").append("\"m:").append(i).append("\":{\"friction\":1.0,\"gripSpeed\":5.0}");
+        String full = "{\"schemaVersion\":9,\"blockSurfaces\":{" + table + "}}";
+        Files.writeString(world, full);
+        WorldRules.load(world, config);
+        assertTrue(WorldRules.patch("{\"schemaVersion\":9,\"gravity\":30}", world));
+
+        var rows = new StringBuilder();
+        for (var id : BuiltInRegistries.BLOCK.keySet())
+            rows.append(rows.isEmpty() ? "" : ",").append('"').append(id).append("\":{\"friction\":1,\"gripSpeed\":5}");
+        assertFalse(WorldRules.patch("{\"schemaVersion\":9,\"blockSurfaces\":{" + rows + "}}", world));
+        assertEquals(30, PhysicsRules.parse(Files.readString(world)).params().gravity());
+        assertTrue(WorldRules.patch("{\"schemaVersion\":9,\"gravity\":31}", world));
     }
 
     @Test void anUnreadableFileIsKeptAside() throws IOException {
