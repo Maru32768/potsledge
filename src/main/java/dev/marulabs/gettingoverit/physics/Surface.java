@@ -10,8 +10,8 @@ public record Surface(double friction, double gripSpeed) {
 
     // Ice, packed ice and blue ice each slide further than the one before, as a boat glides on them.
     public static final Map<String, Surface> DEFAULTS = Map.of(
-            "minecraft:ice", new Surface(.03, 2),
-            "minecraft:packed_ice", new Surface(.015, 1),
+            "minecraft:ice", new Surface(.005, 2),
+            "minecraft:packed_ice", new Surface(.003, 1),
             "minecraft:blue_ice", new Surface(0, .5));
 
     // What the global sliders stand at by default: a material's values are relative to it.

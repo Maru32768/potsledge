@@ -17,13 +17,16 @@ import java.util.TreeMap;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class PhysicsConfigStore {
-    private static final int SCHEMA_VERSION = 8;
+    private static final int SCHEMA_VERSION = 9;
     // The schema version from which each parameter has meant what it means now. A file older than that loses
     // only that parameter to its default; one not listed has kept its meaning since OLDEST_MEANING.
     private static final Map<String, Integer> MEANING_SINCE = Map.of(
             "mouseSensitivity", 1, "cursorPin", 5, "cursorPinMoving", 5, "cameraFollow", 6, "tiltRock", 7,
             "tiltRighting", 7, "stoneFriction", 8, "gripSpeed", 8);
     private static final int OLDEST_MEANING = 4;
+    // The ice rows every file older than version 9 was saved with, whether or not its player had touched them.
+    private static final Map<String, Surface> ICE_BEFORE_9 = Map.of(
+            "minecraft:ice", new Surface(.03, 2), "minecraft:packed_ice", new Surface(.015, 1));
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile PhysicsParams current = PhysicsParams.DEFAULT;
     private static volatile Map<String, Surface> surfaces = Surface.DEFAULTS;
@@ -71,18 +74,20 @@ public final class PhysicsConfigStore {
         }
         PhysicsParams cleanParams = parsed.sanitized();
         Map<String, Surface> cleanSurfaces = obj.get("blockSurfaces") instanceof JsonObject table
-                ? parseSurfaces(table, cleanParams) : Surface.DEFAULTS;
+                ? parseSurfaces(table, cleanParams, ver) : Surface.DEFAULTS;
         return new Snapshot(cleanParams, cleanSurfaces, ver);
     }
 
     // A row missing one of its numbers takes the global value; a row that is not an object is skipped.
-    private static Map<String, Surface> parseSurfaces(JsonObject table, PhysicsParams fallback) {
+    private static Map<String, Surface> parseSurfaces(JsonObject table, PhysicsParams fallback, int ver) {
         var parsed = new TreeMap<String, Surface>();
         for (var entry : table.entrySet()) {
             if (!(entry.getValue() instanceof JsonObject row)) continue;
             double friction = isNumber(row.get("friction")) ? row.get("friction").getAsDouble() : fallback.stoneFriction();
             double grip = isNumber(row.get("gripSpeed")) ? row.get("gripSpeed").getAsDouble() : fallback.gripSpeed();
-            parsed.put(entry.getKey(), new Surface(friction, grip).sanitized());
+            var surface = new Surface(friction, grip).sanitized();
+            if (ver < 9 && surface.equals(ICE_BEFORE_9.get(entry.getKey()))) surface = Surface.DEFAULTS.get(entry.getKey());
+            parsed.put(entry.getKey(), surface);
         }
         return Map.copyOf(parsed);
     }

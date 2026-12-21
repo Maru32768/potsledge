@@ -58,6 +58,22 @@ class PhysicsConfigStoreTest {
         assertEquals(PhysicsParams.DEFAULT.gripSpeed(), parsed.params().gripSpeed());
     }
 
+    @Test void anOldFileTakesTheNewIceOnlyWhereItHeldTheOldDefault() {
+        String rows = """
+                "blockSurfaces": {
+                  "minecraft:ice": { "friction": 0.03, "gripSpeed": 2.0 },
+                  "minecraft:packed_ice": { "friction": 0.02, "gripSpeed": 1.0 },
+                  "minecraft:glass": { "friction": 0.03, "gripSpeed": 2.0 }
+                }}""";
+        var old = PhysicsConfigStore.parseJson("{\"schemaVersion\":8," + rows).surfaces();
+        assertEquals(Surface.DEFAULTS.get("minecraft:ice"), old.get("minecraft:ice"));
+        assertEquals(new Surface(0.02, 1), old.get("minecraft:packed_ice"));
+        assertEquals(new Surface(0.03, 2), old.get("minecraft:glass"));
+
+        var current = PhysicsConfigStore.parseJson("{\"schemaVersion\":9," + rows).surfaces();
+        assertEquals(new Surface(0.03, 2), current.get("minecraft:ice"));
+    }
+
     @Test void mutatingAndResettingSurfacesPreservesOtherEntries() {
         PhysicsConfigStore.resetSurfaces();
 
