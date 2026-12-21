@@ -3,7 +3,12 @@
   "id": "getting-over-it-with-minecraft",
   "version": "${version}",
   "name": "Pot & Sledge",
-  "description": "Climb block terrain with a swinging hammer and an iron pot.",
+  "description": "Climb block terrain with a swinging hammer and an iron pot. This is an unofficial Minecraft mod. It is not approved by or affiliated with Mojang or Microsoft.",
+  "authors": ["Maru32768"],
+  "contact": {
+    "homepage": "https://github.com/Maru32768/potsledge",
+    "issues": "https://github.com/Maru32768/potsledge/issues"
+  },
   "license": "MIT",
   "environment": "*",
   "entrypoints": {

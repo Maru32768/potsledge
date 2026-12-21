@@ -1,6 +1,12 @@
 # Pot & Sledge
 
+**Pot & SledgeはMaru32768が開発･配布する非公式のMinecraft Modです。MojangおよびMicrosoftの承認は受けておらず、両社との提携関係もありません。**
+
 Minecraft 1.21.1の地形を大壺とハンマーで登るFabric Modです。クライアントとサーバーの両方にFabric Loader 0.20.1以上、Fabric API 0.116.19+1.21.1、ModのJARを導入してください。ゲームの実行にはJava 21を使います。
+
+## お問い合わせ
+
+- 不具合は[GitHub Issues](https://github.com/Maru32768/potsledge/issues)に、Modのバージョンと再現手順を添えて報告してください。個人情報は書き込まないでください。
 
 ## 遊び方
 
