@@ -323,6 +323,7 @@ public final class BlockSurfaceScreen extends Screen {
 
     @Override public void tick() {
         if (seenRevision == PhysicsConfigStore.revision()) return;
+        syncEditable();
         // Leaves a number alone while it is being typed.
         if (PhysicsConfigStore.canEdit() && (frictionInput.isFocused() || gripInput.isFocused())) return;
         double scroll = scrollOffset;
@@ -400,17 +401,26 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void syncDetailControls() {
+        syncEditable();
+        syncValues();
+    }
+
+    private void syncEditable() {
+        Entry selected = selectedEntry();
+        boolean editable = selected != null && PhysicsConfigStore.canEdit();
+        frictionSlider.active = editable;
+        frictionInput.setEditable(editable);
+        gripSlider.active = editable;
+        gripInput.setEditable(editable);
+        for (Button btn : presetButtons) btn.active = editable;
+        resetBlockButton.active = editable && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
+        resetAllButton.active = PhysicsConfigStore.canEdit();
+    }
+
+    private void syncValues() {
         syncingControls = true;
         try {
             Entry selected = selectedEntry();
-            boolean editable = selected != null && PhysicsConfigStore.canEdit();
-            frictionSlider.active = editable;
-            frictionInput.setEditable(editable);
-            gripSlider.active = editable;
-            gripInput.setEditable(editable);
-            for (Button btn : presetButtons) btn.active = editable;
-            resetAllButton.active = PhysicsConfigStore.canEdit();
-
             if (selected == null) {
                 frictionSlider.setActual(PhysicsConfigStore.current().stoneFriction());
                 setFrictionInputText("");
@@ -418,7 +428,6 @@ public final class BlockSurfaceScreen extends Screen {
                 gripSlider.setActual(PhysicsConfigStore.current().gripSpeed());
                 setGripInputText("");
                 gripInput.setTextColor(COLOR_INPUT_OK);
-                resetBlockButton.active = false;
                 return;
             }
 
@@ -429,7 +438,6 @@ public final class BlockSurfaceScreen extends Screen {
             gripSlider.setActual(current.gripSpeed());
             setGripInputText(BlockSurfaceCatalog.formatGripSpeed(current.gripSpeed()));
             gripInput.setTextColor(COLOR_INPUT_OK);
-            resetBlockButton.active = editable && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
         } finally {
             syncingControls = false;
         }
