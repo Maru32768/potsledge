@@ -2,7 +2,7 @@
 
 Minecraft 1.21.1の地形を大壺とハンマーで登るFabric Mod｢Pot & Sledge｣。マッピングは公式のMojangマッピングなので、クラス名はFabricの資料に多いYarnの名前(`Identifier`、`World`)ではなく`ResourceLocation`、`Level`になる。
 
-README、`docs/`、ゲーム内の文言は日本語で書く。コードのコメントとコミットメッセージは英語で書き、コミットは`feat:`･`fix:`･`docs:`などで始める。
+README、`docs/`は日本語で書く。ゲーム内の文言はJavaに書かず、`ja_jp.json`と`en_us.json`の両方に入れる(`LangTest`がキーの漏れを調べる)。コードのコメントとコミットメッセージは英語で書き、コミットは`feat:`･`fix:`･`docs:`などで始める。
 
 ## コマンド
 
@@ -40,9 +40,15 @@ Gradleの起動にJDK 25、コンパイル･テスト･ゲームにJDK 21を�
 - 版の違うMOD同士がつながり続けるように、同期の項目は`PotStateSyncC2SPayload.Layout`に新しいレイアウトを足して増やす。すでにあるレイアウトとエンティティの同期データは、そのままにする。
 - 搭乗中にバニラの入力･カメラ･描画を差し替えるMixinは`src/client/.../mixin`にあり、`ClientPotController.mounted()`か`active()`を見て搭乗中だけ働く。Mixinを足したら`getting-over-it-with-minecraft.mixins.json`に書く。`defaultRequire`が1なので、注入先が見つからないと起動で落ちる。
 
+### 設定はサーバーが持つ
+
+- 設定は`PhysicsRules`(マウス感度を除く`PhysicsParams`と、ブロックごとの`Surface`)で、ワールドのファイル、`config/`のファイル、パケットが同じJSONを使う。`WorldRules`がワールドのフォルダに保存し、参加時と変更時に全員へ配る。クライアントの`PhysicsConfigStore`は、届いた設定に自分のマウス感度を重ねる。
+- 変更は、変える項目だけのJSON(`PhysicsRules.patched`、`null`で既定値に戻す)でサーバーに送る。権限はサーバーが確かめ、断ったときも今の設定を返すので、クライアントの表示は元に戻る。画面を開いたときに空のパッチを送るのは、今の権限を聞くため。
+- FabricでないサーバーソフトからもFabricのクライアントに設定を配れるように、`PhysicsRules`はMinecraftとFabricのクラスを使わず、パケットはプラグインメッセージで送れる形にしてある。`rules`(サーバー→クライアント)は真偽値(変更できるか)と文字列(JSON)、`rules_patch`(クライアント→サーバー)は文字列(JSON)だけ。文字列はVarIntのバイト数に続くUTF-8。
+
 ### 物理を変えるとき
 
-- 先に`docs/physics-spec.md`を読む。挙動の仕様と目標値(元にしたゲームを計測した値)、いっしょに直す場所(`PhysicsParams`の部品を足すときの`RANGES`･`SPECS`･`SCHEMA_VERSION`など)が書いてある。受け入れの基準は`AcceptanceTest`で、仕様書と食い違うときはテストに従う。
+- 先に`docs/physics-spec.md`を読む。挙動の仕様と目標値(元にしたゲームを計測した値)、いっしょに直す場所(`PhysicsParams`の部品を足すときの`RANGES`･`SPECS`･langファイル･`SCHEMA_VERSION`など)が書いてある。受け入れの基準は`AcceptanceTest`で、仕様書と食い違うときはテストに従う。
 - 仕様書は受け入れテストのメソッド名と既定値を、READMEは既定値を引用している。どちらかを変えたら、同じ変更で文書も直す。
 - `PotPhysicsState`にプリミティブでないフィールドを足すと、`StageClimber.copy`が例外を投げる。そこにコピーの方法を足す。
 

@@ -40,8 +40,8 @@
 
 - `double`だけを並べたレコードです。`get`･`with`･`sanitized`は部品の数によらず動くので、部品と`DEFAULT`と`RANGES`を足せば使えます。
 - `mouseSensitivity`(既定1.95、0.1〜5)と`stoneFriction`(ブロックIDの表に無いブロックの摩擦の基準)は残します。`stoneFriction`の既定値と範囲は、摩擦の扱いに合わせて決めます。表の値も、`stoneFriction`と`gripSpeed`の範囲に収めます。
-- 部品を変えたら、`PhysicsTuningScreen`の`SPECS`(日本語のラベルと説明)と、`PhysicsConfigStore`の`SCHEMA_VERSION`も直します。
-- 設定ファイルの版が古くても、`PhysicsConfigStore`は意味の変わっていない部品の値を引き継ぎます。部品の意味を変えたら、`MEANING_SINCE`にその部品と新しい版を書きます。そうすると、それより古い設定ファイルのその部品だけが既定値に戻ります。
+- 部品を変えたら、`PhysicsTuningScreen`の`SPECS`、langファイル(`ja_jp.json`と`en_us.json`)のラベル(`param.<部品名>`)と説明(`param.<部品名>.tooltip`)、`PhysicsRules`の`SCHEMA_VERSION`も直します。
+- 設定ファイルの版が古くても、`PhysicsRules`は意味の変わっていない部品の値を引き継ぎます。部品の意味を変えたら、`MEANING_SINCE`にその部品と新しい版を書きます。そうすると、それより古い設定ファイルのその部品だけが既定値に戻ります。
 
 ## 当たり判定
 
