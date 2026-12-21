@@ -148,7 +148,7 @@ public final class BlockSurfaceScreen extends Screen {
                         + BlockSurfaceCatalog.formatGripSpeed(PhysicsConfigStore.current().gripSpeed()) + ")"));
 
         gripInput = new EditBox(font, layout.gripInput().x(), layout.gripInput().y(),
-                layout.gripInput().width(), layout.gripInput().height(), Component.literal("食いつく速さ"));
+                layout.gripInput().width(), layout.gripInput().height(), Component.literal("食いつく速さの上限"));
         gripInput.setMaxLength(10);
         gripInput.setResponder(this::onGripInputChanged);
         addRenderableWidget(gripInput);
@@ -806,7 +806,7 @@ public final class BlockSurfaceScreen extends Screen {
         lines.add(Component.literal(entry.displayName()));
         lines.add(Component.literal(entry.id()).withStyle(s -> s.withColor(entry.isModded() ? 0x9cd6a4 : 0x9aa4b2)));
         lines.add(Component.literal("摩擦係数: " + BlockSurfaceCatalog.formatFriction(resolved.surface().friction())
-                + " / 食いつく速さ: " + BlockSurfaceCatalog.formatGripSpeed(resolved.surface().gripSpeed()))
+                + " / 食いつく速さの上限: " + BlockSurfaceCatalog.formatGripSpeed(resolved.surface().gripSpeed()))
                 .withStyle(s -> s.withColor(sourceColor(resolved.source()) & 0xffffff)));
         lines.add(Component.literal("適用元: " + sourceLabel(entry, resolved.source()))
                 .withStyle(s -> s.withColor(0xc8ced8)));
@@ -900,7 +900,7 @@ public final class BlockSurfaceScreen extends Screen {
         @Override protected void updateMessage() {
             String label = frictionMode
                     ? "摩擦係数: " + BlockSurfaceCatalog.formatFriction(actual)
-                    : "食いつく速さ: " + BlockSurfaceCatalog.formatGripSpeed(actual);
+                    : "食いつく速さの上限: " + BlockSurfaceCatalog.formatGripSpeed(actual);
             setMessage(Component.literal(label));
         }
 
