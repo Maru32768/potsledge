@@ -47,6 +47,6 @@ class PhysicsParamsTest {
     @Test void mouseSensitivityKeepsItsContract() {
         assertEquals(1.95, PhysicsParams.DEFAULT.mouseSensitivity());
         assertEquals(.1, PhysicsParams.DEFAULT.with("mouseSensitivity", 0).sanitized().mouseSensitivity());
-        assertEquals(2.4, PhysicsParams.DEFAULT.with("mouseSensitivity", 9).sanitized().mouseSensitivity());
+        assertEquals(5, PhysicsParams.DEFAULT.with("mouseSensitivity", 9).sanitized().mouseSensitivity());
     }
 }

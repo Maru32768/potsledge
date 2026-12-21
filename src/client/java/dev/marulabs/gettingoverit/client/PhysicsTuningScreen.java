@@ -15,7 +15,7 @@ public final class PhysicsTuningScreen extends Screen {
     private record Spec(String name, String label, String tooltip, double min, double max, double step, String format) {}
 
     private static final List<Spec> SPECS = List.of(
-            new Spec("mouseSensitivity", "マウス感度", "ハンマー操作のマウス感度(既定:1.95)", .1, 2.4, .05, "%.2f"),
+            new Spec("mouseSensitivity", "マウス感度", "ハンマー操作のマウス感度(既定:1.95)", .1, 5, .05, "%.2f"),
             new Spec("stoneFriction", "地形の摩擦", "ブロックの摩擦係数の基準。ブロック摩擦画面で個別設定していないブロック(氷系を除く)は、材質ごとの既定値がこの値に比例して変わる(既定:0.175)", 0, 2, .005, "%.3f"),
             new Spec("potGrip", "壺の底の摩擦", "壺の底の摩擦を地形の摩擦の何倍にするか(既定:4.57)", 0, 20, .01, "%.2f"),
             new Spec("headGrip", "ヘッドの食いつき", "ヘッドの摩擦を地形の摩擦の何倍にするか(既定:6)", 0, 20, .5, "%.1f"),
