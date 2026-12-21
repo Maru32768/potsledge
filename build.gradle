@@ -5,7 +5,7 @@ plugins {
 loom {
     splitEnvironmentSourceSets()
     mods {
-        'getting-over-it-with-minecraft' {
+        'potsledge' {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
@@ -44,7 +44,7 @@ jar { from('LICENSE') }
 // take their paths from the project's folder.
 tasks.register('buildStage', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.marulabs.gettingoverit.stage.Stage'
+    mainClass = 'dev.marulabs.potsledge.stage.Stage'
     workingDir layout.buildDirectory
     systemProperty 'stage.root', projectDir
     args 'demo/stage.txt', 'build/stage'
@@ -52,7 +52,7 @@ tasks.register('buildStage', JavaExec) {
 
 tasks.register('climbStage', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.marulabs.gettingoverit.stage.StageClimber'
+    mainClass = 'dev.marulabs.potsledge.stage.StageClimber'
     workingDir layout.buildDirectory
     systemProperty 'stage.root', projectDir
     maxHeapSize = '1g'

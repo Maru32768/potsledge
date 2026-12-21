@@ -38,7 +38,7 @@ Gradleの起動にJDK 25、コンパイル･テスト･ゲームにJDK 21を�
 - サーバーの`PotEntity`は物理を走らせない。届いた状態を`PotSyncQueue`に貯め、tickごとに`PacketValidation.valid`と`clearPath`で検査して、通ったものをエンティティの位置と同期データに入れる。通らなければ世代(`generation`)を進めて`PotCorrection`を返し、クライアントはその姿勢からやり直す。古い世代のパケットは捨てる。
 - ほかのクライアントは同期データを読み、補間して描く。傾きはエンティティのピッチに載せて運ぶ。
 - 版の違うMOD同士がつながり続けるように、同期の項目は`PotStateSyncC2SPayload.Layout`に新しいレイアウトを足して増やす。すでにあるレイアウトとエンティティの同期データは、そのままにする。
-- 搭乗中にバニラの入力･カメラ･描画を差し替えるMixinは`src/client/.../mixin`にあり、`ClientPotController.mounted()`か`active()`を見て搭乗中だけ働く。Mixinを足したら`getting-over-it-with-minecraft.mixins.json`に書く。`defaultRequire`が1なので、注入先が見つからないと起動で落ちる。
+- 搭乗中にバニラの入力･カメラ･描画を差し替えるMixinは`src/client/.../mixin`にあり、`ClientPotController.mounted()`か`active()`を見て搭乗中だけ働く。Mixinを足したら`potsledge.mixins.json`に書く。`defaultRequire`が1なので、注入先が見つからないと起動で落ちる。
 
 ### 設定はサーバーが持つ
 

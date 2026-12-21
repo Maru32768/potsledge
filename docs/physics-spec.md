@@ -2,7 +2,7 @@
 
 大壺に入った体と、肩を支点に回って伸び縮みするハンマーを、進行平面の2次元で動かす物理の仕様です。単位はブロックと秒、角度はラジアンです。平面の横軸がu(右が正)、縦軸がv(上が正)です。
 
-受け入れの基準は`src/test/java/dev/marulabs/gettingoverit/physics/AcceptanceTest.java`です。この文書と受け入れテストが食い違うときは、受け入れテストに従います。
+受け入れの基準は`src/test/java/dev/marulabs/potsledge/physics/AcceptanceTest.java`です。この文書と受け入れテストが食い違うときは、受け入れテストに従います。
 
 この文書の挙動と目標値は、受け入れテストの`MEASURED`(元にしたゲームの計測を再現する値)で確かめます。既定値(`PhysicsParams.DEFAULT`)は遊びやすさに合わせて、マウス感度、地形の摩擦の基準、壺の底の摩擦倍率、ヘッドの摩擦倍率(低速)、食いつく速さの上限、重力、回転の最高速度･追従･力を`MEASURED`と変えてあります。
 

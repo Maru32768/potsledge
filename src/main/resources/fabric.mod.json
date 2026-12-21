@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "getting-over-it-with-minecraft",
+  "id": "potsledge",
   "version": "${version}",
   "name": "Pot & Sledge",
   "description": "Climb block terrain with a swinging hammer and an iron pot. This is an unofficial Minecraft mod. It is not approved by or affiliated with Mojang or Microsoft.",
@@ -14,10 +14,10 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.marulabs.gettingoverit.GettingOverIt"],
-    "client": ["dev.marulabs.gettingoverit.client.ClientPotController"]
+    "main": ["dev.marulabs.potsledge.PotSledge"],
+    "client": ["dev.marulabs.potsledge.client.ClientPotController"]
   },
-  "mixins": ["getting-over-it-with-minecraft.mixins.json"],
+  "mixins": ["potsledge.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "1.21.1",
