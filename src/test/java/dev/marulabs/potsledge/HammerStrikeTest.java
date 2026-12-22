@@ -178,8 +178,9 @@ class HammerStrikeTest {
             };
             var button = block.defaultBlockState()
                               .setValue(ButtonBlock.FACE, attachment);
-            if (attachment == AttachFace.WALL)
+            if (attachment == AttachFace.WALL) {
                 button = button.setValue(ButtonBlock.FACING, face);
+            }
             var outline = button.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
                                 .bounds();
             var support = Blocks.STONE.defaultBlockState();

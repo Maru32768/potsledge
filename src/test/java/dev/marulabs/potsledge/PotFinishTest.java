@@ -39,8 +39,9 @@ class PotFinishTest {
     private static CraftingInput grid(ItemStack... slots) {
         int width = slots.length > 4 ? 3 : 2;
         var items = new ArrayList<>(List.of(slots));
-        while (items.size() < width * width)
+        while (items.size() < width * width) {
             items.add(ItemStack.EMPTY);
+        }
         return CraftingInput.of(width, width, items);
     }
 
@@ -68,8 +69,9 @@ class PotFinishTest {
                                             Items.DIAMOND,
                                             Items.EMERALD,
                                             Items.AMETHYST_SHARD));
-        for (var color : DyeColor.values())
+        for (var color : DyeColor.values()) {
             items.add(DyeItem.byColor(color));
+        }
         for (var item : items) {
             var pot = pot();
             for (int i = 1; i <= 50; i++) {
@@ -142,8 +144,9 @@ class PotFinishTest {
     void missingAndInvalidFinishesAreBare() {
         assertEquals(PotFinish.BARE, PotFinish.of(pot()));
         assertEquals(PotFinish.BARE, PotFinish.read(new CompoundTag()));
-        for (int packed : new int[]{0, -1, 1, 19 << 8, 19 << 8 | 51, 23 << 8 | 1, Integer.MAX_VALUE})
+        for (int packed : new int[]{0, -1, 1, 19 << 8, 19 << 8 | 51, 23 << 8 | 1, Integer.MAX_VALUE}) {
             assertEquals(PotFinish.BARE, PotFinish.unpack(packed));
+        }
         assertEquals(new PotFinish(Material.GOLD, 50), PotFinish.unpack(19 << 8 | 50));
     }
 

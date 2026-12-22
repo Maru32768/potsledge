@@ -17,8 +17,9 @@ public final class PacketValidation {
         }
 
         public boolean matchesPose(float previousYaw, State end) {
-            if (step < 1 || step > HammerPhysics.STEPS || !Float.isFinite(yaw) || Math.abs(yaw) > 180)
+            if (step < 1 || step > HammerPhysics.STEPS || !Float.isFinite(yaw) || Math.abs(yaw) > 180) {
                 return false;
+            }
             if (step < HammerPhysics.STEPS) {
                 // A cardinal snap can fall on either side of the blow. Smooth turning covers at most 6° per tick.
                 return Math.abs(Math.IEEEremainder(yaw - previousYaw, 360)) <= 6.01
@@ -85,8 +86,9 @@ public final class PacketValidation {
         if (!driver || !Double.isFinite(s.x) || !Double.isFinite(s.y) || !Double.isFinite(s.z) || !Float.isFinite(s.yaw)
                 || !Float.isFinite(s.angle) || !Float.isFinite(s.length) || !Float.isFinite(s.targetU)
                 || !Float.isFinite(s.targetV) || !Float.isFinite(s.impact) || !Float.isFinite(s.scrape)
-                || !Float.isFinite(s.potSpeed) || !Float.isFinite(s.tilt))
+                || !Float.isFinite(s.potSpeed) || !Float.isFinite(s.tilt)) {
             return false;
+        }
         double dx = s.x - x, dy = s.y - y, dz = s.z - z;
         double turn = Math.abs(Math.IEEEremainder(s.yaw - yaw, 360));
         PlaneBasis plane = new PlaneBasis(s.yaw);

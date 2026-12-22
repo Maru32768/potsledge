@@ -41,8 +41,9 @@ class AcceptanceTest {
     }
 
     private static void idle(PotPhysicsState st, double seconds, List<Box> terrain, PhysicsParams p) {
-        for (int i = 0; i < steps(seconds); i++)
+        for (int i = 0; i < steps(seconds); i++) {
             HammerPhysics.substep(st, terrain, 0, 0, p);
+        }
     }
 
     // Raw mouse counts spread evenly over the stroke (screen up is +V), then no input.
@@ -54,8 +55,9 @@ class AcceptanceTest {
                                List<Box> terrain,
                                PhysicsParams p) {
         int moving = steps(seconds);
-        for (int i = 0; i < moving; i++)
+        for (int i = 0; i < moving; i++) {
             HammerPhysics.substep(st, terrain, countsU / moving, countsV / moving, p);
+        }
         idle(st, thenSeconds, terrain, p);
     }
 
@@ -298,8 +300,9 @@ class AcceptanceTest {
         s.setHeadOffset(.2, HEAD_ON_FLOOR);
         double peak = 0;
         for (int i = 0; i < steps(2); i++) {
-            if (i < steps(.5))
+            if (i < steps(.5)) {
                 s.aim(.2, -PotPhysicsState.CONTROL);
+            }
             HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
             peak = Math.max(peak, s.v);
         }
@@ -329,8 +332,9 @@ class AcceptanceTest {
         for (int i = 0; i < 4; i++) {
             holdWorldTarget(2.2, .2, .5, STONE, STEP);
             holdShoulderTarget(-.6, -1.4, .5, STONE, STEP);
-            if (s.v > 1.99)
+            if (s.v > 1.99) {
                 break;
+            }
             holdWorldTarget(2.0 + s.u, 2.6, .5, STONE, STEP);
             holdWorldTarget(2.0 + s.u, 2.0, .5, STONE, STEP);
         }
@@ -365,10 +369,12 @@ class AcceptanceTest {
             for (int i = 0; i < steps(2); i++) {
                 HammerPhysics.substep(drop, List.of(cliff), 0, 0, P);
                 double headBottom = drop.headV() - PotPhysicsState.HEAD;
-                if (headBottom <= 2.001 && drop.headU() > 1.2 - PotPhysicsState.HEAD)
+                if (headBottom <= 2.001 && drop.headU() > 1.2 - PotPhysicsState.HEAD) {
                     touched = true;
-                if (touched)
+                }
+                if (touched) {
                     maxRebound = Math.max(maxRebound, drop.vv);
+                }
                 assertTrue(drop.headU() + PotPhysicsState.HEAD <= 1.2 + 1e-6 || headBottom >= 2.0 - 1e-6,
                            "head entered the cliff at (" + drop.headU() + "," + drop.headV() + ")");
             }
@@ -424,10 +430,11 @@ class AcceptanceTest {
         for (int i = 0; i < steps(1.6); i++) {
             double t = i * STEP_DT;
             boolean out = (int) (t / .15) % 2 == 0;
-            if (swing && t < .6)
+            if (swing && t < .6) {
                 st.aim(out ? -.4 : 1.6, out ? 1.2 : .3);
-            else
+            } else {
                 st.aim(1.5, 0);
+            }
             HammerPhysics.substep(st, List.of(), 0, 0, P);
         }
         return st.u;
@@ -493,8 +500,9 @@ class AcceptanceTest {
             travel[i] = Math.hypot(st.headRelU() - fromU, st.headRelV() - fromV);
         }
         int half = 0;
-        while (travel[half] < travel[total - 1] / 2)
+        while (travel[half] < travel[total - 1] / 2) {
             half++;
+        }
         return new double[]{travel[total - 1], (half + 1) * STEP_DT};
     }
 
@@ -542,8 +550,9 @@ class AcceptanceTest {
         for (int i = 0; i < steps(1.5); i++) {
             double a = Math.toRadians(-46 - 87 * Math.min(1, i * STEP_DT));
             s.aim(.5 * Math.cos(a), .5 * Math.sin(a));
-            if (i == 0)
+            if (i == 0) {
                 s.setHeadOffset(PotPhysicsState.MIN * Math.cos(a), PotPhysicsState.MIN * Math.sin(a));
+            }
             HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
             highest = Math.max(highest, s.v);
         }
@@ -611,8 +620,9 @@ class AcceptanceTest {
                 for (double counts : new double[]{400, 600, 900}) {
                     double onStone = wallPush(side, height, counts, GRIP);
                     double onIce = wallPush(side, height, counts, ice);
-                    if (counts >= 600)
+                    if (counts >= 600) {
                         assertTrue(onStone > .05);
+                    }
                     assertTrue(onIce > onStone + .05);
                     for (var entry : Surface.DEFAULTS.entrySet()) {
                         String context = entry.getKey() + " at height " + height + ", counts " + side * counts;

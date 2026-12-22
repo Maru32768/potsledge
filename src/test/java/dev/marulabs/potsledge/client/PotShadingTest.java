@@ -59,8 +59,9 @@ class PotShadingTest {
     @Test
     void adjacentOuterBandsShareTheSameColorAtTheirCommonEdge() {
         for (var material : Material.values()) {
-            if (material == Material.NONE)
+            if (material == Material.NONE) {
                 continue;
+            }
             var shading = front(material, 50);
             assertEquals(shading.color(0, 0, 1, 4), shading.color(0, 0, 1, 5), material.name());
         }

@@ -53,8 +53,9 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
     public static PhysicsRules parse(JsonObject tree) {
         int version = version(tree);
         var params = readParams(PhysicsParams.DEFAULT, tree, version);
-        if (!(tree.get(SURFACES) instanceof JsonObject table))
+        if (!(tree.get(SURFACES) instanceof JsonObject table)) {
             return new PhysicsRules(params, Surface.DEFAULTS);
+        }
         var surfaces = new TreeMap<String, Surface>();
         readSurfaces(surfaces, table, params, version);
         return new PhysicsRules(params, Map.copyOf(surfaces));
@@ -66,10 +67,12 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
         int version = version(patch);
         var next = readParams(params, patch, version);
         var table = patch.get(SURFACES);
-        if (table instanceof JsonNull)
+        if (table instanceof JsonNull) {
             return new PhysicsRules(next, Surface.DEFAULTS);
-        if (!(table instanceof JsonObject rows))
+        }
+        if (!(table instanceof JsonObject rows)) {
             return new PhysicsRules(next, surfaces);
+        }
         var merged = new TreeMap<>(surfaces);
         readSurfaces(merged, rows, next, version);
         return new PhysicsRules(next, Map.copyOf(merged));
@@ -98,12 +101,14 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
         for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
             String name = component.getName();
             var value = tree.get(name);
-            if (OWN.contains(name) || version < MEANING_SINCE.getOrDefault(name, OLDEST_MEANING))
+            if (OWN.contains(name) || version < MEANING_SINCE.getOrDefault(name, OLDEST_MEANING)) {
                 continue;
-            if (value instanceof JsonNull)
+            }
+            if (value instanceof JsonNull) {
                 base = base.with(name, PhysicsParams.DEFAULT.get(name));
-            else if (isNumber(value))
+            } else if (isNumber(value)) {
                 base = base.with(name, value.getAsDouble());
+            }
         }
         return base.sanitized();
     }
@@ -114,13 +119,15 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
             String id = entry.getKey();
             if (entry.getValue() instanceof JsonNull) {
                 var original = Surface.DEFAULTS.get(id);
-                if (original == null)
+                if (original == null) {
                     into.remove(id);
-                else
+                } else {
                     into.put(id, original);
+                }
             }
-            if (!(entry.getValue() instanceof JsonObject row))
+            if (!(entry.getValue() instanceof JsonObject row)) {
                 continue;
+            }
             double friction = isNumber(row.get("friction")) ? row.get("friction")
                                                                  .getAsDouble()
                     : fallback.stoneFriction();
@@ -128,8 +135,9 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
                                                               .getAsDouble()
                     : fallback.gripSpeed();
             var surface = new Surface(friction, grip).sanitized();
-            if (version < 9 && surface.equals(ICE_BEFORE_9.get(id)))
+            if (version < 9 && surface.equals(ICE_BEFORE_9.get(id))) {
                 surface = Surface.DEFAULTS.get(id);
+            }
             into.put(id, surface);
         }
     }

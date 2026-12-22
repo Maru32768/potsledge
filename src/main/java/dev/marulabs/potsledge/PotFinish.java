@@ -62,16 +62,19 @@ public record PotFinish(Material material, int coats) {
         }
 
         static Material of(Item item) {
-            for (var material : ALL)
-                if (material.item == item)
+            for (var material : ALL) {
+                if (material.item == item) {
                     return material;
+                }
+            }
             return NONE;
         }
     }
 
     public PotFinish {
-        if (material == null || coats < 0 || coats > MAX_COATS || (coats == 0) != (material == Material.NONE))
+        if (material == null || coats < 0 || coats > MAX_COATS || (coats == 0) != (material == Material.NONE)) {
             throw new IllegalArgumentException("Invalid pot finish");
+        }
     }
 
     public float coverage() {
@@ -84,11 +87,14 @@ public record PotFinish(Material material, int coats) {
 
     static PotFinish unpack(int packed) {
         int coats = packed & 255;
-        if (coats == 0 || coats > MAX_COATS)
+        if (coats == 0 || coats > MAX_COATS) {
             return BARE;
-        for (var material : Material.ALL)
-            if (material != Material.NONE && material.id == packed >>> 8)
+        }
+        for (var material : Material.ALL) {
+            if (material != Material.NONE && material.id == packed >>> 8) {
                 return new PotFinish(material, coats);
+            }
+        }
         return BARE;
     }
 
@@ -97,10 +103,11 @@ public record PotFinish(Material material, int coats) {
     }
 
     void write(CompoundTag tag) {
-        if (coats == 0)
+        if (coats == 0) {
             tag.remove(KEY);
-        else
+        } else {
             tag.putInt(KEY, packed());
+        }
     }
 
     public static PotFinish of(ItemStack stack) {

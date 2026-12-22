@@ -45,8 +45,9 @@ public final class HammerPhysics {
                                  PhysicsParams params) {
         double dt = STEP_DT;
         // One bad report from the mouse would otherwise turn the whole state into NaN for good.
-        if (!Double.isFinite(mouseCountsU + mouseCountsV))
+        if (!Double.isFinite(mouseCountsU + mouseCountsV)) {
             mouseCountsU = mouseCountsV = 0;
+        }
         double spread = -expm1(-dt / MOUSE_LAG);
         state.mouseU += (mouseCountsU * params.mouseSensitivity() / dt - state.mouseU) * spread;
         state.mouseV += (mouseCountsV * params.mouseSensitivity() / dt - state.mouseV) * spread;
@@ -66,8 +67,9 @@ public final class HammerPhysics {
         lean(state, 0, terrain, params, dt);
         // The cursor is measured from the shoulder, which moves as the pot leans. It is left behind as far as
         // the head is, here and not after the solve, so the motors see no gap that the lean alone opened.
-        if (state.headRelU() != headRelU)
+        if (state.headRelU() != headRelU) {
             state.aim(state.targetU + (state.headRelU() - headRelU) * pin, state.targetV);
+        }
 
         double length = state.length, cos = cos(state.angle), sin = sin(state.angle);
         double distance = hypot(state.targetU, state.targetV);
@@ -75,8 +77,9 @@ public final class HammerPhysics {
         double error = near > 0 ? IEEEremainder(atan2(state.targetV, state.targetU) - state.angle, 2 * PI) : 0;
         // Straight across the shoulder both ways round are equally long and rounding would pick one, so the
         // hammer goes underneath.
-        if (abs(error) > PI - OPPOSITE)
+        if (abs(error) > PI - OPPOSITE) {
             error = copySign(abs(error), -cos);
+        }
         double maxSwing = toRadians(params.swingSpeed());
         // Below swingSoft the pull fades with the error, so the head eases onto the cursor instead of snapping.
         double swing = clamp(params.swingGain() * error * min(1, abs(error) / params.swingSoft()),
@@ -94,8 +97,9 @@ public final class HammerPhysics {
         double wallSpeed = extensionDemand(gapX, params) * params.extendSpeed();
         double wallWeight = horizontalShare(gapX, gapY);
         // At the rim of the cursor circle even a straight push bends towards the centre.
-        if (moveU * gapX > 0)
+        if (moveU * gapX > 0) {
             wallWeight = max(wallWeight, horizontalShare(moveU, moveV));
+        }
 
         var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), state.shoulderU(), dt);
         solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
@@ -125,8 +129,9 @@ public final class HammerPhysics {
         state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
                             solver.py[Solver.HAMMER] - state.v - SHOULDER);
         // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
-        if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9)
+        if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) {
             state.length = clamp(state.length, MIN, MAX);
+        }
         double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;
         cos = cos(state.angle);
         sin = sin(state.angle);
@@ -160,8 +165,9 @@ public final class HammerPhysics {
         double tilt = clamp(rest + (offset + grow * dt) * decay, -MAX_TILT, MAX_TILT);
         double speed = (state.tiltSpeed - omega * grow * dt) * decay;
         // Held at the limit, the pot has stopped: speed kept there would hold it over after the push ends.
-        if (abs(tilt) == MAX_TILT && speed * tilt > 0)
+        if (abs(tilt) == MAX_TILT && speed * tilt > 0) {
             speed = 0;
+        }
         if (tilt == state.tilt) {
             state.tiltSpeed = speed;
             return;
@@ -179,8 +185,9 @@ public final class HammerPhysics {
             reach = clamp(reach, MIN, MAX);
             side = copySign(sqrt(max(0, reach * reach - up * up)), side);
             for (Box box : terrain) {
-                if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7)
+                if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) {
                     continue;
+                }
                 boolean right = shoulder + side > headU;
                 double room = right ? box.left() - (headU + HEAD) : headU - HEAD - box.right();
                 if (room >= -1e-7 && room < abs(shoulder + side - headU)) {
@@ -217,8 +224,9 @@ public final class HammerPhysics {
         var terrain = world.slice(state);
         double x = state.u + state.shoulderU(), y = state.v + SHOULDER;
         double oldRelU = state.headRelU(), oldRelV = state.headRelV();
-        if (!headBlocked(terrain, x + oldRelU, y + oldRelV))
+        if (!headBlocked(terrain, x + oldRelU, y + oldRelV)) {
             return;
+        }
         for (int i = 0; i < 16; i++) {
             double angle = state.angle + ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * PI / 8;
             double dx = cos(angle), dy = sin(angle);
@@ -231,16 +239,18 @@ public final class HammerPhysics {
                     state.moveCursor(nu - oldRelU, nv - oldRelV);
                     return;
                 }
-                if (r == MIN)
+                if (r == MIN) {
                     break;
+                }
             }
         }
     }
 
     private static boolean headBlocked(List<Box> terrain, double x, double y) {
         for (Box box : terrain) {
-            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top())
+            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()) {
                 return true;
+            }
         }
         return false;
     }

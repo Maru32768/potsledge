@@ -74,20 +74,23 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state,
          .writeFloat(state.targetV())
          .writeFloat(state.impact())
          .writeFloat(state.scrape());
-        if (layout.compareTo(Layout.EFFECTS) >= 0)
+        if (layout.compareTo(Layout.EFFECTS) >= 0) {
             b.writeVarInt(state.block())
              .writeFloat(state.potSpeed());
-        if (layout.compareTo(Layout.TILT) >= 0)
+        }
+        if (layout.compareTo(Layout.TILT) >= 0) {
             b.writeFloat(state.tilt());
+        }
         if (layout.compareTo(Layout.STRIKE) >= 0) {
             Strike strike = state.strike();
             b.writeBoolean(strike != null);
-            if (strike != null)
+            if (strike != null) {
                 b.writeDouble(strike.x())
                  .writeDouble(strike.y())
                  .writeDouble(strike.z())
                  .writeFloat(strike.yaw())
                  .writeByte(strike.step());
+            }
         }
     }
 

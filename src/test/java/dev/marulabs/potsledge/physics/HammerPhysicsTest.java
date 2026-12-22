@@ -82,8 +82,9 @@ class HammerPhysicsTest {
     // Whether the pot, the torso or the head is more than slack deep inside the box.
     private static boolean inside(PotPhysicsState s, Box b, double slack) {
         for (double[] shape : shapes(s)) {
-            if (depth(b, shape, false) > slack && depth(b, shape, true) > slack)
+            if (depth(b, shape, false) > slack && depth(b, shape, true) > slack) {
                 return true;
+            }
         }
         return false;
     }
@@ -116,8 +117,9 @@ class HammerPhysicsTest {
                           left + width,
                           bottom + random.nextDouble(.1, 3),
                           random.nextBoolean() ? P.stoneFriction() : 0);
-            if (!inside(start, box, -.05))
+            if (!inside(start, box, -.05)) {
                 boxes.add(box);
+            }
         }
         return boxes;
     }
@@ -135,8 +137,9 @@ class HammerPhysicsTest {
         double before = energy(s, p), scale = Math.abs(before) + 100;
         for (int i = 0; i < 960; i++) {
             // Re-aiming at the head keeps both motors' target speeds at zero.
-            if (braking)
+            if (braking) {
                 s.aim(s.headRelU(), s.headRelV());
+            }
             HammerPhysics.substep(s, terrain, 0, 0, p);
             double after = energy(s, p);
             assertTrue(after <= before + 1e-9 * scale, "gained " + (after - before) + " at step " + i);
@@ -186,8 +189,9 @@ class HammerPhysicsTest {
                                  "still moving along the shaft at step " + i);
                 }
                 // The last step onto the end can round to either side of it.
-                if (Math.abs(free.length - end) < 1e-12)
+                if (Math.abs(free.length - end) < 1e-12) {
                     arrived = true;
+                }
             }
             assertTrue(arrived, "never reached " + end);
         }
@@ -287,8 +291,9 @@ class HammerPhysicsTest {
         for (int i = 0; i < 320; i++) {
             HammerPhysics.substep(s, terrain, 0, 0, P);
             assertTrue(s.length >= MIN && s.length <= MAX, "length " + s.length + " at step " + i);
-            for (Box box : terrain)
+            for (Box box : terrain) {
                 assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i);
+            }
         }
     }
 
@@ -322,8 +327,9 @@ class HammerPhysicsTest {
             s.vu = 3 * P.gripSpeed();
             var p = P.with("headGrip", 0)
                      .with("headSlip", i * 10);
-            for (int step = 0; step < 8; step++)
+            for (int step = 0; step < 8; step++) {
                 HammerPhysics.substep(s, List.of(FLOOR), 0, 0, p);
+            }
             speed[i] = s.vu;
         }
         assertTrue(speed[1] < speed[0] - .5, "skimmed at " + speed[1] + " with slip, " + speed[0] + " without");
@@ -339,8 +345,9 @@ class HammerPhysicsTest {
     @Test
     void aRestingPotStaysPut() {
         var s = pose(0, 0, 1.5);
-        for (int i = 0; i < 3200; i++)
+        for (int i = 0; i < 3200; i++) {
             HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P);
+        }
         assertEquals(0, s.u, 1e-9);
         assertEquals(0, s.v, 1e-9);
         assertEquals(0, s.angle, 1e-6);
@@ -353,8 +360,9 @@ class HammerPhysicsTest {
         var s = pose(5, 0, 1.5);
         s.aim(.5, 0);
         double v = s.v, cursor = s.targetV;
-        for (int i = 0; i < 64; i++)
+        for (int i = 0; i < 64; i++) {
             HammerPhysics.substep(s, List.of(), countsU, 0, p.with("cursorReturn", 0));
+        }
         return new double[]{s.targetV - cursor, v - s.v};
     }
 
@@ -387,8 +395,9 @@ class HammerPhysicsTest {
             s.aim(s.headRelU(), s.headRelV() - .5);
             s.vu = 3 * P.gripSpeed();
             var floor = new Box(-50, -1, 50, 0, P.stoneFriction(), grips[i], 0);
-            for (int step = 0; step < 8; step++)
+            for (int step = 0; step < 8; step++) {
                 HammerPhysics.substep(s, List.of(floor), 0, 0, P.with("headSlip", 0));
+            }
             speed[i] = s.vu;
         }
         assertTrue(speed[1] < speed[0] - .5, "bit at " + speed[1] + ", skimmed at " + speed[0]);
@@ -541,8 +550,9 @@ class HammerPhysicsTest {
         double worst = 0;
         for (int fps : new int[]{30, 120, 144, 240}) {
             double[] other = strokeInTheAir(fps, counts, p);
-            for (int k = 0; k < at60.length; k++)
+            for (int k = 0; k < at60.length; k++) {
                 worst = Math.max(worst, Math.abs(other[k] - at60[k]));
+            }
         }
         return worst;
     }
@@ -571,8 +581,9 @@ class HammerPhysicsTest {
     void aSlopeUnderThePotLeansItDownhill() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.load = (P.bodyMass() + 1) * P.gravity();
-        for (int i = 0; i < Math.round(3 / STEP_DT); i++)
+        for (int i = 0; i < Math.round(3 / STEP_DT); i++) {
             HammerPhysics.lean(s, Math.toRadians(23), List.of(), P, STEP_DT);
+        }
         double settled = Math.toDegrees(s.tilt);
         assertTrue(settled < -16 && settled > -18, "settled at " + settled + " degrees");
         assertEquals(0, s.tiltSpeed, 1e-9);
@@ -620,8 +631,9 @@ class HammerPhysicsTest {
             s.aim(s.headRelU(), s.headRelV());
             var terrain = walled == 0 ? List.of(ledge) : List.of(ledge, box(2, 1, 3, 2, .8));
             assertEquals(2, s.headU() + HEAD, 1e-12);
-            for (int i = 0; i < 960; i++)
+            for (int i = 0; i < 960; i++) {
                 HammerPhysics.substep(s, terrain, 0, 0, P);
+            }
             leans[walled] = Math.toDegrees(s.tilt);
         }
         assertTrue(leans[0] > 13, "leaned only " + leans[0] + " degrees");
@@ -636,12 +648,14 @@ class HammerPhysicsTest {
         s.u = .33;
         s.setHeadOffset(-.9, .9);
         s.aim(s.headRelU(), s.headRelV());
-        for (int i = 0; i < 640; i++)
+        for (int i = 0; i < 640; i++) {
             HammerPhysics.substep(s, List.of(box(-10, -1, 0, 0, .8)), 0, 0, loose);
+        }
         assertEquals(MAX_TILT, s.tilt);
         assertEquals(0, s.tiltSpeed);
-        for (int i = 0; i < 320; i++)
+        for (int i = 0; i < 320; i++) {
             HammerPhysics.substep(s, List.of(), 0, 0, loose);
+        }
         // A critically damped spring let go at rest: (1 + t) e^-t of the way out after t = 1. The base's
         // load is a substep old, so the push lasts one substep into the air.
         assertEquals(MAX_TILT * 2 / Math.E, s.tilt, .005);

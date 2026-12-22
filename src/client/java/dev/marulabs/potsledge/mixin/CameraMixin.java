@@ -34,8 +34,9 @@ abstract class CameraMixin {
                           CallbackInfo ci) {
         if (entity.getVehicle() instanceof PotEntity pot && pot == ClientPotController.mounted()) {
             // Error Prone cannot see vanilla's reads of this shadow and flags a write-only field as unused.
-            if (!detached)
+            if (!detached) {
                 detached = true;
+            }
             setRotation(ClientPotController.yaw(partial) + 180, 0);
             setPosition(ClientPotController.camera(pot, partial));
         }

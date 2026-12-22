@@ -76,8 +76,9 @@ public final class PotPhysicsState {
         } else {
             length = r;
             angle = Math.atan2(relV, relU);
-            if (angle == -Math.PI)
+            if (angle == -Math.PI) {
                 angle = Math.PI;
+            }
         }
     }
 
@@ -104,8 +105,9 @@ public final class PotPhysicsState {
     }
 
     public void snapCardinal(int direction) {
-        if (direction == 0)
+        if (direction == 0) {
             return;
+        }
         double norm = ((plane.yawDeg() % 360) + 360) % 360;
         double q = norm / 90.0;
         long nearest = Math.round(q);

@@ -35,8 +35,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
         for (var pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX - 1, bounds.minY - 1, bounds.minZ - 1),
                                               BlockPos.containing(bounds.maxX + 1, bounds.maxY + 1, bounds.maxZ + 1))) {
             var block = level.getBlockState(pos);
-            if (block.isAir())
+            if (block.isAir()) {
                 continue;
+            }
             var surface = Surface.resolveSurface(BuiltInRegistries.BLOCK.getKey(block.getBlock())
                                                                         .toString(),
                                                  block.getBlock()
@@ -48,8 +49,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
             var shape = block.getCollisionShape(level, pos, context);
             for (var local : shape.toAabbs()) {
                 var box = local.move(pos);
-                if (!bounds.intersects(box))
+                if (!bounds.intersects(box)) {
                     continue;
+                }
                 var sliced = plane.sliceAabb(box.minX - state.originX,
                                              box.maxX - state.originX,
                                              box.minZ - state.originZ,
@@ -60,8 +62,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                              surface.friction(),
                                              surface.gripSpeed(),
                                              Block.getId(block));
-                if (sliced != null)
+                if (sliced != null) {
                     result.add(sliced);
+                }
             }
         }
         return result;

@@ -84,8 +84,9 @@ public final class ClientPotController implements ClientModInitializer {
         PhysicsConfigStore.patchSender = (id, patch) -> {
             if (Minecraft.getInstance()
                          .getConnection() != null
-                    && ClientPlayNetworking.canSend(PhysicsRulesPatchC2SPayload.TYPE))
+                    && ClientPlayNetworking.canSend(PhysicsRulesPatchC2SPayload.TYPE)) {
                 ClientPlayNetworking.send(new PhysicsRulesPatchC2SPayload(id, patch));
+            }
         };
         ClientPlayNetworking.registerGlobalReceiver(PhysicsRulesS2CPayload.TYPE,
                                                     (packet, context) -> PhysicsConfigStore.receive(packet.answered(),
@@ -228,8 +229,9 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     public static void aim(double dx, double dy) {
-        if (state == null)
+        if (state == null) {
             return;
+        }
         pendingMouseU += dx;
         pendingMouseV -= dy;
     }
@@ -268,8 +270,9 @@ public final class ClientPotController implements ClientModInitializer {
             }
             return true;
         }
-        if (left == null || right == null || !active())
+        if (left == null || right == null || !active()) {
             return false;
+        }
         if (key.equals(KeyBindingHelper.getBoundKeyOf(left))) {
             if (!leftHeld) {
                 leftHeld = true;
@@ -299,8 +302,9 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static void attach(Minecraft mc, PotEntity pot, KeyMapping tuningKey) {
-        if (driven != null && previousCamera != null)
+        if (driven != null && previousCamera != null) {
             mc.options.setCameraType(previousCamera);
+        }
         driven = pot;
         generation = pot.generation();
         indicator = 0;
@@ -324,8 +328,9 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static void detach(Minecraft mc) {
-        if (driven != null && previousCamera != null)
+        if (driven != null && previousCamera != null) {
             mc.options.setCameraType(previousCamera);
+        }
         driven = null;
         state = null;
         prevSubstepPose = currSubstepPose = null;
@@ -339,39 +344,50 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static void syncMountedState(Minecraft mc) {
-        if (tune != null && !isPhysicalDown(mc, tune))
+        if (tune != null && !isPhysicalDown(mc, tune)) {
             tuneHeld = false;
-        if (blockSurfaces != null && !isPhysicalDown(mc, blockSurfaces))
+        }
+        if (blockSurfaces != null && !isPhysicalDown(mc, blockSurfaces)) {
             blockSurfacesHeld = false;
-        if (driven != null && mounted() != driven)
+        }
+        if (driven != null && mounted() != driven) {
             detach(mc);
+        }
     }
 
     public static void onRenderFrame() {
         Minecraft mc = Minecraft.getInstance();
         PotEntity pot = mounted();
         if (pot == null || mc.level == null) {
-            if (driven != null)
+            if (driven != null) {
                 detach(mc);
+            }
             return;
         }
-        if (left == null || right == null || tune == null)
+        if (left == null || right == null || tune == null) {
             return;
-        if (driven != pot)
+        }
+        if (driven != pot) {
             attach(mc, pot, tune);
-        if (state == null || prevSubstepPose == null || currSubstepPose == null)
+        }
+        if (state == null || prevSubstepPose == null || currSubstepPose == null) {
             return;
+        }
         double now = Blaze3D.getTime();
         double dt = Mth.clamp(now - lastFrameTime, 0, .1);
         lastFrameTime = now;
-        if (!isPhysicalDown(mc, left))
+        if (!isPhysicalDown(mc, left)) {
             leftHeld = false;
-        if (!isPhysicalDown(mc, right))
+        }
+        if (!isPhysicalDown(mc, right)) {
             rightHeld = false;
-        if (tune != null && !isPhysicalDown(mc, tune))
+        }
+        if (tune != null && !isPhysicalDown(mc, tune)) {
             tuneHeld = false;
-        if (blockSurfaces != null && !isPhysicalDown(mc, blockSurfaces))
+        }
+        if (blockSurfaces != null && !isPhysicalDown(mc, blockSurfaces)) {
             blockSurfacesHeld = false;
+        }
         if (mc.isPaused()) {
             turn = 0;
             pendingMouseU = pendingMouseV = 0;
@@ -389,10 +405,12 @@ public final class ClientPotController implements ClientModInitializer {
             if (zoomDir != 0) {
                 distance = Mth.clamp(distance * Math.exp(zoomDir * SMOOTH_ZOOM_RATE * dt), MIN_DISTANCE, MAX_DISTANCE);
             }
-            if (isPhysicalDown(mc, mc.options.keyLeft))
+            if (isPhysicalDown(mc, mc.options.keyLeft)) {
                 smoothTurn -= SMOOTH_TURN_DEG_PER_SEC;
-            if (isPhysicalDown(mc, mc.options.keyRight))
+            }
+            if (isPhysicalDown(mc, mc.options.keyRight)) {
                 smoothTurn += SMOOTH_TURN_DEG_PER_SEC;
+            }
         }
         if (active() && cardinal != 0) {
             state.snapCardinal(cardinal);
@@ -435,8 +453,9 @@ public final class ClientPotController implements ClientModInitializer {
             if (hit.speed() > syncImpact) {
                 syncImpact = hit.speed();
                 syncStrikeBlock = hit.strikeBlock();
-                if (syncImpact >= PotEntity.STRIKE)
+                if (syncImpact >= PotEntity.STRIKE) {
                     syncStrike = Strike.at(state, substepsSinceSync + 1);
+                }
             }
             if (hit.scrape() > syncScrape) {
                 syncScrape = hit.scrape();
@@ -449,8 +468,9 @@ public final class ClientPotController implements ClientModInitializer {
                 int block = syncImpact >= PotEntity.STRIKE ? syncStrikeBlock : syncScrapeBlock;
                 var layout = PotStateSyncC2SPayload.Layout.PLAIN;
                 for (var newer : PotStateSyncC2SPayload.Layout.values()) {
-                    if (ClientPlayNetworking.canSend(newer.type))
+                    if (ClientPlayNetworking.canSend(newer.type)) {
                         layout = newer;
+                    }
                 }
                 ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
                                                                      generation,
@@ -492,14 +512,16 @@ public final class ClientPotController implements ClientModInitializer {
                                               shoulder.add(lag)
                                                       .add(back),
                                               shoulder)
-                || hidden(mc, shoulder.add(back), shoulder))
+                || hidden(mc, shoulder.add(back), shoulder)) {
             return 1;
+        }
         for (double share = .75; share > 0; share -= .25) {
             if (!hidden(mc,
                         shoulder.add(lag.scale(share))
                                 .add(back),
-                        shoulder))
+                        shoulder)) {
                 return share;
+            }
         }
         return 0;
     }
@@ -527,10 +549,11 @@ public final class ClientPotController implements ClientModInitializer {
         boolean strike = hit.speed() >= PotEntity.STRIKE && sinceStrike >= PotEntity.STRIKE_GAP * HammerPhysics.STEPS;
         if (strike || (hit.speed() < PotEntity.STRIKE && hit.scrape() >= PotEntity.SCRAPE
                 && sinceScrape >= PotEntity.SCRAPE_GAP * HammerPhysics.STEPS)) {
-            if (strike)
+            if (strike) {
                 sinceStrike = 0;
-            else
+            } else {
                 sinceScrape = 0;
+            }
             Strike head = Strike.at(state, substepsSinceSync + 1);
             pot.headEffect(mc.player,
                            head.x(),
@@ -548,20 +571,24 @@ public final class ClientPotController implements ClientModInitializer {
     private static void tickPot(PotEntity pot) {
         Minecraft mc = Minecraft.getInstance();
         if (mounted() != pot) {
-            if (driven != null)
+            if (driven != null) {
                 detach(mc);
+            }
             return;
         }
-        if (driven != pot || Blaze3D.getTime() - lastFrameTime > .06)
+        if (driven != pot || Blaze3D.getTime() - lastFrameTime > .06) {
             onRenderFrame();
-        if (mc.isPaused())
+        }
+        if (mc.isPaused()) {
             return;
+        }
         if (hold.update(active() && isPhysicalDown(mc, mc.options.keyShift))) {
             ClientPlayNetworking.send(new PotDismountC2SPayload(pot.getId()));
             return;
         }
-        if (indicator > 0)
+        if (indicator > 0) {
             indicator--;
+        }
     }
 
     public static float yaw(float partial) {
@@ -575,8 +602,9 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static void draw(GuiGraphics g, float partial) {
-        if (state == null || driven == null || driven != mounted() || !active())
+        if (state == null || driven == null || driven != mounted() || !active()) {
             return;
+        }
         Minecraft mc = Minecraft.getInstance();
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
         // The camera trails the shoulder, so the cursor is projected from where it is in the world, as the

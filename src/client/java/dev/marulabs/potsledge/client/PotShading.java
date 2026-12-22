@@ -35,8 +35,9 @@ final class PotShading {
         boolean inside = band >= FIRST_INNER_BAND;
         if (coverage == 0) {
             // At inventory scale the dark iron texture loses the edge of the opening.
-            if (inside)
+            if (inside) {
                 return 0xff101118;
+            }
             float up = Math.max(0, ny);
             float light = .14f + .2f * ny + .36f * up * up + .1f * rim + .52f * gloss * gloss;
             return ARGB32.lerp(Math.clamp(light, 0, 1), 0xff0d0e14, 0xffb5c1d8);

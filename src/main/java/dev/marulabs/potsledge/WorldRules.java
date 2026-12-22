@@ -55,11 +55,12 @@ public final class WorldRules {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player, 0));
         ServerPlayNetworking.registerGlobalReceiver(PhysicsRulesPatchC2SPayload.TYPE, (packet, context) -> {
             var player = context.player();
-            if (canEdit(player) && patch(packet.patch(), worldFile(player.server)))
+            if (canEdit(player) && patch(packet.patch(), worldFile(player.server))) {
                 PlayerLookup.all(player.server)
                             .forEach(each -> send(each, each == player ? packet.id() : 0));
-            else
+            } else {
                 send(player, packet.id());
+            }
         });
     }
 
@@ -98,18 +99,20 @@ public final class WorldRules {
             var patch = JsonParser.parseString(raw)
                                   .getAsJsonObject();
             // A name that is no block's would stay in the file and in every player's copy for good.
-            if (patch.get(PhysicsRules.SURFACES) instanceof JsonObject rows)
+            if (patch.get(PhysicsRules.SURFACES) instanceof JsonObject rows) {
                 rows.entrySet()
                     .removeIf(row -> !rules.surfaces()
                                            .containsKey(row.getKey())
                             && !isBlock(row.getKey()));
+            }
             next = rules.patched(patch);
         } catch (RuntimeException e) {
             LOGGER.warn("Ignored a malformed settings patch: {}", e.toString());
             return false;
         }
-        if (next.equals(rules))
+        if (next.equals(rules)) {
             return false;
+        }
         if (next.toTree()
                 .toString()
                 .length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
@@ -147,8 +150,9 @@ public final class WorldRules {
 
     private static void send(ServerPlayer player, int answered) {
         // An older copy of the mod does not know the packet and plays by its own config file.
-        if (!ServerPlayNetworking.canSend(player, PhysicsRulesS2CPayload.TYPE))
+        if (!ServerPlayNetworking.canSend(player, PhysicsRulesS2CPayload.TYPE)) {
             return;
+        }
         String json = rules.toTree()
                            .toString();
         if (json.length() > PhysicsRulesS2CPayload.MAX_LENGTH) {

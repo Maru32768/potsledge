@@ -66,8 +66,9 @@ class PhysicsParamsTest {
                                            .sanitized();
         for (var component : COMPONENTS) {
             String name = component.getName();
-            if (!name.equals("gravity"))
+            if (!name.equals("gravity")) {
                 assertEquals(PhysicsParams.DEFAULT.get(name), changed.get(name), name);
+            }
         }
     }
 

@@ -63,15 +63,17 @@ public final class StageTerrain implements CollisionWorld {
         Bootstrap.bootStrap();
         var states = new HashMap<String, BlockState>();
         for (String block : stage.legend()
-                                 .values())
+                                 .values()) {
             states.put(block, state(block));
+        }
         var blocks = new HashMap<Long, BlockState>();
         stage.blocks()
              .forEach((at, block) -> blocks.put(BlockPos.asLong(at.get(0), Stage.GROUND + at.get(1), at.get(2)),
                                                 states.get(block)));
         var ground = new BlockState[FLAT_WORLD.length];
-        for (int i = 0; i < ground.length; i++)
+        for (int i = 0; i < ground.length; i++) {
             ground[i] = state(FLAT_WORLD[i]);
+        }
         return new StageTerrain(blocks, ground, stage.start(), states);
     }
 
@@ -128,10 +130,13 @@ public final class StageTerrain implements CollisionWorld {
                                                                       bounds.minZ - 1),
                                                   BlockPos.containing(bounds.maxX + 1,
                                                                       bounds.maxY + 1,
-                                                                      bounds.maxZ + 1)))
-                for (var cut : cuts(pos))
-                    if (bounds.intersects(cut.whole))
+                                                                      bounds.maxZ + 1))) {
+                for (var cut : cuts(pos)) {
+                    if (bounds.intersects(cut.whole)) {
                         window.add(cut.cut);
+                    }
+                }
+            }
             windowU = u;
             windowY = y;
         }
@@ -140,12 +145,14 @@ public final class StageTerrain implements CollisionWorld {
 
     private List<Cut> cuts(BlockPos pos) {
         var known = cells.get(pos.asLong());
-        if (known != null)
+        if (known != null) {
             return known;
+        }
         var block = blocks.get(pos.asLong());
         int below = Stage.GROUND - 1 - pos.getY();
-        if (block == null && below >= 0 && below < ground.length)
+        if (block == null && below >= 0 && below < ground.length) {
             block = ground[below];
+        }
         List<Cut> cuts = List.of();
         if (block != null && !block.isAir()) {
             var params = PhysicsParams.DEFAULT;
@@ -172,8 +179,9 @@ public final class StageTerrain implements CollisionWorld {
                                           surface.friction(),
                                           surface.gripSpeed(),
                                           Block.getId(block));
-                if (cut != null)
+                if (cut != null) {
                     cuts.add(new Cut(box, cut));
+                }
             }
         }
         cells.put(pos.asLong(), cuts);

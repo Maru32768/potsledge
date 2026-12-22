@@ -34,9 +34,9 @@ class StageClimberTest {
         assertTrue(result.reached());
         for (var step : result.route()) {
             var move = (StageClimber.Stroke) step;
-            if (move.moving() == 0)
+            if (move.moving() == 0) {
                 assertEquals(0, move.u() * move.u() + move.v() * move.v());
-            else {
+            } else {
                 assertTrue(move.moving() >= 1);
                 assertTrue(Math.hypot(move.u(), move.v()) <= Math.min(900, 800 * move.moving()));
             }

@@ -49,19 +49,23 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
 
     static void apply(PotEntity pot, ServerPlayer driver, State state, Origin origin) {
         Strike strike = state.strike();
-        if (strike == null || driver.isSpectator())
+        if (strike == null || driver.isSpectator()) {
             return;
+        }
         var plane = new PlaneBasis(strike.yaw());
-        if (!reachable(origin.shoulder, plane, strike))
+        if (!reachable(origin.shoulder, plane, strike)) {
             return;
+        }
         Vec3 head = new Vec3(strike.x(), strike.y(), strike.z());
         ServerLevel level = driver.serverLevel();
         var context = CollisionContext.of(pot);
         var hit = find(level, level::isLoaded, context, plane, head, state.block());
-        if (hit == null || !allowed(driver, level, origin, hit.pos))
+        if (hit == null || !allowed(driver, level, origin, hit.pos)) {
             return;
-        if (!unobstructed(level, origin.shoulder, head, context))
+        }
+        if (!unobstructed(level, origin.shoulder, head, context)) {
             return;
+        }
         hit.activate(level, driver, origin, head, state.impact());
     }
 
@@ -72,8 +76,9 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
     }
 
     static boolean reachable(Vec3 shoulder, PlaneBasis plane, Strike strike) {
-        if (strike.step() < 1 || strike.step() > HammerPhysics.STEPS)
+        if (strike.step() < 1 || strike.step() > HammerPhysics.STEPS) {
             return false;
+        }
         double dx = strike.x() - shoulder.x, dz = strike.z() - shoulder.z;
         double length = shoulder.distanceTo(new Vec3(strike.x(), strike.y(), strike.z()));
         return length >= PotPhysicsState.MIN - .15 && length <= PotPhysicsState.MAX + .15
@@ -98,35 +103,41 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         // Fences and walls can extend above their own cell.
         for (var pos : BlockPos.betweenClosed(BlockPos.containing(head.add(-.6, -1.2, -.6)),
                                               BlockPos.containing(head.add(.6, .2, .6)))) {
-            if (!loaded.test(pos))
+            if (!loaded.test(pos)) {
                 continue;
+            }
             var state = level.getBlockState(pos);
-            if (state.isAir())
+            if (state.isAir()) {
                 continue;
+            }
             for (var local : state.getCollisionShape(level, pos, context)
                                   .toAabbs()) {
                 var box = local.move(pos);
                 Direction face = contact(plane, head, box);
-                if (face == null)
+                if (face == null) {
                     continue;
+                }
                 double surface = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(face.getAxis())
                         : box.min(face.getAxis());
                 var contact = new Contact(new HammerStrike(pos.immutable(), state, face),
                                           surface,
                                           box.distanceToSqr(head));
                 contacts.add(contact);
-                if (Block.getId(state) == blockId && (reported == null || contact.distance < reported.distance))
+                if (Block.getId(state) == blockId && (reported == null || contact.distance < reported.distance)) {
                     reported = contact;
+                }
             }
         }
         // The solver reports the grippiest block on a shared face. The head can be over its neighbour.
-        if (reported == null)
+        if (reported == null) {
             return null;
+        }
         Contact nearest = reported;
         for (var candidate : contacts) {
             if (candidate.hit.face == reported.hit.face && candidate.surface == reported.surface
-                    && candidate.distance < nearest.distance)
+                    && candidate.distance < nearest.distance) {
                 nearest = candidate;
+            }
         }
         return nearest.hit;
     }
@@ -142,13 +153,16 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
                                     0,
                                     0,
                                     0);
-        if (slice == null)
+        if (slice == null) {
             return null;
+        }
         double u = Math.max(slice.left(), -slice.right()), v = Math.max(slice.bottom(), -slice.top());
-        if (Math.abs(Math.max(u, v) - PotPhysicsState.HEAD) > .025)
+        if (Math.abs(Math.max(u, v) - PotPhysicsState.HEAD) > .025) {
             return null;
-        if (v >= u)
+        }
+        if (v >= u) {
             return slice.top() < 0 ? Direction.UP : Direction.DOWN;
+        }
         // Undo sliceAabb's inset to find the face that the plane entered, even on an off-centre block.
         double edge = slice.left() > 0 ? slice.left() - PotPhysicsState.WIDTH / 2
                 : slice.right() + PotPhysicsState.WIDTH / 2;
@@ -167,8 +181,9 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
                                      state.getShape(level, adjacent)
                                           .bounds()
                                           .move(adjacent))) {
-                if (allowed(driver, level, origin, adjacent) && !state.getValue(ButtonBlock.POWERED))
+                if (allowed(driver, level, origin, adjacent) && !state.getValue(ButtonBlock.POWERED)) {
                     button.press(state, level, adjacent, null);
+                }
                 return;
             }
         }

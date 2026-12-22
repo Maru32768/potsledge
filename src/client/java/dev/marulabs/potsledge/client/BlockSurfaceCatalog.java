@@ -76,10 +76,12 @@ final class BlockSurfaceCatalog {
         List<String> tokens = tokenize(query);
         var result = new ArrayList<Entry>();
         for (Entry entry : all) {
-            if (!matchesFilter(entry, filter, surfaces))
+            if (!matchesFilter(entry, filter, surfaces)) {
                 continue;
-            if (!matchesTokens(entry, tokens))
+            }
+            if (!matchesTokens(entry, tokens)) {
                 continue;
+            }
             result.add(entry);
         }
         return result;
@@ -95,25 +97,29 @@ final class BlockSurfaceCatalog {
     }
 
     private static List<String> tokenize(String query) {
-        if (query == null || query.isBlank())
+        if (query == null || query.isBlank()) {
             return List.of();
+        }
         String normalized = query.replace('\u3000', ' ')
                                  .trim()
                                  .toLowerCase(Locale.ROOT);
-        if (normalized.isEmpty())
+        if (normalized.isEmpty()) {
             return List.of();
+        }
         String[] parts = normalized.split("\\s+", -1);
         var tokens = new ArrayList<String>(parts.length);
         for (String part : parts) {
-            if (!part.isEmpty())
+            if (!part.isEmpty()) {
                 tokens.add(part);
+            }
         }
         return tokens;
     }
 
     private static boolean matchesTokens(Entry entry, List<String> tokens) {
-        if (tokens.isEmpty())
+        if (tokens.isEmpty()) {
             return true;
+        }
         String idLower = entry.id()
                               .toLowerCase(Locale.ROOT);
         String nameLower = entry.displayName()
@@ -121,8 +127,9 @@ final class BlockSurfaceCatalog {
         String modLower = entry.modName() == null ? "" : entry.modName()
                                                               .toLowerCase(Locale.ROOT);
         for (String token : tokens) {
-            if (!idLower.contains(token) && !nameLower.contains(token) && !modLower.contains(token))
+            if (!idLower.contains(token) && !nameLower.contains(token) && !modLower.contains(token)) {
                 return false;
+            }
         }
         return true;
     }
@@ -165,11 +172,13 @@ final class BlockSurfaceCatalog {
     }
 
     static OptionalDouble parseNumber(String raw) {
-        if (raw == null)
+        if (raw == null) {
             return OptionalDouble.empty();
+        }
         String trimmed = toAsciiDigits(raw.trim());
-        if (trimmed.isEmpty())
+        if (trimmed.isEmpty()) {
             return OptionalDouble.empty();
+        }
         try {
             double value = Double.parseDouble(trimmed);
             return Double.isFinite(value) ? OptionalDouble.of(value) : OptionalDouble.empty();
@@ -182,14 +191,15 @@ final class BlockSurfaceCatalog {
         var sb = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c >= '０' && c <= '９')
+            if (c >= '０' && c <= '９') {
                 sb.append((char) ('0' + (c - '０')));
-            else if (c == '．')
+            } else if (c == '．') {
                 sb.append('.');
-            else if (c == '－')
+            } else if (c == '－') {
                 sb.append('-');
-            else
+            } else {
                 sb.append(c);
+            }
         }
         return sb.toString();
     }

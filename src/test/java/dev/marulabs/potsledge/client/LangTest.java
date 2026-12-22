@@ -28,7 +28,7 @@ class LangTest {
         var ja = lang("ja_jp");
         var en = lang("en_us");
         assertEquals(en.keySet(), ja.keySet());
-        for (String key : en.keySet())
+        for (String key : en.keySet()) {
             assertEquals(en.get(key)
                            .getAsString()
                            .split("%s", -1).length,
@@ -36,6 +36,7 @@ class LangTest {
                            .getAsString()
                            .split("%s", -1).length,
                          key);
+        }
     }
 
     @Test
@@ -45,8 +46,9 @@ class LangTest {
             keys.add("param." + component.getName());
             keys.add("param." + component.getName() + ".tooltip");
         }
-        for (var filter : BlockSurfaceCatalog.Filter.values())
+        for (var filter : BlockSurfaceCatalog.Filter.values()) {
             keys.add(filter.key());
+        }
         for (var preset : BlockSurfaceCatalog.PRESETS) {
             keys.add(preset.key());
             keys.add(preset.key() + ".tooltip");
@@ -56,15 +58,18 @@ class LangTest {
             for (var file : files.filter(Files::isRegularFile)
                                  .toList()) {
                 var found = literal.matcher(Files.readString(file));
-                while (found.find())
+                while (found.find()) {
                     if (!found.group(1)
-                              .endsWith("."))
+                              .endsWith(".")) {
                         keys.add(found.group(1));
+                    }
+                }
             }
         }
         assertTrue(keys.contains("tuning.world.read_only") && keys.contains("block_surfaces.empty.no_mods"));
         var en = lang("en_us");
-        for (String key : keys)
+        for (String key : keys) {
             assertTrue(en.has(PREFIX + key), key);
+        }
     }
 }

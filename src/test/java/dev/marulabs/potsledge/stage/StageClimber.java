@@ -38,8 +38,9 @@ public final class StageClimber {
         try {
             for (var f : FIELDS) {
                 if (!f.getType()
-                      .isPrimitive() && f.getType() != PlaneBasis.class)
+                      .isPrimitive() && f.getType() != PlaneBasis.class) {
                     throw new IllegalStateException("Need a copy strategy for " + f);
+                }
                 f.set(next, f.get(state));
             }
         } catch (IllegalAccessException e) {
@@ -64,8 +65,9 @@ public final class StageClimber {
 
     record Stroke(int u, int v, int moving, int hold) implements Move {
         static Stroke draw(Random random) {
-            if (random.nextInt(5) == 0)
+            if (random.nextInt(5) == 0) {
                 return new Stroke(0, 0, 0, 4 + random.nextInt(12));
+            }
             int counts = 200 * (1 + random.nextInt(4));
             double angle = (random.nextBoolean() ? random.nextInt(16) : -random.nextInt(9)) * PI / 8;
             return new Stroke((int) round(counts * cos(angle)),
@@ -77,12 +79,13 @@ public final class StageClimber {
         @Override
         public void play(PotPhysicsState s, CollisionWorld terrain) {
             int steps = moving * HammerPhysics.STEPS;
-            for (int i = 0; i < steps + hold * HammerPhysics.STEPS; i++)
+            for (int i = 0; i < steps + hold * HammerPhysics.STEPS; i++) {
                 HammerPhysics.substep(s,
                                       terrain.slice(s),
                                       i < steps ? (double) u / steps : 0,
                                       i < steps ? (double) v / steps : 0,
                                       PhysicsParams.DEFAULT);
+            }
         }
     }
 
@@ -113,13 +116,15 @@ public final class StageClimber {
     }
 
     private boolean staysAtGoal(PotPhysicsState s, CollisionWorld terrain) {
-        if (!atGoal(s))
+        if (!atGoal(s)) {
             return false;
+        }
         var next = copy(s);
         for (int i = 0; i < SETTLE.hold * HammerPhysics.STEPS; i++) {
             HammerPhysics.substep(next, terrain.slice(next), 0, 0, PhysicsParams.DEFAULT);
-            if (!atGoal(next))
+            if (!atGoal(next)) {
                 return false;
+            }
         }
         return true;
     }
@@ -161,10 +166,11 @@ public final class StageClimber {
 
         void add(Node node) {
             int i = index.computeIfAbsent(Pose.of(node.state), k -> poses.size());
-            if (i == poses.size())
+            if (i == poses.size()) {
                 poses.add(node);
-            else if (node.depth <= poses.get(i).depth)
+            } else if (node.depth <= poses.get(i).depth) {
                 poses.set(i, node);
+            }
         }
     }
 
@@ -215,13 +221,17 @@ public final class StageClimber {
                 var found = leg(from, random, worlds, pool, limit, begin);
                 report(found, leg);
                 tried += found.trials;
-                for (var node : path(found.last).reversed())
-                    if (node.stroke != null)
+                for (var node : path(found.last).reversed()) {
+                    if (node.stroke != null) {
                         route.add(node.stroke);
-                if (!found.reached)
+                    }
+                }
+                if (!found.reached) {
                     return new Result(false, route, tried);
-                if (leg == turns.size() - 1)
+                }
+                if (leg == turns.size() - 1) {
                     break;
+                }
                 var turn = new Turn(end.yaw());
                 from = copy(found.last.state);
                 turn.play(from, worlds.get());
@@ -259,12 +269,14 @@ public final class StageClimber {
                 save(node, ++tried);
                 if (atGoal(node.state)) {
                     var rested = node.extend(SETTLE, worlds.get());
-                    if (staysAtGoal(rested.state, worlds.get()))
+                    if (staysAtGoal(rested.state, worlds.get())) {
                         return new Found(rested, true, tried);
+                    }
                 }
                 if (node.state.load > 0
-                        && (best.state.load == 0 || distance(Cell.of(node.state)) < distance(Cell.of(best.state))))
+                        && (best.state.load == 0 || distance(Cell.of(node.state)) < distance(Cell.of(best.state)))) {
                     best = node;
+                }
             }
         }
         return new Found(best, false, tried);
@@ -272,8 +284,9 @@ public final class StageClimber {
 
     private static List<Node> path(Node last) {
         var path = new ArrayList<Node>();
-        for (Node node = last; node != null; node = node.parent)
+        for (Node node = last; node != null; node = node.parent) {
             path.add(node);
+        }
         return path;
     }
 
@@ -293,13 +306,16 @@ public final class StageClimber {
         for (var node : path.reversed()) {
             var s = node.state;
             double span = hypot(hypot(s.x() - from.x(), s.z() - from.z()), s.v - from.v);
-            if (node != last && span < 5)
+            if (node != last && span < 5) {
                 continue;
-            if (!reached && span < .5)
+            }
+            if (!reached && span < .5) {
                 continue;
+            }
             int first = node == last && reached ? tried : archive.get(Cell.of(s)).first;
-            if (first <= previous)
+            if (first <= previous) {
                 continue;
+            }
             String stretch = String.format(Locale.ROOT,
                                            "(%6.2f, %5.2f, %5.2f) -> (%6.2f, %5.2f, %5.2f) %7d",
                                            from.x(),
@@ -317,8 +333,9 @@ public final class StageClimber {
             previous = first;
             from = s;
         }
-        if (most > 0)
+        if (most > 0) {
             System.out.println("Most trials: " + hardest);
+        }
         if (!reached) {
             System.out.printf("%d trials since the last milestone%n", tried - previous);
             var highest = archive.keySet()
@@ -363,32 +380,37 @@ public final class StageClimber {
     void prove(List<Move> route, Path file, CollisionWorld terrain) throws IOException {
         var lines = new ArrayList<String>();
         lines.add("# countsRight countsUp movingTicks idleTicks (20 ticks/s, counts spread evenly), or turn <the plane's yaw>");
-        for (var move : route)
+        for (var move : route) {
             lines.add(move instanceof Stroke m ? m.u + " " + m.v + " " + m.moving + " " + m.hold
                     : "turn " + ((Turn) move).yaw);
+        }
         Files.write(file, lines);
         var s = start.get();
         var ends = turns.iterator();
         var end = ends.next();
         for (String line : Files.readAllLines(file)) {
-            if (line.startsWith("#"))
+            if (line.startsWith("#")) {
                 continue;
+            }
             String[] word = line.split(" ", -1);
             goal = new int[]{end.x(), end.y(), end.z()};
             if (word[0].equals("turn")) {
-                if (!staysAtGoal(s, terrain))
+                if (!staysAtGoal(s, terrain)) {
                     throw new IllegalStateException("Replay turned away from the leg's end: " + file);
+                }
                 new Turn(Integer.parseInt(word[1])).play(s, terrain);
                 end = ends.next();
-            } else
+            } else {
                 new Stroke(Integer.parseInt(word[0]),
                            Integer.parseInt(word[1]),
                            Integer.parseInt(word[2]),
                            Integer.parseInt(word[3])).play(s, terrain);
+            }
         }
         goal = new int[]{end.x(), end.y(), end.z()};
-        if (ends.hasNext() || !staysAtGoal(s, terrain))
+        if (ends.hasNext() || !staysAtGoal(s, terrain)) {
             throw new IllegalStateException("Replay missed the goal: " + file);
+        }
         System.out.println("Replay passed: " + file);
     }
 

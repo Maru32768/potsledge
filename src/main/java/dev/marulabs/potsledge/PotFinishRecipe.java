@@ -22,30 +22,37 @@ public final class PotFinishRecipe extends ArmorDyeRecipe {
     }
 
     private @Nullable Result result(CraftingInput input) {
-        if (input.ingredientCount() < 2)
+        if (input.ingredientCount() < 2) {
             return null;
+        }
         ItemStack pot = ItemStack.EMPTY;
         Material material = Material.NONE;
         for (var stack : input.items()) {
-            if (stack.isEmpty())
+            if (stack.isEmpty()) {
                 continue;
+            }
             if (stack.is(potItem)) {
-                if (!pot.isEmpty())
+                if (!pot.isEmpty()) {
                     return null;
+                }
                 pot = stack;
             } else if (material == Material.NONE) {
                 material = Material.of(stack.getItem());
-                if (material == Material.NONE)
+                if (material == Material.NONE) {
                     return null;
-            } else if (!stack.is(material.item))
+                }
+            } else if (!stack.is(material.item)) {
                 return null;
+            }
         }
-        if (pot.isEmpty())
+        if (pot.isEmpty()) {
             return null;
+        }
         var old = PotFinish.of(pot);
         int coats = input.ingredientCount() - 1 + (old.material() == material ? old.coats() : 0);
-        if (coats > PotFinish.MAX_COATS)
+        if (coats > PotFinish.MAX_COATS) {
             return null;
+        }
         return new Result(pot, new PotFinish(material, coats));
     }
 

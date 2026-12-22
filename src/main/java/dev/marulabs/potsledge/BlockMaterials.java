@@ -163,10 +163,12 @@ public final class BlockMaterials {
     private static Surface classify(Block block) {
         String path = BuiltInRegistries.BLOCK.getKey(block)
                                              .getPath();
-        for (var name : NAMES)
+        for (var name : NAMES) {
             if (name.path.matcher(path)
-                         .find())
+                         .find()) {
                 return name.surface;
+            }
+        }
         return SOUNDS.getOrDefault(block.defaultBlockState()
                                         .getSoundType(),
                                    Surface.BASE);

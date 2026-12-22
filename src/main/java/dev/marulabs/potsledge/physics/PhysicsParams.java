@@ -74,9 +74,10 @@ public record PhysicsParams(double mouseSensitivity, double soundVolume, double 
     private double[] values() {
         double[] v = new double[COMPONENTS.length];
         try {
-            for (int i = 0; i < v.length; i++)
+            for (int i = 0; i < v.length; i++) {
                 v[i] = (double) COMPONENTS[i].getAccessor()
                                              .invoke(this);
+            }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -99,10 +100,12 @@ public record PhysicsParams(double mouseSensitivity, double soundVolume, double 
     }
 
     private static int index(String name) {
-        for (int i = 0; i < COMPONENTS.length; i++)
+        for (int i = 0; i < COMPONENTS.length; i++) {
             if (COMPONENTS[i].getName()
-                             .equals(name))
+                             .equals(name)) {
                 return i;
+            }
+        }
         throw new IllegalArgumentException(name);
     }
 }

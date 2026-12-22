@@ -65,8 +65,9 @@ abstract class ArmsMixin {
         } else if (potsledge$leaning) {
             // The model is shared by every player, and vanilla resets everything a lean moves but these.
             potsledge$leaning = false;
-            for (ModelPart part : new ModelPart[]{head, body, leftLeg, rightLeg})
+            for (ModelPart part : new ModelPart[]{head, body, leftLeg, rightLeg}) {
                 part.x = part.getInitialPose().x;
+            }
             head.zRot = body.zRot = 0;
             hat.copyFrom(head);
         }
@@ -93,8 +94,9 @@ abstract class ArmsMixin {
             part.x = x * cos - y * sin;
             part.y = BASE_Y + x * sin + y * cos;
             // The arms hold the shaft, which keeps its angle in the world: only their roots lean.
-            if (part != leftArm && part != rightArm)
+            if (part != leftArm && part != rightArm) {
                 part.zRot = tilt;
+            }
         }
         hat.copyFrom(head);
     }

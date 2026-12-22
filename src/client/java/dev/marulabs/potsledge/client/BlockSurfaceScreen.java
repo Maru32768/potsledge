@@ -208,8 +208,9 @@ public final class BlockSurfaceScreen extends Screen {
 
         resetBlockButton = addRenderableWidget(Button.builder(text("block_surfaces.reset_block"), b -> {
             Entry selected = selectedEntry();
-            if (selected == null)
+            if (selected == null) {
                 return;
+            }
             cancelConfirmResetAll();
             clearCopiedNotice();
             PhysicsConfigStore.resetSurface(selected.id());
@@ -255,8 +256,9 @@ public final class BlockSurfaceScreen extends Screen {
         copyJsonButton = addRenderableWidget(Button.builder(text("copy_json"), b -> {
             cancelConfirmResetAll();
             saveNow();
-            if (minecraft != null)
+            if (minecraft != null) {
                 minecraft.keyboardHandler.setClipboard(PhysicsConfigStore.toJson());
+            }
             copiedNotice = true;
             b.setMessage(text("block_surfaces.copied"));
         })
@@ -298,8 +300,9 @@ public final class BlockSurfaceScreen extends Screen {
 
         for (Block block : BuiltInRegistries.BLOCK) {
             BlockState defaultState = block.defaultBlockState();
-            if (defaultState.isAir())
+            if (defaultState.isAir()) {
                 continue;
+            }
             ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
             String id = key.toString();
             String namespace = key.getNamespace();
@@ -309,20 +312,23 @@ public final class BlockSurfaceScreen extends Screen {
             seenIds.add(id);
             String displayName = block.getName()
                                       .getString();
-            if (displayName.isBlank())
+            if (displayName.isBlank()) {
                 displayName = id;
+            }
             String modName = modNames.computeIfAbsent(namespace, BlockSurfaceScreen::resolveModName);
             boolean vanillaSlippery = block.getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION;
             allEntries.add(new Entry(id, namespace, modName, displayName, vanillaSlippery, nearby.contains(id), false));
             blockStates.put(id, defaultState);
-            if (hasItem)
+            if (hasItem) {
                 iconStacks.put(id, new ItemStack(item));
+            }
         }
 
         // Preserve entries saved for blocks from mods that are not currently loaded.
         for (String id : configured.keySet()) {
-            if (seenIds.contains(id))
+            if (seenIds.contains(id)) {
                 continue;
+            }
             String namespace = BlockSurfaceCatalog.namespaceOf(id);
             String modName = modNames.computeIfAbsent(namespace, BlockSurfaceScreen::resolveModName);
             allEntries.add(new Entry(id, namespace, modName, id, false, false, true));
@@ -334,8 +340,9 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private static String resolveModName(String namespace) {
-        if ("minecraft".equals(namespace))
+        if ("minecraft".equals(namespace)) {
             return "Minecraft";
+        }
         return FabricLoader.getInstance()
                            .getModContainer(namespace)
                            .map(mod -> mod.getMetadata()
@@ -355,19 +362,22 @@ public final class BlockSurfaceScreen extends Screen {
                                      .getBlock();
             String hitId = BuiltInRegistries.BLOCK.getKey(hitBlock)
                                                   .toString();
-            if (findEntryById(allEntries, hitId) != null)
+            if (findEntryById(allEntries, hitId) != null) {
                 return hitId;
+            }
         }
         if (mc.player != null && mc.player.getMainHandItem()
                                           .getItem() instanceof BlockItem blockItem) {
             String heldId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock())
                                                    .toString();
-            if (findEntryById(allEntries, heldId) != null)
+            if (findEntryById(allEntries, heldId) != null) {
                 return heldId;
+            }
         }
         for (Entry entry : allEntries) {
-            if (nearby.contains(entry.id()))
+            if (nearby.contains(entry.id())) {
                 return entry.id();
+            }
         }
         return allEntries.isEmpty() ? null : allEntries.getFirst()
                                                        .id();
@@ -376,8 +386,9 @@ public final class BlockSurfaceScreen extends Screen {
     private static Set<String> collectNearbyBlockIds() {
         var ids = new HashSet<String>();
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null)
+        if (mc.player == null) {
             return ids;
+        }
         if (mc.player.getMainHandItem()
                      .getItem() instanceof BlockItem bi) {
             ids.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock())
@@ -388,13 +399,15 @@ public final class BlockSurfaceScreen extends Screen {
             ids.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock())
                                            .toString());
         }
-        if (mc.level == null)
+        if (mc.level == null) {
             return ids;
+        }
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             BlockState state = mc.level.getBlockState(hit.getBlockPos());
-            if (!state.isAir())
+            if (!state.isAir()) {
                 ids.add(BuiltInRegistries.BLOCK.getKey(state.getBlock())
                                                .toString());
+            }
         }
         BlockPos center = mc.player.getVehicle() != null ? mc.player.getVehicle()
                                                                     .blockPosition()
@@ -411,12 +424,14 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private static @Nullable Entry findEntryById(List<Entry> list, @Nullable String id) {
-        if (id == null)
+        if (id == null) {
             return null;
+        }
         for (Entry entry : list) {
             if (entry.id()
-                     .equals(id))
+                     .equals(id)) {
                 return entry;
+            }
         }
         return null;
     }
@@ -427,12 +442,14 @@ public final class BlockSurfaceScreen extends Screen {
 
     @Override
     public void tick() {
-        if (seenRevision == PhysicsConfigStore.revision())
+        if (seenRevision == PhysicsConfigStore.revision()) {
             return;
+        }
         syncEditable();
         // Leaves a number alone while it is being typed.
-        if (PhysicsConfigStore.canEdit() && (frictionInput.isFocused() || gripInput.isFocused()))
+        if (PhysicsConfigStore.canEdit() && (frictionInput.isFocused() || gripInput.isFocused())) {
             return;
+        }
         double scroll = scrollOffset;
         rebuildFiltered(false);
         scrollOffset = Mth.clamp(scroll, 0, maxScroll);
@@ -467,8 +484,9 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void ensureSelectedVisible() {
-        if (selectedId == null)
+        if (selectedId == null) {
             return;
+        }
         for (int i = 0; i < filtered.size(); i++) {
             if (filtered.get(i)
                         .id()
@@ -477,10 +495,11 @@ public final class BlockSurfaceScreen extends Screen {
                 int rowBottom = rowTop + BlockSurfaceCatalog.ROW_HEIGHT;
                 int viewH = layout.listViewport()
                                   .height();
-                if (rowTop < scrollOffset)
+                if (rowTop < scrollOffset) {
                     scrollOffset = rowTop;
-                else if (rowBottom > scrollOffset + viewH)
+                } else if (rowBottom > scrollOffset + viewH) {
                     scrollOffset = rowBottom - viewH;
+                }
                 scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
                 return;
             }
@@ -488,8 +507,9 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void selectEntry(Entry entry) {
-        if (entry == null)
+        if (entry == null) {
             return;
+        }
         selectedId = entry.id();
         cancelConfirmResetAll();
         ensureSelectedVisible();
@@ -499,16 +519,18 @@ public final class BlockSurfaceScreen extends Screen {
     private void cancelConfirmResetAll() {
         if (confirmResetAll) {
             confirmResetAll = false;
-            if (resetAllButton != null)
+            if (resetAllButton != null) {
                 resetAllButton.setMessage(text("block_surfaces.reset_all"));
+            }
         }
     }
 
     private void clearCopiedNotice() {
         if (copiedNotice) {
             copiedNotice = false;
-            if (copyJsonButton != null)
+            if (copyJsonButton != null) {
                 copyJsonButton.setMessage(text("copy_json"));
+            }
         }
     }
 
@@ -535,8 +557,9 @@ public final class BlockSurfaceScreen extends Screen {
         frictionInput.setEditable(editable);
         gripSlider.active = editable;
         gripInput.setEditable(editable);
-        for (Button btn : presetButtons)
+        for (Button btn : presetButtons) {
             btn.active = editable;
+        }
         resetBlockButton.active = selected != null && canEdit
                 && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
         resetAllButton.active = canEdit;
@@ -586,8 +609,9 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void saveIfDirty() {
-        if (dirty)
+        if (dirty) {
             saveNow();
+        }
     }
 
     private void applySurfaceValues(double friction,
@@ -597,8 +621,9 @@ public final class BlockSurfaceScreen extends Screen {
                                     boolean updateFrictionText,
                                     boolean updateGripText) {
         Entry selected = selectedEntry();
-        if (selected == null || !PhysicsConfigStore.canEdit())
+        if (selected == null || !PhysicsConfigStore.canEdit()) {
             return;
+        }
         cancelConfirmResetAll();
         clearCopiedNotice();
         Surface next = new Surface(friction, gripSpeed).sanitized();
@@ -607,10 +632,12 @@ public final class BlockSurfaceScreen extends Screen {
 
         syncingControls = true;
         try {
-            if (syncFrictionSlider)
+            if (syncFrictionSlider) {
                 frictionSlider.setActual(next.friction());
-            if (syncGripSlider)
+            }
+            if (syncGripSlider) {
                 gripSlider.setActual(next.gripSpeed());
+            }
             if (updateFrictionText) {
                 setFrictionInputText(BlockSurfaceCatalog.formatFriction(next.friction()));
                 frictionInput.setTextColor(COLOR_INPUT_OK);
@@ -633,12 +660,14 @@ public final class BlockSurfaceScreen extends Screen {
 
     private void onFrictionInputChanged(String raw) {
         // EditBox invokes its responder on focus/cursor clicks without changing text; ignore unchanged values.
-        if (syncingControls || raw.equals(lastFrictionInputText))
+        if (syncingControls || raw.equals(lastFrictionInputText)) {
             return;
+        }
         lastFrictionInputText = raw;
         Entry selected = selectedEntry();
-        if (selected == null)
+        if (selected == null) {
             return;
+        }
         var parsed = BlockSurfaceCatalog.parseNumber(raw);
         if (parsed.isEmpty()) {
             frictionInput.setTextColor(COLOR_INPUT_INVALID);
@@ -652,12 +681,14 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void onGripInputChanged(String raw) {
-        if (syncingControls || raw.equals(lastGripInputText))
+        if (syncingControls || raw.equals(lastGripInputText)) {
             return;
+        }
         lastGripInputText = raw;
         Entry selected = selectedEntry();
-        if (selected == null)
+        if (selected == null) {
             return;
+        }
         var parsed = BlockSurfaceCatalog.parseNumber(raw);
         if (parsed.isEmpty()) {
             gripInput.setTextColor(COLOR_INPUT_INVALID);
@@ -672,8 +703,9 @@ public final class BlockSurfaceScreen extends Screen {
 
     private void normalizeNumberInputs() {
         Entry selected = selectedEntry();
-        if (selected == null)
+        if (selected == null) {
             return;
+        }
         Surface current = resolveEntry(selected).surface();
         syncingControls = true;
         try {
@@ -1066,11 +1098,13 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private String ellipsize(String text, int maxWidth) {
-        if (font.width(text) <= maxWidth)
+        if (font.width(text) <= maxWidth) {
             return text;
+        }
         int ellipsisW = font.width("…");
-        if (maxWidth <= ellipsisW)
+        if (maxWidth <= ellipsisW) {
             return "";
+        }
         return font.plainSubstrByWidth(text, maxWidth - ellipsisW) + "…";
     }
 
@@ -1135,8 +1169,9 @@ public final class BlockSurfaceScreen extends Screen {
         @Override
         protected void applyValue() {
             Entry selected = selectedEntry();
-            if (selected == null)
+            if (selected == null) {
                 return;
+            }
             actual = snappedFromSlider();
             Surface current = resolveEntry(selected).surface();
             // Do not overwrite this.value during slider interaction so fractional key increments do not snap back.
@@ -1152,13 +1187,15 @@ public final class BlockSurfaceScreen extends Screen {
         public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
                 Entry selected = selectedEntry();
-                if (selected == null)
+                if (selected == null) {
                     return false;
+                }
                 int dir = keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1;
                 double next = frictionMode ? BlockSurfaceCatalog.stepFriction(actual, dir)
                         : BlockSurfaceCatalog.stepGripSpeed(actual, dir);
-                if (next == actual)
+                if (next == actual) {
                     return true;
+                }
                 setActual(next);
                 Surface current = resolveEntry(selected).surface();
                 if (frictionMode) {

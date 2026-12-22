@@ -18,8 +18,9 @@ class CameraLagTest {
         double[] at = new double[7];
         for (int frame = 1; frame <= fps; frame++) {
             lag.follow(0, path.applyAsDouble((double) frame / fps), 0, omega, 1.0 / fps, Double.POSITIVE_INFINITY);
-            if (frame * 6 % fps == 0)
+            if (frame * 6 % fps == 0) {
                 at[frame * 6 / fps] = lag.y();
+            }
         }
         return at;
     }
@@ -45,8 +46,9 @@ class CameraLagTest {
         assertTrue(at60[2] > .5, "camera barely rose: " + at60[2]);
         for (int fps : new int[]{30, 120, 144, 240}) {
             double[] other = heights(fps, jump, OMEGA);
-            for (int i = 0; i < at60.length; i++)
+            for (int i = 0; i < at60.length; i++) {
                 assertEquals(at60[i], other[i], .005, fps + " FPS at " + i + "/6 s");
+            }
         }
     }
 
@@ -97,8 +99,9 @@ class CameraLagTest {
         for (int frame = 1; frame <= fps * seconds; frame++) {
             double[] to = path.apply((double) frame / fps);
             lag.follow(to[0], to[1], 0, omega, 1.0 / fps, maxLag);
-            if (frame % fps == 0)
+            if (frame % fps == 0) {
                 at[frame / fps] = new double[]{lag.x(), lag.y()};
+            }
         }
         return at;
     }

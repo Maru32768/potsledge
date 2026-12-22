@@ -218,10 +218,12 @@ public final class PotEntity extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (isVehicle() || player.isSecondaryUseActive())
+        if (isVehicle() || player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
-        if (!level().isClientSide && !player.startRiding(this))
+        }
+        if (!level().isClientSide && !player.startRiding(this)) {
             return InteractionResult.FAIL;
+        }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
@@ -250,16 +252,19 @@ public final class PotEntity extends Entity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (isVehicle() || isInvulnerableTo(source) || isRemoved())
+        if (isVehicle() || isInvulnerableTo(source) || isRemoved()) {
             return false;
+        }
         if (!level().isClientSide) {
             boolean creative = source.getEntity() instanceof Player p && p.getAbilities().instabuild;
             if (shake() > 0 || creative || amount >= 6) {
-                if (!creative)
+                if (!creative) {
                     spawnAtLocation(getPickResult());
+                }
                 discard();
-            } else
+            } else {
                 entityData.set(SHAKE, 20);
+            }
         }
         return true;
     }
@@ -308,31 +313,36 @@ public final class PotEntity extends Entity {
             previousAngle = renderAngle;
             previousLength = renderLength;
             previousTilt = renderTilt;
-            if (lerpSteps > 0)
+            if (lerpSteps > 0) {
                 setPos(position().lerp(destination, 1.0 / lerpSteps--));
+            }
             renderAngle = angle();
             renderLength = length();
             renderTilt = tilt();
-            if (tickCount <= 1)
+            if (tickCount <= 1) {
                 snapRenderPose();
+            }
             return;
         }
-        if (shake() > 0)
+        if (shake() > 0) {
             entityData.set(SHAKE, shake() - 1);
+        }
         if (getFirstPassenger() instanceof ServerPlayer player) {
             setDeltaMovement(Vec3.ZERO);
             syncQueue.drainTick(next -> simulate(player, next), gen -> sendCorrection(player, gen));
         } else {
-            if (!isNoGravity())
+            if (!isNoGravity()) {
                 setDeltaMovement(getDeltaMovement().add(0, -.04, 0));
+            }
             move(MoverType.SELF, getDeltaMovement());
             setDeltaMovement(getDeltaMovement().multiply(.9, onGround() ? 0 : .98, .9));
         }
     }
 
     public void accept(ServerPlayer player, int generation, State state) {
-        if (player == getFirstPassenger())
+        if (player == getFirstPassenger()) {
             syncQueue.accept(generation, state, gen -> sendCorrection(player, gen));
+        }
     }
 
     private void sendCorrection(ServerPlayer player, int gen) {
@@ -346,8 +356,9 @@ public final class PotEntity extends Entity {
 
     private boolean simulate(ServerPlayer player, State state) {
         if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
-                || !clearPath(state))
+                || !clearPath(state)) {
             return false;
+        }
         var origin = state.strike() != null && state.strike()
                                                     .matchesPose(planeYaw(), state)
                                                             ? HammerStrike.origin(position(),
@@ -369,13 +380,16 @@ public final class PotEntity extends Entity {
     private boolean clearPath(State state) {
         Vec3 start = position();
         Vec3 end = new Vec3(state.x(), state.y(), state.z());
-        if (bodyBlocked(getBoundingBox().move(end.subtract(start)), .025))
+        if (bodyBlocked(getBoundingBox().move(end.subtract(start)), .025)) {
             return false;
-        if (segmentClear(start, end))
+        }
+        if (segmentClear(start, end)) {
             return true;
+        }
         Vec3 midVerticalFirst = new Vec3(start.x, end.y, start.z);
-        if (segmentClear(start, midVerticalFirst) && segmentClear(midVerticalFirst, end))
+        if (segmentClear(start, midVerticalFirst) && segmentClear(midVerticalFirst, end)) {
             return true;
+        }
         Vec3 midHorizontalFirst = new Vec3(end.x, start.y, end.z);
         return segmentClear(start, midHorizontalFirst) && segmentClear(midHorizontalFirst, end);
     }
@@ -386,8 +400,9 @@ public final class PotEntity extends Entity {
         int steps = Math.max(1, (int) Math.ceil(delta.length() / .45));
         var fromBox = getBoundingBox().move(baseShift);
         for (int i = 1; i <= steps; i++) {
-            if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12))
+            if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12)) {
                 return false;
+            }
         }
         return true;
     }
@@ -418,10 +433,12 @@ public final class PotEntity extends Entity {
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
             if (state.impact() >= STRIKE) {
                 lastStrike = tickCount;
-                if (origin != null)
+                if (origin != null) {
                     HammerStrike.apply(this, driver, state, origin);
-            } else
+                }
+            } else {
                 lastScrape = tickCount;
+            }
             double reach = PotPhysicsState.SHOULDER * Math.sin(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
             headEffect(driver,
@@ -468,10 +485,11 @@ public final class PotEntity extends Entity {
     }
 
     private void sound(Player driver, double x, double y, double z, SoundEvent sound, float volume, float pitch) {
-        if (level().isClientSide)
+        if (level().isClientSide) {
             driverSound.play(x, y, z, sound, volume, pitch);
-        else
+        } else {
             level().playSound(driver, x, y, z, sound, SoundSource.PLAYERS, volume, pitch);
+        }
     }
 
     // Spreads them as the server's particle packet does, so both sides look alike.
@@ -485,8 +503,9 @@ public final class PotEntity extends Entity {
                            double speed) {
         if (level() instanceof ServerLevel server) {
             for (ServerPlayer viewer : server.players()) {
-                if (viewer != driver)
+                if (viewer != driver) {
                     server.sendParticles(viewer, type, false, x, y, z, count, spread, spread, spread, speed);
+                }
             }
             return;
         }

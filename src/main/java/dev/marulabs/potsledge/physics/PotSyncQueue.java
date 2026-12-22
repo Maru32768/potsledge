@@ -25,8 +25,9 @@ public final class PotSyncQueue {
     }
 
     public void accept(int packetGeneration, State state, IntConsumer onReject) {
-        if (packetGeneration != generation)
+        if (packetGeneration != generation) {
             return;
+        }
         if (pending.size() >= MAX_QUEUE) {
             reject(onReject);
             return;

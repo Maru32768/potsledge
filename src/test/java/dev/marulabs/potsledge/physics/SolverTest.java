@@ -23,8 +23,9 @@ class SolverTest {
         double near = t * t * (3 - 2 * t);
         double error = near > 0
                 ? Math.IEEEremainder(Math.atan2(state.targetV, state.targetU) - state.angle, 2 * Math.PI) : 0;
-        if (Math.abs(error) > Math.PI - .1)
+        if (Math.abs(error) > Math.PI - .1) {
             error = Math.copySign(Math.abs(error), -cos);
+        }
         double maxSwing = Math.toRadians(params.swingSpeed());
         double swing = Math.clamp(params.swingGain() * error * Math.min(1, Math.abs(error) / params.swingSoft()),
                                   -maxSwing,

@@ -91,20 +91,23 @@ public final class PhysicsConfigStore {
                              .getAsJsonObject();
         configRules = PhysicsRules.parse(tree);
         own = PhysicsParams.DEFAULT;
-        for (String name : PhysicsRules.OWN)
-            if (PhysicsRules.isNumber(tree.get(name)))
+        for (String name : PhysicsRules.OWN) {
+            if (PhysicsRules.isNumber(tree.get(name))) {
                 own = own.with(name,
                                tree.get(name)
                                    .getAsDouble())
                          .sanitized();
+            }
+        }
         ownChanged = false;
         configTree = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? configRules.toTree() : tree;
     }
 
     // The rest of the file is what a world without settings of its own starts from, so it stays as it was.
     static String configJson() {
-        for (String name : PhysicsRules.OWN)
+        for (String name : PhysicsRules.OWN) {
             configTree.addProperty(name, own.get(name));
+        }
         return PhysicsRules.pretty(configTree);
     }
 
@@ -117,8 +120,9 @@ public final class PhysicsConfigStore {
         canEdit = allowed;
         unanswered.headMap(answered, true)
                   .clear();
-        if (!allowed)
+        if (!allowed) {
             dropEdits();
+        }
         refresh();
     }
 
@@ -142,12 +146,14 @@ public final class PhysicsConfigStore {
 
     private static void apply() {
         var rules = serverRules;
-        for (var patch : unanswered.values())
+        for (var patch : unanswered.values()) {
             rules = rules.patched(patch);
+        }
         rules = rules.patched(unsent);
         var params = rules.params();
-        for (String name : PhysicsRules.OWN)
+        for (String name : PhysicsRules.OWN) {
             params = params.with(name, own.get(name));
+        }
         shown = new PhysicsRules(params, rules.surfaces());
     }
 
@@ -174,10 +180,12 @@ public final class PhysicsConfigStore {
     }
 
     private static void editRow(String blockId, JsonElement row) {
-        if (!canEdit)
+        if (!canEdit) {
             return;
-        if (!(unsent.get(PhysicsRules.SURFACES) instanceof JsonObject))
+        }
+        if (!(unsent.get(PhysicsRules.SURFACES) instanceof JsonObject)) {
             unsent.add(PhysicsRules.SURFACES, new JsonObject());
+        }
         unsent.getAsJsonObject(PhysicsRules.SURFACES)
               .add(blockId, row);
         apply();
@@ -185,8 +193,9 @@ public final class PhysicsConfigStore {
 
     // Sent at once: one patch cannot both reset the table and hold rows edited after it.
     public static void resetSurfaces() {
-        if (!canEdit)
+        if (!canEdit) {
             return;
+        }
         unsent.add(PhysicsRules.SURFACES, JsonNull.INSTANCE);
         apply();
         save();
@@ -194,8 +203,9 @@ public final class PhysicsConfigStore {
 
     // Resetting the physics tuning screen keeps per-block overrides intact; BlockSurfaceScreen resets them separately.
     public static void reset() {
-        for (RecordComponent component : PhysicsParams.class.getRecordComponents())
+        for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
             update(component.getName(), PhysicsParams.DEFAULT.get(component.getName()));
+        }
         save();
     }
 

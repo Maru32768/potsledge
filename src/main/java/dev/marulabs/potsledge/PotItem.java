@@ -43,15 +43,18 @@ public final class PotItem extends Item {
         var pot = new PotEntity(PotSledge.POT, level);
         pot.setPos(pos);
         pot.setPlane(Math.floorMod(Math.round(context.getRotation() / 90) + 3, 4) * 90 - 180);
-        if (!level.noCollision(pot, pot.getBoundingBox()) || pot.bodyBlocked(pot.getBoundingBox(), 0))
+        if (!level.noCollision(pot, pot.getBoundingBox()) || pot.bodyBlocked(pot.getBoundingBox(), 0)) {
             return InteractionResult.FAIL;
+        }
         if (!level.isClientSide) {
             pot.setFinish(PotFinish.of(context.getItemInHand()));
-            if (!level.addFreshEntity(pot))
+            if (!level.addFreshEntity(pot)) {
                 return InteractionResult.FAIL;
-            if (player == null || !player.getAbilities().instabuild)
+            }
+            if (player == null || !player.getAbilities().instabuild) {
                 context.getItemInHand()
                        .shrink(1);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

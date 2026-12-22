@@ -28,8 +28,9 @@ class BlockMaterialsTest {
     }
 
     private static void same(String... paths) {
-        for (String path : paths)
+        for (String path : paths) {
             assertEquals(of(paths[0]), of(path), path);
+        }
     }
 
     @Test
@@ -38,13 +39,15 @@ class BlockMaterialsTest {
         for (var block : BuiltInRegistries.BLOCK) {
             var state = block.defaultBlockState();
             if (state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
-                     .isEmpty())
+                     .isEmpty()) {
                 continue;
+            }
             var surface = BlockMaterials.of(block);
             assertEquals(surface, surface.sanitized());
-            if (surface.equals(Surface.BASE))
+            if (surface.equals(Surface.BASE)) {
                 unknown.add(BuiltInRegistries.BLOCK.getKey(block)
                                                    .getPath());
+            }
         }
         assertEquals(List.of(), unknown);
     }

@@ -13,7 +13,8 @@ abstract class KeyMappingMixin {
     // Vanilla also binds C to saving creative hotbars and dispatches each key to only one mapping.
     @Inject(method = "click", at = @At("HEAD"), cancellable = true)
     private static void turn(InputConstants.Key key, CallbackInfo ci) {
-        if (ClientPotController.queueTurn(key))
+        if (ClientPotController.queueTurn(key)) {
             ci.cancel();
+        }
     }
 }

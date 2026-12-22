@@ -16,8 +16,9 @@ abstract class RecipeHolderMixin {
     // carries just the category. The holder supplies the same ID on datapack load and network decode.
     @ModifyVariable(method = "<init>", at = @At("HEAD"), argsOnly = true)
     private static Recipe<?> potFinish(Recipe<?> recipe, ResourceLocation id, Recipe<?> original) {
-        if (recipe instanceof ArmorDyeRecipe dye && id.equals(PotSledge.id("pot_finish")))
+        if (recipe instanceof ArmorDyeRecipe dye && id.equals(PotSledge.id("pot_finish"))) {
             return new PotFinishRecipe(dye.category(), PotSledge.POT_ITEM);
+        }
         return recipe;
     }
 }

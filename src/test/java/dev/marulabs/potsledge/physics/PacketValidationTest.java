@@ -53,10 +53,12 @@ class PacketValidationTest {
     @Test
     void acceptsALeanOnlyAsFarAsThePotCanLean() {
         float limit = (float) PotPhysicsState.MAX_TILT;
-        for (float tilt : new float[]{limit, -limit, 0})
+        for (float tilt : new float[]{limit, -limit, 0}) {
             assertTrue(valid(new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, tilt)));
-        for (float tilt : new float[]{Math.nextUp(limit), -Math.nextUp(limit), Float.NaN, Float.NEGATIVE_INFINITY})
+        }
+        for (float tilt : new float[]{Math.nextUp(limit), -Math.nextUp(limit), Float.NaN, Float.NEGATIVE_INFINITY}) {
             assertFalse(valid(new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, tilt)));
+        }
     }
 
     // What vanilla does to a pitch on its way to another client: 256ths of a turn, rounded down.
@@ -73,8 +75,9 @@ class PacketValidationTest {
             assertTrue(Math.abs(seen) <= limit, "seen " + seen);
             assertEquals(tilt, seen, step / 2 + 1e-6);
         }
-        for (float upright : new float[]{-.012f, -1e-6f, 0, .012f})
+        for (float upright : new float[]{-.012f, -1e-6f, 0, .012f}) {
             assertEquals(0, PacketValidation.tiltOf(sent(PacketValidation.pitchOf(upright))));
+        }
         assertEquals(-limit, PacketValidation.tiltOf(sent(PacketValidation.pitchOf(-limit))));
         assertEquals(limit, PacketValidation.tiltOf(sent(PacketValidation.pitchOf(limit))));
     }
@@ -84,8 +87,9 @@ class PacketValidationTest {
         var queue = new PotSyncQueue();
         var applied = new ArrayList<Double>();
         var corrections = new AtomicInteger();
-        for (int i = 1; i <= 4; i++)
+        for (int i = 1; i <= 4; i++) {
             queue.accept(0, new State(i, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        }
         queue.drainTick(s -> applied.add(s.x()), g -> corrections.incrementAndGet());
         assertEquals(4, applied.size());
         assertEquals(0, corrections.get());
@@ -110,8 +114,9 @@ class PacketValidationTest {
     void syncQueueRejectsOverflowInsteadOfDroppingMidStreamPacket() {
         var queue = new PotSyncQueue();
         var corrections = new AtomicInteger();
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 9; i++) {
             queue.accept(0, new State(i * .1, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> corrections.incrementAndGet());
+        }
         assertEquals(1, corrections.get());
         assertEquals(1, queue.generation());
     }

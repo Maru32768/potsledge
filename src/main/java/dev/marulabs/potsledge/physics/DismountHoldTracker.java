@@ -5,10 +5,11 @@ public final class DismountHoldTracker {
     private int ticks;
 
     public boolean update(boolean held) {
-        if (!held)
+        if (!held) {
             ticks = 0;
-        else if (ticks <= REQUIRED)
+        } else if (ticks <= REQUIRED) {
             ticks++;
+        }
         return ticks == REQUIRED;
     }
 

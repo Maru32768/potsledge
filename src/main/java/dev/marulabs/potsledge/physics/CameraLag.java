@@ -44,8 +44,9 @@ public final class CameraLag {
     // The spring itself runs free: cutting it short would leave it a speed that depends on how often it was
     // cut and can carry it past the target once that stops.
     public void follow(double x, double y, double z, double omega, double dt, double maxLag) {
-        if (!(dt > 0))
+        if (!(dt > 0)) {
             return;
+        }
         double[] next = {x, y, z};
         double decay = exp(-omega * dt), lag = 0;
         for (int i = 0; i < 3; i++) {
@@ -65,7 +66,8 @@ public final class CameraLag {
             lag += (position[i] - target[i]) * (position[i] - target[i]);
         }
         double scale = lag > maxLag * maxLag ? maxLag / sqrt(lag) : 1;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 3; i++) {
             shown[i] = target[i] + (position[i] - target[i]) * scale;
+        }
     }
 }

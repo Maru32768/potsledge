@@ -37,9 +37,10 @@ public final class PotSledge implements ModInitializer {
                            entries.accept(POT_ITEM);
                            entries.accept(HAMMER);
                        });
-        for (var layout : PotStateSyncC2SPayload.Layout.values())
+        for (var layout : PotStateSyncC2SPayload.Layout.values()) {
             PayloadTypeRegistry.playC2S()
                                .register(layout.type, layout.codec);
+        }
         PayloadTypeRegistry.playC2S()
                            .register(PotDismountC2SPayload.TYPE, PotDismountC2SPayload.CODEC);
         PayloadTypeRegistry.playS2C()
@@ -48,17 +49,20 @@ public final class PotSledge implements ModInitializer {
         ServerPlayNetworking.PlayPayloadHandler<PotStateSyncC2SPayload> sync = (packet, context) -> {
             if (context.player()
                        .getVehicle() instanceof PotEntity pot
-                    && pot.getId() == packet.entityId())
+                    && pot.getId() == packet.entityId()) {
                 pot.accept(context.player(), packet.generation(), packet.state());
+            }
         };
-        for (var layout : PotStateSyncC2SPayload.Layout.values())
+        for (var layout : PotStateSyncC2SPayload.Layout.values()) {
             ServerPlayNetworking.registerGlobalReceiver(layout.type, sync);
+        }
         ServerPlayNetworking.registerGlobalReceiver(PotDismountC2SPayload.TYPE, (packet, context) -> {
             if (context.player()
                        .getVehicle() instanceof PotEntity pot
-                    && pot.getId() == packet.entityId() && pot.getFirstPassenger() == context.player())
+                    && pot.getId() == packet.entityId() && pot.getFirstPassenger() == context.player()) {
                 context.player()
                        .stopRiding();
+            }
         });
     }
 }

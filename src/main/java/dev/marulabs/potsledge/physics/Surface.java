@@ -59,8 +59,9 @@ public record Surface(double friction, double gripSpeed) {
                                          Surface slippery,
                                          Map<String, Surface> surfaces) {
         var explicit = surfaces.get(blockId);
-        if (explicit != null)
+        if (explicit != null) {
             return explicit;
+        }
         return vanillaSlippery ? slippery : plain;
     }
 

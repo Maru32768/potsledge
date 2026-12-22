@@ -122,8 +122,9 @@ public final class PhysicsTuningScreen extends Screen {
 
         blockSurfacesButton = addRenderableWidget(Button.builder(text("tuning.block_surfaces"), b -> {
             PhysicsConfigStore.save();
-            if (minecraft != null)
+            if (minecraft != null) {
                 minecraft.setScreen(new BlockSurfaceScreen(this));
+            }
         })
                                                         .bounds(startBtnX + (btnW + btnGap), btnY, btnW, 20)
                                                         .tooltip(Tooltip.create(text("tuning.block_surfaces.tooltip")))
@@ -131,8 +132,9 @@ public final class PhysicsTuningScreen extends Screen {
 
         addRenderableWidget(Button.builder(text("copy_json"), b -> {
             PhysicsConfigStore.save();
-            if (minecraft != null)
+            if (minecraft != null) {
                 minecraft.keyboardHandler.setClipboard(PhysicsConfigStore.toJson());
+            }
             copiedNotice = true;
         })
                                   .bounds(startBtnX + (btnW + btnGap) * 2, btnY, btnW, 20)
@@ -147,16 +149,18 @@ public final class PhysicsTuningScreen extends Screen {
 
     private void syncFromStore() {
         seenRevision = PhysicsConfigStore.revision();
-        for (ParamSlider slider : sliders)
+        for (ParamSlider slider : sliders) {
             slider.syncFromStore();
+        }
         // Its list needs the blocks around the player and the icons of a loaded world.
         blockSurfacesButton.active = minecraft.level != null;
     }
 
     @Override
     public void tick() {
-        if (seenRevision != PhysicsConfigStore.revision())
+        if (seenRevision != PhysicsConfigStore.revision()) {
             syncFromStore();
+        }
     }
 
     private void applyScrollLayout() {
@@ -216,8 +220,9 @@ public final class PhysicsTuningScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if (!releaseSeen && !ClientPotController.isTuningPhysicalDown())
+        if (!releaseSeen && !ClientPotController.isTuningPhysicalDown()) {
             releaseSeen = true;
+        }
         super.render(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(font, title, width / 2, 10, 0xffffff);
         drawSection(g, text("tuning.own"), 0);
@@ -232,13 +237,14 @@ public final class PhysicsTuningScreen extends Screen {
 
     private void drawSection(GuiGraphics g, Component label, int offset) {
         int y = HEADER_H + offset + 1 - (int) Math.round(scrollOffset);
-        if (y >= HEADER_H - 6 && y < height - FOOTER_H - 8)
+        if (y >= HEADER_H - 6 && y < height - FOOTER_H - 8) {
             g.drawString(font,
                          label,
                          sliders.getFirst()
                                 .getX(),
                          y,
                          0xffb8bcc4);
+        }
     }
 
     private static Component format(Spec spec, double value) {

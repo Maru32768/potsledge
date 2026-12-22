@@ -24,7 +24,8 @@ abstract class HeldItemMixin {
                           MultiBufferSource buffers,
                           int light,
                           CallbackInfo ci) {
-        if (player.getVehicle() instanceof PotEntity)
+        if (player.getVehicle() instanceof PotEntity) {
             ci.cancel();
+        }
     }
 }

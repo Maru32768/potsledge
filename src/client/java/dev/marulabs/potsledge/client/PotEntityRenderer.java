@@ -131,8 +131,9 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         super.render(pot, yaw, partial, pose, buffers, light);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-pot.planeYaw()));
-        if (pot.shake() > 0)
+        if (pot.shake() > 0) {
             pose.mulPose(Axis.ZP.rotation((float) Math.sin(pot.shake() - partial) * pot.shake() * .008f));
+        }
         float tilt = pot.tilt(partial);
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotation(-tilt));
