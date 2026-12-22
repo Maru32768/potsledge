@@ -5,5 +5,8 @@
       "cmd": ["./gradlew", "build", "--no-daemon"]
     }
   ],
-  "audit_paths": ["src/test/**", "build.gradle", "gradle/**", ".jigu/gates.json"]
+  "audit_paths": [
+    "src/test/**", "build.gradle", "gradle/**", ".jigu/gates.json",
+    "settings.gradle", "gradle.properties", "config/eclipse-formatter.xml", "errorprone-checks/**"
+  ]
 }
