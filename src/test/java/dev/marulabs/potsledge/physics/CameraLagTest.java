@@ -1,9 +1,11 @@
 package dev.marulabs.potsledge.physics;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleUnaryOperator;
-import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class CameraLagTest {
     private static final double OMEGA = PhysicsParams.DEFAULT.cameraFollow();
@@ -16,12 +18,14 @@ class CameraLagTest {
         double[] at = new double[7];
         for (int frame = 1; frame <= fps; frame++) {
             lag.follow(0, path.applyAsDouble((double) frame / fps), 0, omega, 1.0 / fps, Double.POSITIVE_INFINITY);
-            if (frame * 6 % fps == 0) at[frame * 6 / fps] = lag.y();
+            if (frame * 6 % fps == 0)
+                at[frame * 6 / fps] = lag.y();
         }
         return at;
     }
 
-    @Test void catchesUpWithOneLongStepWithoutOvershooting() {
+    @Test
+    void catchesUpWithOneLongStepWithoutOvershooting() {
         var lag = new CameraLag();
         lag.snap(0, 0, 0);
         double previous = 0;
@@ -33,18 +37,21 @@ class CameraLagTest {
         assertEquals(5, lag.x(), .05);
     }
 
-    @Test void theFrameRateDoesNotChangeThePath() {
+    @Test
+    void theFrameRateDoesNotChangeThePath() {
         // A jump: up at 13 blocks a second against gravity, landing back on the floor.
         DoubleUnaryOperator jump = t -> Math.max(0, 13 * t - 12 * t * t);
         double[] at60 = heights(60, jump, OMEGA);
         assertTrue(at60[2] > .5, "camera barely rose: " + at60[2]);
         for (int fps : new int[]{30, 120, 144, 240}) {
             double[] other = heights(fps, jump, OMEGA);
-            for (int i = 0; i < at60.length; i++) assertEquals(at60[i], other[i], .005, fps + " FPS at " + i + "/6 s");
+            for (int i = 0; i < at60.length; i++)
+                assertEquals(at60[i], other[i], .005, fps + " FPS at " + i + "/6 s");
         }
     }
 
-    @Test void theTopSettingFixesTheCameraToTheShoulder() {
+    @Test
+    void theTopSettingFixesTheCameraToTheShoulder() {
         var lag = new CameraLag();
         lag.snap(0, 0, 0);
         for (int frame = 1; frame <= 30; frame++) {
@@ -56,7 +63,8 @@ class CameraLagTest {
         }
     }
 
-    @Test void neverTrailsFurtherThanAllowed() {
+    @Test
+    void neverTrailsFurtherThanAllowed() {
         var lag = new CameraLag();
         lag.snap(0, 0, 0);
         for (int frame = 1; frame <= 120; frame++) {
@@ -65,7 +73,8 @@ class CameraLagTest {
         }
     }
 
-    @Test void aJumpOfTheTargetIsEasedOverWithoutOvershooting() {
+    @Test
+    void aJumpOfTheTargetIsEasedOverWithoutOvershooting() {
         var lag = new CameraLag();
         lag.snap(0, 0, 0);
         lag.retarget(1, 0, 0);
@@ -88,12 +97,14 @@ class CameraLagTest {
         for (int frame = 1; frame <= fps * seconds; frame++) {
             double[] to = path.apply((double) frame / fps);
             lag.follow(to[0], to[1], 0, omega, 1.0 / fps, maxLag);
-            if (frame % fps == 0) at[frame / fps] = new double[]{lag.x(), lag.y()};
+            if (frame % fps == 0)
+                at[frame / fps] = new double[]{lag.x(), lag.y()};
         }
         return at;
     }
 
-    @Test void theFrameRateDoesNotChangeAPathThatRunsIntoTheBound() {
+    @Test
+    void theFrameRateDoesNotChangeAPathThatRunsIntoTheBound() {
         // Falling sideways, then straight down once the sideways motion stops after a second.
         DoubleFunction<double[]> fall = t -> new double[]{10 * Math.min(t, 1), -20 * t};
         double maxLag = .45 * 6.5;
@@ -107,7 +118,8 @@ class CameraLagTest {
         }
     }
 
-    @Test void landingAfterAFallAtTheBoundDoesNotSinkBelowTheShoulder() {
+    @Test
+    void landingAfterAFallAtTheBoundDoesNotSinkBelowTheShoulder() {
         // {omega, how far it may trail, falling speed}: a slow camera at the default zoom, and the default
         // camera zoomed all the way in.
         for (double[] fall : new double[][]{{1, .45 * 6.5, 15}, {OMEGA, .45 * 2, 30}}) {
@@ -116,8 +128,8 @@ class CameraLagTest {
             for (int frame = 1; frame <= 60 * 4; frame++) {
                 double t = frame / 60.0, shoulder = -fall[2] * Math.min(t, 1);
                 lag.follow(0, shoulder, 0, fall[0], 1 / 60.0, fall[1]);
-                assertTrue(lag.y() >= shoulder - 1e-9, "omega " + fall[0] + ": " + (shoulder - lag.y())
-                        + " below at " + t + " s");
+                assertTrue(lag.y() >= shoulder - 1e-9,
+                           "omega " + fall[0] + ": " + (shoulder - lag.y()) + " below at " + t + " s");
             }
         }
     }

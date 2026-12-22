@@ -1,16 +1,17 @@
 package dev.marulabs.potsledge.physics;
 
-import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
-import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
+import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SolverTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
@@ -20,17 +21,20 @@ class SolverTest {
         double distance = Math.hypot(state.targetU, state.targetV);
         double t = Math.clamp((distance - .1) / (.4 - .1), 0, 1);
         double near = t * t * (3 - 2 * t);
-        double error = near > 0 ? Math.IEEEremainder(Math.atan2(state.targetV, state.targetU) - state.angle, 2 * Math.PI) : 0;
-        if (Math.abs(error) > Math.PI - .1) error = Math.copySign(Math.abs(error), -cos);
+        double error = near > 0
+                ? Math.IEEEremainder(Math.atan2(state.targetV, state.targetU) - state.angle, 2 * Math.PI) : 0;
+        if (Math.abs(error) > Math.PI - .1)
+            error = Math.copySign(Math.abs(error), -cos);
         double maxSwing = Math.toRadians(params.swingSpeed());
         double swing = Math.clamp(params.swingGain() * error * Math.min(1, Math.abs(error) / params.swingSoft()),
-                -maxSwing, maxSwing) * near;
+                                  -maxSwing,
+                                  maxSwing) * near;
         double facing = 1 - near * (1 - Math.cos(error));
         double reach = distance - length;
         double r = reach / params.extendReach();
         double demand = Math.clamp(r * Math.abs(r), -1, 1);
-        double extend = (facing >= 0 ? demand : -1)
-                * (reach > 0 && facing > 0 ? Math.pow(facing, 8) : facing * facing) * params.extendSpeed();
+        double extend = (facing >= 0 ? demand : -1) * (reach > 0 && facing > 0 ? Math.pow(facing, 8)
+                : facing * facing) * params.extendSpeed();
         double gapX = state.targetU - length * cos, gapY = state.targetV - length * sin;
         double wr = gapX / params.extendReach();
         double wallSpeed = Math.clamp(wr * Math.abs(wr), -1, 1) * params.extendSpeed();
@@ -39,11 +43,21 @@ class SolverTest {
 
         var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), state.shoulderU(), STEP_DT);
         solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
-        solver.place(Solver.HAMMER, state.headU(), state.headV(),
-                state.vu + state.extensionSpeed * cos - state.omega * length * sin,
-                state.vv + state.extensionSpeed * sin + state.omega * length * cos);
-        solver.step(cos, sin, length, swing * length, params.swingForce() * STEP_DT,
-                extend, params.extendForce() * STEP_DT, wallSpeed, wallWeight, params);
+        solver.place(Solver.HAMMER,
+                     state.headU(),
+                     state.headV(),
+                     state.vu + state.extensionSpeed * cos - state.omega * length * sin,
+                     state.vv + state.extensionSpeed * sin + state.omega * length * cos);
+        solver.step(cos,
+                    sin,
+                    length,
+                    swing * length,
+                    params.swingForce() * STEP_DT,
+                    extend,
+                    params.extendForce() * STEP_DT,
+                    wallSpeed,
+                    wallWeight,
+                    params);
         return solver;
     }
 
@@ -62,18 +76,20 @@ class SolverTest {
             double tangent = Math.abs(solver.tangentImpulse[slot]);
             double limit = solver.passing[slot] ? 0 : solver.friction[slot] * normal;
             if (normal <= 1e-10) {
-                assertTrue(tangent <= 1e-8, context + " slot " + slot + " kept tangent " + tangent + " with normal " + normal);
+                assertTrue(tangent <= 1e-8,
+                           context + " slot " + slot + " kept tangent " + tangent + " with normal " + normal);
             }
             assertTrue(tangent <= limit + 1e-6,
-                    context + " slot " + slot + " tangent " + tangent + " exceeded Coulomb limit " + limit
-                            + " (normal=" + normal + ", mu=" + solver.friction[slot] + ")");
+                       context + " slot " + slot + " tangent " + tangent + " exceeded Coulomb limit " + limit
+                               + " (normal=" + normal + ", mu=" + solver.friction[slot] + ")");
         }
     }
 
     // Reproduces the tilted pull where frictionless solving loads the head onto a ledge, while full friction
     // lifts the head off the face: the resolved contact must stay inside its Coulomb cone without collapsing
     // stone friction to zero.
-    @Test void tiltedPullOffALedgeObeysCoulombFrictionWithoutCollapsingToZero() {
+    @Test
+    void tiltedPullOffALedgeObeysCoulombFrictionWithoutCollapsingToZero() {
         double angle = Math.toRadians(20), length = 1.8;
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.setHeadOffset(length * Math.cos(angle), length * Math.sin(angle));
@@ -86,10 +102,10 @@ class SolverTest {
 
         int headFloor = Solver.HAMMER * 4 + 2;
         assertTrue(solver.normalImpulse[headFloor] > .1,
-                "expected settled positive normal load on stone ledge, got " + solver.normalImpulse[headFloor]);
+                   "expected settled positive normal load on stone ledge, got " + solver.normalImpulse[headFloor]);
         assertTrue(Math.abs(solver.tangentImpulse[headFloor]) > .1,
-                "expected stone ledge to keep real friction instead of dropping to zero, got "
-                        + solver.tangentImpulse[headFloor]);
+                   "expected stone ledge to keep real friction instead of dropping to zero, got "
+                           + solver.tangentImpulse[headFloor]);
 
         // Cross-check through the public HammerPhysics contract via total external impulse.
         double[] before = momentum(s, P);
@@ -105,7 +121,8 @@ class SolverTest {
         assertTrue(Math.abs(jx) > .1, "external tangent impulse collapsed to " + jx);
     }
 
-    @Test void diagonalWallBraceAndCornerReleaseObeyCoulombFriction() {
+    @Test
+    void diagonalWallBraceAndCornerReleaseObeyCoulombFriction() {
         var floor = new Box(-50, -1, 50, 0, P.stoneFriction(), P.gripSpeed(), 1);
         var wall = new Box(1.5, 0, 3, 3, P.stoneFriction(), P.gripSpeed(), 2);
         var s = new PotPhysicsState(0, 0, 0, 0);
@@ -129,7 +146,8 @@ class SolverTest {
 
     // Releasing a brushed wall via passing must rebuild remaining friction limits from the frictionless solve,
     // rather than inheriting a limit shrunk while that wall temporarily unloaded the floor.
-    @Test void releasingAPassedWallRestoresFrictionOnRemainingFloor() {
+    @Test
+    void releasingAPassedWallRestoresFrictionOnRemainingFloor() {
         var wall = new Box(1.643125, 3.199, 3, 4, P.stoneFriction(), P.gripSpeed(), 1);
         var floor = new Box(1, 2, 3, 2.92 - .021875, P.stoneFriction(), P.gripSpeed(), 2);
 
@@ -160,8 +178,15 @@ class SolverTest {
 
     // Closing a small floor gap while the head is also on the floor must not lose landing friction to a
     // solver-tolerance overshoot in the sweep.
-    @Test void landingAcrossSubstepGapPhasesKeepsConsistentFriction() {
-        var floor = new Box(-50, -1, 50, 0, AcceptanceTest.MEASURED.stoneFriction(), AcceptanceTest.MEASURED.gripSpeed(), 1);
+    @Test
+    void landingAcrossSubstepGapPhasesKeepsConsistentFriction() {
+        var floor = new Box(-50,
+                            -1,
+                            50,
+                            0,
+                            AcceptanceTest.MEASURED.stoneFriction(),
+                            AcceptanceTest.MEASURED.gripSpeed(),
+                            1);
         double[] coasted = new double[4];
         double[] gaps = {.002, .006, .010, .013};
         for (int i = 0; i < gaps.length; i++) {
@@ -202,8 +227,13 @@ class SolverTest {
         }
         for (int i = 0; i < 6; i++) {
             double left = random.nextDouble(-4, 4), bottom = random.nextDouble(0, 4);
-            boxes.add(new Box(left, bottom, left + random.nextDouble(.2, 2), bottom + random.nextDouble(.2, 2),
-                    random.nextBoolean() ? P.stoneFriction() : .03, P.gripSpeed(), i + 3));
+            boxes.add(new Box(left,
+                              bottom,
+                              left + random.nextDouble(.2, 2),
+                              bottom + random.nextDouble(.2, 2),
+                              random.nextBoolean() ? P.stoneFriction() : .03,
+                              P.gripSpeed(),
+                              i + 3));
         }
         PhysicsParams params = random.nextBoolean() ? P : AcceptanceTest.MEASURED;
         for (int step = 0; step < 32; step++) {

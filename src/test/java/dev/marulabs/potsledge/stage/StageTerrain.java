@@ -7,10 +7,6 @@ import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.Surface;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -20,6 +16,11 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 // What the physics is given for the pot a Stage's datapack summons, as LevelCollisionAdapter gives it to the
 // client: u is measured from where that pot starts or last turned and v is the world's height, so a state from
@@ -32,7 +33,8 @@ public final class StageTerrain implements CollisionWorld {
     private static final String[] FLAT_WORLD = {"minecraft:grass_block", "minecraft:dirt", "minecraft:dirt", "minecraft:bedrock"};
     private static final double HALF = PotPhysicsState.WIDTH * .5, REACH = 4.1;
 
-    private record Cut(AABB whole, Box cut) {}
+    private record Cut(AABB whole, Box cut) {
+    }
 
     private final Map<Long, BlockState> blocks;
     private final BlockState[] ground;
@@ -45,7 +47,10 @@ public final class StageTerrain implements CollisionWorld {
     private int windowU, windowY;
     private List<Box> window;
 
-    private StageTerrain(Map<Long, BlockState> blocks, BlockState[] ground, Stage.Point start, Map<String, BlockState> states) {
+    private StageTerrain(Map<Long, BlockState> blocks,
+                         BlockState[] ground,
+                         Stage.Point start,
+                         Map<String, BlockState> states) {
         this.blocks = blocks;
         this.ground = ground;
         this.start = start;
@@ -57,17 +62,23 @@ public final class StageTerrain implements CollisionWorld {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var states = new HashMap<String, BlockState>();
-        for (String block : stage.legend().values()) states.put(block, state(block));
+        for (String block : stage.legend()
+                                 .values())
+            states.put(block, state(block));
         var blocks = new HashMap<Long, BlockState>();
-        stage.blocks().forEach((at, block) ->
-                blocks.put(BlockPos.asLong(at.get(0), Stage.GROUND + at.get(1), at.get(2)), states.get(block)));
+        stage.blocks()
+             .forEach((at, block) -> blocks.put(BlockPos.asLong(at.get(0), Stage.GROUND + at.get(1), at.get(2)),
+                                                states.get(block)));
         var ground = new BlockState[FLAT_WORLD.length];
-        for (int i = 0; i < ground.length; i++) ground[i] = state(FLAT_WORLD[i]);
+        for (int i = 0; i < ground.length; i++)
+            ground[i] = state(FLAT_WORLD[i]);
         return new StageTerrain(blocks, ground, stage.start(), states);
     }
 
     // The same course for another thread: slice() keeps what it last cut.
-    public StageTerrain again() { return new StageTerrain(blocks, ground, start, states); }
+    public StageTerrain again() {
+        return new StageTerrain(blocks, ground, start, states);
+    }
 
     // The state the client makes for the summoned pot before anyone has moved it.
     public PotPhysicsState start() {
@@ -76,7 +87,8 @@ public final class StageTerrain implements CollisionWorld {
 
     private static BlockState state(String block) {
         try {
-            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), block, false).blockState();
+            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), block, false)
+                                   .blockState();
         } catch (CommandSyntaxException e) {
             throw new IllegalArgumentException(block + ": " + e.getMessage(), e);
         }
@@ -89,7 +101,8 @@ public final class StageTerrain implements CollisionWorld {
     }
 
     // Every box the adapter would give for a shoulder anywhere in the block of the plane that the state's is in.
-    @Override public List<Box> slice(PotPhysicsState state) {
+    @Override
+    public List<Box> slice(PotPhysicsState state) {
         if (!state.plane.equals(plane) || state.originX != originX || state.originZ != originZ) {
             plane = state.plane;
             originX = state.originX;
@@ -101,14 +114,24 @@ public final class StageTerrain implements CollisionWorld {
         if (window == null || u != windowU || y != windowY) {
             double ux = plane.ux(), uz = plane.uz();
             double ex = Math.abs(ux) * REACH + HALF, ez = Math.abs(uz) * REACH + HALF;
-            var bounds = new AABB(originX + Math.min(u * ux, (u + 1) * ux) - ex, y - REACH, originZ + Math.min(u * uz, (u + 1) * uz) - ez,
-                    originX + Math.max(u * ux, (u + 1) * ux) + ex, y + 1 + REACH, originZ + Math.max(u * uz, (u + 1) * uz) + ez);
+            var bounds = new AABB(originX + Math.min(u * ux, (u + 1) * ux) - ex,
+                                  y - REACH,
+                                  originZ + Math.min(u * uz, (u + 1) * uz) - ez,
+                                  originX + Math.max(u * ux, (u + 1) * ux) + ex,
+                                  y + 1 + REACH,
+                                  originZ + Math.max(u * uz, (u + 1) * uz) + ez);
             window = new ArrayList<>();
             // In the order the adapter walks the blocks in, and with its strict test: a box that only touches
             // the plane's slab is not in it.
-            for (var pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX - 1, bounds.minY - 1, bounds.minZ - 1),
-                    BlockPos.containing(bounds.maxX + 1, bounds.maxY + 1, bounds.maxZ + 1)))
-                for (var cut : cuts(pos)) if (bounds.intersects(cut.whole)) window.add(cut.cut);
+            for (var pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX - 1,
+                                                                      bounds.minY - 1,
+                                                                      bounds.minZ - 1),
+                                                  BlockPos.containing(bounds.maxX + 1,
+                                                                      bounds.maxY + 1,
+                                                                      bounds.maxZ + 1)))
+                for (var cut : cuts(pos))
+                    if (bounds.intersects(cut.whole))
+                        window.add(cut.cut);
             windowU = u;
             windowY = y;
         }
@@ -117,23 +140,40 @@ public final class StageTerrain implements CollisionWorld {
 
     private List<Cut> cuts(BlockPos pos) {
         var known = cells.get(pos.asLong());
-        if (known != null) return known;
+        if (known != null)
+            return known;
         var block = blocks.get(pos.asLong());
         int below = Stage.GROUND - 1 - pos.getY();
-        if (block == null && below >= 0 && below < ground.length) block = ground[below];
+        if (block == null && below >= 0 && below < ground.length)
+            block = ground[below];
         List<Cut> cuts = List.of();
         if (block != null && !block.isAir()) {
             var params = PhysicsParams.DEFAULT;
             // As LevelCollisionAdapter picks it.
-            var surface = Surface.resolve(BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString(),
-                    block.getBlock().getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
-                    BlockMaterials.of(block.getBlock()), params, Surface.DEFAULTS).surface();
+            var surface = Surface.resolve(BuiltInRegistries.BLOCK.getKey(block.getBlock())
+                                                                 .toString(),
+                                          block.getBlock()
+                                               .getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
+                                          BlockMaterials.of(block.getBlock()),
+                                          params,
+                                          Surface.DEFAULTS)
+                                 .surface();
             cuts = new ArrayList<>();
-            for (var local : block.getCollisionShape(EmptyBlockGetter.INSTANCE, pos).toAabbs()) {
+            for (var local : block.getCollisionShape(EmptyBlockGetter.INSTANCE, pos)
+                                  .toAabbs()) {
                 var box = local.move(pos);
-                var cut = plane.sliceAabb(box.minX - originX, box.maxX - originX, box.minZ - originZ, box.maxZ - originZ,
-                        box.minY, box.maxY, HALF, surface.friction(), surface.gripSpeed(), Block.getId(block));
-                if (cut != null) cuts.add(new Cut(box, cut));
+                var cut = plane.sliceAabb(box.minX - originX,
+                                          box.maxX - originX,
+                                          box.minZ - originZ,
+                                          box.maxZ - originZ,
+                                          box.minY,
+                                          box.maxY,
+                                          HALF,
+                                          surface.friction(),
+                                          surface.gripSpeed(),
+                                          Block.getId(block));
+                if (cut != null)
+                    cuts.add(new Cut(box, cut));
             }
         }
         cells.put(pos.asLong(), cuts);

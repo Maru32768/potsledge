@@ -1,24 +1,29 @@
 package dev.marulabs.potsledge.physics;
 
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 
 final class Sweep {
     static final double SKIN = 1e-4;
 
-    record Hit(double time, int nx, int ny, double friction) {}
-    record Contact(int nx, int ny, double friction, double depth) {}
+    record Hit(double time, int nx, int ny, double friction) {
+    }
+
+    record Contact(int nx, int ny, double friction, double depth) {
+    }
 
     static List<Contact> contacts(List<Box> terrain, double x, double y, double w, double h) {
         var list = new ArrayList<Contact>(4);
         for (Box b : terrain) {
             double ox = Math.min(x + w, b.right()) - Math.max(x - w, b.left());
             double oy = Math.min(y + h, b.top()) - Math.max(y - h, b.bottom());
-            if (ox < -SKIN || oy < -SKIN) continue;
-            if (ox <= 2 * SKIN && oy <= 2 * SKIN) continue;
+            if (ox < -SKIN || oy < -SKIN)
+                continue;
+            if (ox <= 2 * SKIN && oy <= 2 * SKIN)
+                continue;
             double dLeft = (x + w) - b.left();
             double dRight = b.right() - (x - w);
             double dBottom = (y + h) - b.bottom();
@@ -61,18 +66,22 @@ final class Sweep {
                 }
                 continue;
             }
-            if (left > Math.max(0, dx) || right < Math.min(0, dx)
-                    || bottom > Math.max(0, dy) || top < Math.min(0, dy)) continue;
+            if (left > Math.max(0, dx) || right < Math.min(0, dx) || bottom > Math.max(0, dy) || top < Math.min(0, dy))
+                continue;
             boolean zx = Math.abs(dx) < 1e-9, zy = Math.abs(dy) < 1e-9;
-            if ((zx && (left >= -1e-7 || right <= 1e-7)) || (zy && (bottom >= -1e-7 || top <= 1e-7))) continue;
+            if ((zx && (left >= -1e-7 || right <= 1e-7)) || (zy && (bottom >= -1e-7 || top <= 1e-7)))
+                continue;
             double tx = zx ? Double.NEGATIVE_INFINITY : (dx > 0 ? left : right) / dx;
             double ty = zy ? Double.NEGATIVE_INFINITY : (dy > 0 ? bottom : top) / dy;
             double time = Math.max(tx, ty);
-            if (time == Double.NEGATIVE_INFINITY || time < -SKIN || time > 1 || (hit != null && time >= hit.time)) continue;
-            if ((!zx && time >= (dx > 0 ? right : left) / dx)
-                    || (!zy && time >= (dy > 0 ? top : bottom) / dy)) continue;
-            hit = new Hit(Math.max(0, time), tx > ty ? (dx > 0 ? -1 : 1) : 0,
-                    tx > ty ? 0 : (dy > 0 ? -1 : 1), b.friction());
+            if (time == Double.NEGATIVE_INFINITY || time < -SKIN || time > 1 || (hit != null && time >= hit.time))
+                continue;
+            if ((!zx && time >= (dx > 0 ? right : left) / dx) || (!zy && time >= (dy > 0 ? top : bottom) / dy))
+                continue;
+            hit = new Hit(Math.max(0, time),
+                          tx > ty ? (dx > 0 ? -1 : 1) : 0,
+                          tx > ty ? 0 : (dy > 0 ? -1 : 1),
+                          b.friction());
         }
         return hit;
     }

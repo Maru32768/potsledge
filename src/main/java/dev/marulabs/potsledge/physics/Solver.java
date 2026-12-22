@@ -2,8 +2,10 @@ package dev.marulabs.potsledge.physics;
 
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
+
 import java.util.Arrays;
 import java.util.List;
+
 import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
 import static java.lang.Double.NEGATIVE_INFINITY;
 import static java.lang.Double.POSITIVE_INFINITY;
@@ -32,9 +34,7 @@ final class Solver {
     private static final double WALL_PUSH_TIME = .075;
 
     // {left, bottom, right, top} of every shape, relative to its mass's position.
-    private static final double[][][] SHAPES = {
-            {{-WIDTH / 2, 0, WIDTH / 2, HEIGHT}, {-TORSO_WIDTH / 2, HEIGHT, TORSO_WIDTH / 2, TORSO_TOP}},
-            {{-HEAD, -HEAD, HEAD, HEAD}}};
+    private static final double[][][] SHAPES = {{{-WIDTH / 2, 0, WIDTH / 2, HEIGHT}, {-TORSO_WIDTH / 2, HEIGHT, TORSO_WIDTH / 2, TORSO_TOP}}, {{-HEAD, -HEAD, HEAD, HEAD}}};
     // A contact slot is mass * 4 + the direction the terrain pushes in.
     private static final int[] NORMAL_X = {1, -1, 0, 0}, NORMAL_Y = {0, 0, 1, -1};
     private static final int FLOOR = 2;
@@ -73,8 +73,8 @@ final class Solver {
         // A push on the head pivots the shaft about the hammer's mass, which is why it moves the body the
         // other way until a motor or a limit locks the two together.
         double across = -(1 - balance) / (bodyMass * balance);
-        inverse = new double[][]{{1 / bodyMass, across},
-                {across, 1 / (balance * balance) + (1 - balance) * (1 - balance) / (bodyMass * balance * balance)}};
+        inverse = new double[][]{{1 / bodyMass, across}, {across, 1 / (balance * balance)
+                + (1 - balance) * (1 - balance) / (bodyMass * balance * balance)}};
         pairMass = 1 / (inverse[BODY][BODY] - 2 * across + inverse[HAMMER][HAMMER]);
         headShare = (bodyMass + 1 - balance) / (bodyMass + 1);
     }
@@ -88,8 +88,16 @@ final class Solver {
 
     // (cos, sin) is the shaft's direction from the shoulder. The motors aim for swingSpeed across the shaft
     // and extendSpeed along it, each with at most the given impulse.
-    Impact step(double cos, double sin, double length, double swingSpeed, double swingImpulse,
-                double extendSpeed, double extendImpulse, double wallSpeed, double wallWeight, PhysicsParams params) {
+    Impact step(double cos,
+                double sin,
+                double length,
+                double swingSpeed,
+                double swingImpulse,
+                double extendSpeed,
+                double extendImpulse,
+                double wallSpeed,
+                double wallWeight,
+                PhysicsParams params) {
         double approachX = vx[HAMMER], approachY = vy[HAMMER], bodyX = vx[BODY], bodyY = vy[BODY];
         double[] startX = px.clone(), startY = py.clone();
         double startOutside = outsideTravel();
@@ -127,8 +135,11 @@ final class Solver {
                         + pair(1, cos, sin, extendSpeed, -extendImpulse, extendImpulse, motorResponse)
                         + pair(2, cos, sin, shortest, 0, POSITIVE_INFINITY, 1)
                         + pair(3, cos, sin, longest, NEGATIVE_INFINITY, 0, 1);
-                for (int slot = 0; slot < 8; slot++) if (gap[slot] < POSITIVE_INFINITY) moved += contact(slot);
-                if (moved < SETTLED) break;
+                for (int slot = 0; slot < 8; slot++)
+                    if (gap[slot] < POSITIVE_INFINITY)
+                        moved += contact(slot);
+                if (moved < SETTLED)
+                    break;
             }
             if (withFriction) {
                 boolean retry = false;
@@ -139,7 +150,8 @@ final class Solver {
                         if (slip > cap + SETTLED) {
                             narrowing[slot] = true;
                             gripHigh[slot] = min(gripHigh[slot], grip[slot]);
-                            if (gripLow[slot] > cap) gripLow[slot] = cap;
+                            if (gripLow[slot] > cap)
+                                gripLow[slot] = cap;
                             grip[slot] = .5 * (gripLow[slot] + gripHigh[slot]);
                             retry = true;
                         } else if (narrowing[slot]) {
@@ -166,7 +178,8 @@ final class Solver {
                         double cap = passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
                         if (abs(tangentImpulse[slot]) > cap + SETTLED) {
                             double next = frictionPasses == MAX_FRICTION_PASSES ? min(gripLow[slot], cap) : 0;
-                            if (next >= grip[slot] - SETTLED) next = 0;
+                            if (next >= grip[slot] - SETTLED)
+                                next = 0;
                             grip[slot] = gripLow[slot] = gripHigh[slot] = next;
                             narrowing[slot] = false;
                             retry = true;
@@ -189,13 +202,14 @@ final class Solver {
                     // push the arms carry the hammer's weight, so wall grip cannot change the floor load.
                     double hold = balance * params.gravity() * keep * WALL_PUSH_TIME / bodyMass;
                     double limit = min(pushLimit(sin, cos, hold, params.swingForce()),
-                            pushLimit(cos, sin, hold, params.extendForce()));
+                                       pushLimit(cos, sin, hold, params.extendForce()));
                     double speed = -bodyX * keep;
                     double push = clamp(wallSpeed, speed - limit, speed + limit);
                     swingSpeed += wallWeight * (cos * hold - sin * push - swingSpeed);
                     extendSpeed += wallWeight * (sin * hold + cos * push - extendSpeed);
                     // With no motion along the wall, even a tiny grip impulse can change when the head lets go.
-                    if (wallWeight == 1 && abs(approachY) <= TOUCH) friction[wall] = 0;
+                    if (wallWeight == 1 && abs(approachY) <= TOUCH)
+                        friction[wall] = 0;
                 }
                 Arrays.fill(grip, 0);
                 withFriction = false;
@@ -218,7 +232,8 @@ final class Solver {
             // by pass can flip for ever and leave the motors loaded against a contact that is gone.
             boolean released = false;
             for (int slot = 0; slot < 8; slot++) {
-                if (passing[slot] || normalImpulse[slot] <= 0) continue;
+                if (passing[slot] || normalImpulse[slot] <= 0)
+                    continue;
                 int mass = slot >> 2;
                 double along = (NORMAL_X[slot & 3] != 0 ? vy[mass] : vx[mass]) * dt;
                 passing[slot] = along > clearAhead[slot] || -along > clearBack[slot];
@@ -236,7 +251,8 @@ final class Solver {
         double hit = 0, scrape = 0, pot = 0;
         int strikeBlock = 0, scrapeBlock = 0;
         for (int slot = 0; slot < 8; slot++) {
-            if (normalImpulse[slot] <= 0) continue;
+            if (normalImpulse[slot] <= 0)
+                continue;
             held[slot >> 2] = true;
             int nx = NORMAL_X[slot & 3], ny = NORMAL_Y[slot & 3];
             if (slot >> 2 != HAMMER) {
@@ -282,7 +298,8 @@ final class Solver {
             int slotY = mass * 4 + (wantY < 0 ? FLOOR : 3);
             if (freeY != wantY && !(normalImpulse[slotY] > 0 && abs(freeY - wantY) <= TOUCH)) {
                 double speed = abs(vy[mass]);
-                if (mass == BODY) pot = max(pot, speed);
+                if (mass == BODY)
+                    pot = max(pot, speed);
                 else if (speed > hit) {
                     hit = speed;
                     strikeBlock = blockY;
@@ -292,7 +309,8 @@ final class Solver {
             int slotX = mass * 4 + (wantX < 0 ? 0 : 1);
             if (freeX != wantX && !(normalImpulse[slotX] > 0 && abs(freeX - wantX) <= TOUCH)) {
                 double speed = abs(vx[mass]);
-                if (mass == BODY) pot = max(pot, speed);
+                if (mass == BODY)
+                    pot = max(pot, speed);
                 else if (speed > hit) {
                     hit = speed;
                     strikeBlock = blockX;
@@ -317,13 +335,13 @@ final class Solver {
         }
         // Moving a pressed mass back onto its arc can lift weight that no speed paid for, which is the one
         // way a substep could add energy. The speeds give that much back.
-        double lifted = params.gravity()
-                * ((bodyMass + 1 - balance) * (py[BODY] - bodyWas) + balance * (py[HAMMER] - headWas));
+        double lifted = params.gravity() * ((bodyMass + 1 - balance) * (py[BODY] - bodyWas)
+                + balance * (py[HAMMER] - headWas));
         if (lifted > 0) {
             double hammerX = (1 - balance) * vx[BODY] + balance * vx[HAMMER];
             double hammerY = (1 - balance) * vy[BODY] + balance * vy[HAMMER];
-            double kinetic = .5 * (bodyMass * (vx[BODY] * vx[BODY] + vy[BODY] * vy[BODY])
-                    + hammerX * hammerX + hammerY * hammerY);
+            double kinetic = .5 * (bodyMass * (vx[BODY] * vx[BODY] + vy[BODY] * vy[BODY]) + hammerX * hammerX
+                    + hammerY * hammerY);
             double kept = sqrt(max(0, 1 - lifted / kinetic));
             for (int mass = BODY; mass <= HAMMER; mass++) {
                 vx[mass] *= kept;
@@ -333,8 +351,11 @@ final class Solver {
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
         support();
-        return new Impact((float) min(160, hit), (float) min(160, scrape), strikeBlock, scrapeBlock,
-                (float) min(160, pot));
+        return new Impact((float) min(160, hit),
+                          (float) min(160, scrape),
+                          strikeBlock,
+                          scrapeBlock,
+                          (float) min(160, pot));
     }
 
     // Clipping the two motors independently would turn excess horizontal force into vertical motion.
@@ -363,12 +384,14 @@ final class Solver {
         double low = POSITIVE_INFINITY, high = NEGATIVE_INFINITY;
         for (Box box : terrain) {
             // The solve snaps the bottom exactly onto the face it rests on.
-            if (abs(box.top() - py[BODY]) > 1e-6 || max(left - box.right(), box.left() - right) >= -TOUCH) continue;
+            if (abs(box.top() - py[BODY]) > 1e-6 || max(left - box.right(), box.left() - right) >= -TOUCH)
+                continue;
             low = min(low, max(left, box.left()));
             high = max(high, min(right, box.right()));
         }
         // Faces on both sides of the middle carry it between them, so only the outermost ends count.
-        if (low <= high) overhang = px[BODY] - clamp(px[BODY], low, high);
+        if (low <= high)
+            overhang = px[BODY] - clamp(px[BODY], low, high);
     }
 
     // Finds, for each direction, the nearest face that this mass's shapes already overlap side-on. A block
@@ -382,7 +405,8 @@ final class Solver {
                 double fromLeft = left - box.right(), fromRight = box.left() - right;
                 double fromBelow = bottom - box.top(), fromAbove = box.bottom() - top;
                 double gapX = max(fromLeft, fromRight), gapY = max(fromBelow, fromAbove);
-                if (gapX >= -TOUCH && gapY >= -TOUCH) continue;
+                if (gapX >= -TOUCH && gapY >= -TOUCH)
+                    continue;
                 boolean vertical = gapX < -TOUCH && (gapY >= -TOUCH || gapY >= gapX);
                 int direction = vertical ? (fromBelow >= fromAbove ? FLOOR : 3) : (fromLeft >= fromRight ? 0 : 1);
                 int slot = mass * 4 + direction;
@@ -399,7 +423,8 @@ final class Solver {
                 }
                 double back = vertical ? right - box.left() : top - box.bottom();
                 double ahead = vertical ? box.right() - left : box.top() - bottom;
-                if (distance < -TOUCH) depth[slot] = max(depth[slot], -distance);
+                if (distance < -TOUCH)
+                    depth[slot] = max(depth[slot], -distance);
                 distance = max(distance, 0);
                 if (distance < gap[slot] - TOUCH) {
                     friction[slot] = rub;
@@ -408,7 +433,8 @@ final class Solver {
                     clearAhead[slot] = ahead;
                 } else if (distance <= gap[slot] + TOUCH) {
                     // Blocks at the same distance are one face, as long as the longest of them.
-                    if (rub > friction[slot]) block[slot] = box.block();
+                    if (rub > friction[slot])
+                        block[slot] = box.block();
                     friction[slot] = max(friction[slot], rub);
                     clearBack[slot] = max(clearBack[slot], back);
                     clearAhead[slot] = max(clearAhead[slot], ahead);
@@ -480,7 +506,8 @@ final class Solver {
                 double boxLow = vertical ? box.bottom() : box.left(), boxHigh = vertical ? box.top() : box.right();
                 double beside = vertical ? max(left - box.right(), box.left() - right)
                         : max(bottom - box.top(), box.bottom() - top);
-                if (beside >= -TOUCH) continue;
+                if (beside >= -TOUCH)
+                    continue;
                 double limit = move > 0 && high <= boxLow + TOUCH ? max(0, boxLow - high)
                         : move < 0 && low >= boxHigh - TOUCH ? min(0, boxHigh - low) : move;
                 if (abs(limit) < abs(move)) {
@@ -501,7 +528,8 @@ final class Solver {
         for (int attempt = 0; attempt < 7; attempt++) {
             double x = px[HAMMER] - px[BODY] - shoulderX, y = py[HAMMER] - py[BODY] - SHOULDER, length = hypot(x, y);
             double target = clamp(length, MIN, MAX);
-            if (abs(length - target) < 1e-12) return;
+            if (abs(length - target) < 1e-12)
+                return;
             if (attempt < 3) {
                 // Along the shaft: by the preferred split, then whatever terrain blocked by the head alone,
                 // then by the body alone.
@@ -517,14 +545,18 @@ final class Solver {
                 boolean vertical = attempt < 5;
                 double along = vertical ? y : x, across = vertical ? x : y;
                 double fitted = copySign(sqrt(max(0, target * target - across * across)), along) - along;
-                if (attempt % 2 == 1) slide(HAMMER, vertical, fitted);
-                else slide(BODY, vertical, -fitted);
+                if (attempt % 2 == 1)
+                    slide(HAMMER, vertical, fitted);
+                else
+                    slide(BODY, vertical, -fitted);
             }
         }
     }
 
     private void slide(int mass, boolean vertical, double move) {
-        if (vertical) py[mass] += sweep(mass, move, true);
-        else px[mass] += sweep(mass, move, false);
+        if (vertical)
+            py[mass] += sweep(mass, move, true);
+        else
+            px[mass] += sweep(mass, move, false);
     }
 }

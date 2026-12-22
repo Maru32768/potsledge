@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class EntityMixin {
     @Inject(method = "isInWall", at = @At("HEAD"), cancellable = true)
     private void checkPotWallCollision(CallbackInfoReturnable<Boolean> result) {
-        if (((Entity) (Object) this).getVehicle() instanceof PotEntity pot) result.setReturnValue(pot.isInWall());
+        if (((Entity) (Object) this).getVehicle() instanceof PotEntity pot)
+            result.setReturnValue(pot.isInWall());
     }
 }

@@ -1,23 +1,32 @@
 package dev.marulabs.potsledge.physics;
 
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
 import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
 import static org.junit.jupiter.api.Assertions.*;
-import dev.marulabs.potsledge.physics.CollisionWorld.Box;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 // The behaviour docs/physics-spec.md requires, checked only through the public contract.
 class AcceptanceTest {
     // The reference measurements are reproduced at these values; DEFAULT is tuned for play away from them.
     static final PhysicsParams MEASURED = PhysicsParams.DEFAULT.with("mouseSensitivity", 1.5)
-            .with("stoneFriction", .8).with("potGrip", 1).with("headGrip", 10).with("gripSpeed", 4)
-            .with("gravity", 24).with("swingSpeed", 880).with("swingGain", 60).with("swingForce", 225);
+                                                               .with("stoneFriction", .8)
+                                                               .with("potGrip", 1)
+                                                               .with("headGrip", 10)
+                                                               .with("gripSpeed", 4)
+                                                               .with("gravity", 24)
+                                                               .with("swingSpeed", 880)
+                                                               .with("swingGain", 60)
+                                                               .with("swingForce", 225);
     private static final PhysicsParams P = MEASURED;
 
     // Terrain at the measured calibration's grip speed.
     private static Box box(double left, double bottom, double right, double top, double friction) {
         return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
     }
+
     // The mouse sensitivity the reference recordings were taken at.
     private static final PhysicsParams RECORDED = P.with("mouseSensitivity", 1.926);
     private static final double GRIP = P.stoneFriction();
@@ -32,14 +41,21 @@ class AcceptanceTest {
     }
 
     private static void idle(PotPhysicsState st, double seconds, List<Box> terrain, PhysicsParams p) {
-        for (int i = 0; i < steps(seconds); i++) HammerPhysics.substep(st, terrain, 0, 0, p);
+        for (int i = 0; i < steps(seconds); i++)
+            HammerPhysics.substep(st, terrain, 0, 0, p);
     }
 
     // Raw mouse counts spread evenly over the stroke (screen up is +V), then no input.
-    private static void stroke(PotPhysicsState st, double countsU, double countsV, double seconds,
-                               double thenSeconds, List<Box> terrain, PhysicsParams p) {
+    private static void stroke(PotPhysicsState st,
+                               double countsU,
+                               double countsV,
+                               double seconds,
+                               double thenSeconds,
+                               List<Box> terrain,
+                               PhysicsParams p) {
         int moving = steps(seconds);
-        for (int i = 0; i < moving; i++) HammerPhysics.substep(st, terrain, countsU / moving, countsV / moving, p);
+        for (int i = 0; i < moving; i++)
+            HammerPhysics.substep(st, terrain, countsU / moving, countsV / moving, p);
         idle(st, thenSeconds, terrain, p);
     }
 
@@ -65,16 +81,18 @@ class AcceptanceTest {
         }
     }
 
-    @Test void quickSidewaysFlickExtendsTheHammerOnTheFarSide() {
+    @Test
+    void quickSidewaysFlickExtendsTheHammerOnTheFarSide() {
         s.setHeadOffset(1.0, 1.0);
         s.aim(1.0, 1.0);
         idle(s, .5, List.of(STONE), RECORDED);
         stroke(s, -900, 0, .12, .28, List.of(STONE), RECORDED);
         assertTrue(Math.cos(s.angle) < -.95 && s.length > .95 * PotPhysicsState.MAX,
-                "angle=" + Math.toDegrees(s.angle) + " length=" + s.length);
+                   "angle=" + Math.toDegrees(s.angle) + " length=" + s.length);
     }
 
-    @Test void slowSidewaysStrokeDoesNotSwingAcross() {
+    @Test
+    void slowSidewaysStrokeDoesNotSwingAcross() {
         s.setHeadOffset(2.3, 0);
         s.aim(2.3, 0);
         idle(s, .5, List.of(STONE), RECORDED);
@@ -82,7 +100,8 @@ class AcceptanceTest {
         assertTrue(Math.cos(s.angle) > .9, "swung across to angle=" + Math.toDegrees(s.angle));
     }
 
-    @Test void raisingTheMouseLiftsARestingHammer() {
+    @Test
+    void raisingTheMouseLiftsARestingHammer() {
         s.setHeadOffset(1.3, HEAD_ON_FLOOR);
         s.aim(1.3, HEAD_ON_FLOOR);
         idle(s, .5, List.of(STONE), RECORDED);
@@ -91,7 +110,8 @@ class AcceptanceTest {
         assertTrue(deg > 15 && deg < 60, "angle=" + deg);
     }
 
-    @Test void swingingUnderThePotOnFlatGroundBarelyMovesIt() {
+    @Test
+    void swingingUnderThePotOnFlatGroundBarelyMovesIt() {
         s.setHeadOffset(-2.3, 0);
         s.aim(-2.3, 0);
         idle(s, .5, List.of(STONE), RECORDED);
@@ -102,7 +122,7 @@ class AcceptanceTest {
             peak = Math.max(peak, s.v);
             if (i == steps(.45)) {
                 assertTrue(Math.cos(s.angle) > .95 && s.length > 2.15,
-                        "at 0.45 s angle=" + Math.toDegrees(s.angle) + " length=" + s.length);
+                           "at 0.45 s angle=" + Math.toDegrees(s.angle) + " length=" + s.length);
             }
         }
         assertTrue(Math.abs(s.u - startU) < .5 && peak < .3, "pot moved by " + (s.u - startU) + ", rose to " + peak);
@@ -116,11 +136,13 @@ class AcceptanceTest {
         return st.u - from;
     }
 
-    @Test void quickRowingStrokeVaultsThePotOverTheHead() {
+    @Test
+    void quickRowingStrokeVaultsThePotOverTheHead() {
         assertEquals(2.5, rowStroke(400, .1), .36);
     }
 
-    @Test void fasterRowingStrokeCarriesThePotLessFar() {
+    @Test
+    void fasterRowingStrokeCarriesThePotLessFar() {
         double[] counts = {400, 500, 600, 720, 800};
         double before = Double.POSITIVE_INFINITY;
         for (double c : counts) {
@@ -130,14 +152,16 @@ class AcceptanceTest {
         }
     }
 
-    @Test void rowingFlickTooFastToGripLeavesThePotBehind() {
+    @Test
+    void rowingFlickTooFastToGripLeavesThePotBehind() {
         var st = resting(1.27, HEAD_ON_FLOOR);
         stroke(st, -800, 0, .1, 1.6, List.of(STONE), RECORDED);
-        assertTrue(Math.abs(st.u) < 1 && Math.cos(st.angle) < -.9, "pot at u=" + st.u + ", hammer at "
-                + Math.toDegrees(st.angle));
+        assertTrue(Math.abs(st.u) < 1 && Math.cos(st.angle) < -.9,
+                   "pot at u=" + st.u + ", hammer at " + Math.toDegrees(st.angle));
     }
 
-    @Test void pullingUpOntoAStepLandsNearItsEdge() {
+    @Test
+    void pullingUpOntoAStepLandsNearItsEdge() {
         double fastest = 0;
         double[][] targets = {{.5, 3.6}, {2.0, 2.6}, {2.0, 2.0}, {2.2, .2}};
         for (double[] target : targets) {
@@ -156,12 +180,14 @@ class AcceptanceTest {
         assertTrue(s.u < 5 && fastest < 12, "landed at u=" + s.u + " after moving at up to " + fastest + " blocks/s");
     }
 
-    @Test void quickDownwardPushLaunchesHigh() {
+    @Test
+    void quickDownwardPushLaunchesHigh() {
         double peak = mousePush(-533, .0625);
         assertTrue(peak > 3.5, "quick push peak " + peak);
     }
 
-    @Test void sensitivityMultipliesRawCounts() {
+    @Test
+    void sensitivityMultipliesRawCounts() {
         var doubled = new PotPhysicsState(0, 0, 0, 0);
         var plain = new PotPhysicsState(0, 0, 0, 0);
         for (var st : List.of(doubled, plain)) {
@@ -178,7 +204,8 @@ class AcceptanceTest {
         assertEquals(plain.length, doubled.length, 1e-9);
     }
 
-    @Test void fasterFlickLaunchesHigherForTheSameMouseTravel() {
+    @Test
+    void fasterFlickLaunchesHigherForTheSameMouseTravel() {
         double slow = mousePush(-533, .375), fast = mousePush(-533, .0625);
         assertTrue(fast > slow + .3, "fast flick peak " + fast + " vs slow push " + slow);
     }
@@ -196,29 +223,41 @@ class AcceptanceTest {
         return peak;
     }
 
-    @Test void frameRateDoesNotChangeTheOutcome() {
+    @Test
+    void frameRateDoesNotChangeTheOutcome() {
         for (double[] push : new double[][]{{5333, .15, .6}, {2160, .3, 1}}) {
             double at60 = gestureAt(60, push[0], push[1], push[2]);
             for (int fps : new int[]{30, 120, 144, 240}) {
-                assertEquals(at60, gestureAt(fps, push[0], push[1], push[2]), Math.max(.1, Math.abs(at60) * .08),
-                        "diverged at " + fps + " FPS for " + push[0] + " counts/s");
+                assertEquals(at60,
+                             gestureAt(fps, push[0], push[1], push[2]),
+                             Math.max(.1, Math.abs(at60) * .08),
+                             "diverged at " + fps + " FPS for " + push[0] + " counts/s");
             }
         }
     }
 
-    @Test void frameRateDoesNotChangeARowAlongTheFloor() {
+    @Test
+    void frameRateDoesNotChangeARowAlongTheFloor() {
         for (double counts : new double[]{400, 600, 720, 800}) {
             double at60 = rowAt(60, counts);
             for (int fps : new int[]{30, 120, 144, 240}) {
-                assertEquals(at60, rowAt(fps, counts), Math.max(.1, Math.abs(at60) * .08),
-                        "diverged at " + fps + " FPS for " + counts + " counts");
+                assertEquals(at60,
+                             rowAt(fps, counts),
+                             Math.max(.1, Math.abs(at60) * .08),
+                             "diverged at " + fps + " FPS for " + counts + " counts");
             }
         }
     }
 
     // Mirrors the client: each frame's counts are spread evenly over the substeps that frame runs.
-    private static void playAtFrameRate(PotPhysicsState st, int fps, double countsPerSecondU, double countsPerSecondV,
-                                        double pushSeconds, double seconds, PhysicsParams p, Runnable eachStep) {
+    private static void playAtFrameRate(PotPhysicsState st,
+                                        int fps,
+                                        double countsPerSecondU,
+                                        double countsPerSecondV,
+                                        double pushSeconds,
+                                        double seconds,
+                                        PhysicsParams p,
+                                        Runnable eachStep) {
         double frameDt = 1.0 / fps, acc = 0;
         for (int f = 0; f < Math.round(seconds * fps); f++) {
             double share = f < pushSeconds * fps ? frameDt : 0;
@@ -226,7 +265,11 @@ class AcceptanceTest {
             int n = (int) (acc / STEP_DT);
             for (int i = 0; i < n; i++) {
                 acc -= STEP_DT;
-                HammerPhysics.substep(st, List.of(STONE), countsPerSecondU * share / n, countsPerSecondV * share / n, p);
+                HammerPhysics.substep(st,
+                                      List.of(STONE),
+                                      countsPerSecondU * share / n,
+                                      countsPerSecondV * share / n,
+                                      p);
                 eachStep.run();
             }
         }
@@ -245,22 +288,26 @@ class AcceptanceTest {
     private static double rowAt(int fps, double counts) {
         var st = resting(1.27, HEAD_ON_FLOOR);
         double from = st.u;
-        playAtFrameRate(st, fps, -counts / .1, 0, .1, 1.7, RECORDED, () -> { });
+        playAtFrameRate(st, fps, -counts / .1, 0, .1, 1.7, RECORDED, () -> {
+        });
         return st.u - from;
     }
 
-    @Test void pogoLaunchesThePot() {
+    @Test
+    void pogoLaunchesThePot() {
         s.setHeadOffset(.2, HEAD_ON_FLOOR);
         double peak = 0;
         for (int i = 0; i < steps(2); i++) {
-            if (i < steps(.5)) s.aim(.2, -PotPhysicsState.CONTROL);
+            if (i < steps(.5))
+                s.aim(.2, -PotPhysicsState.CONTROL);
             HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
             peak = Math.max(peak, s.v);
         }
         assertTrue(peak > 1.5, "pogo height was " + peak);
     }
 
-    @Test void slowGroundPressHoistsWithoutLiftingTheHead() {
+    @Test
+    void slowGroundPressHoistsWithoutLiftingTheHead() {
         s.setHeadOffset(.15, HEAD_ON_FLOOR);
         double maxHeadLift = 0;
         for (int i = 0; i < steps(2); i++) {
@@ -272,16 +319,18 @@ class AcceptanceTest {
         assertTrue(maxHeadLift <= .02, "hammer bounced off floor by " + maxHeadLift);
     }
 
-    @Test void hookAndPullUpAStep() {
+    @Test
+    void hookAndPullUpAStep() {
         holdWorldTarget(.5, 3.6, .5, STONE, STEP);
         holdWorldTarget(2.0, 2.6, .5, STONE, STEP);
         holdWorldTarget(2.0, 2.0, .5, STONE, STEP);
         assertTrue(s.headU() > 1.5 && s.headV() >= 2.0 + PotPhysicsState.HEAD - .01,
-                "hook pose head=(" + s.headU() + "," + s.headV() + ")");
+                   "hook pose head=(" + s.headU() + "," + s.headV() + ")");
         for (int i = 0; i < 4; i++) {
             holdWorldTarget(2.2, .2, .5, STONE, STEP);
             holdShoulderTarget(-.6, -1.4, .5, STONE, STEP);
-            if (s.v > 1.99) break;
+            if (s.v > 1.99)
+                break;
             holdWorldTarget(2.0 + s.u, 2.6, .5, STONE, STEP);
             holdWorldTarget(2.0 + s.u, 2.0, .5, STONE, STEP);
         }
@@ -289,7 +338,8 @@ class AcceptanceTest {
         assertEquals(2.0, s.v, .001, "pot did not climb onto the step: u=" + s.u);
     }
 
-    @Test void hangingFromALedgeHoldsForAMinute() {
+    @Test
+    void hangingFromALedgeHoldsForAMinute() {
         Box ledge = box(1.9, 1.8, 5, 2, GRIP);
         s.setHeadOffset(2.0, 2.0 + PotPhysicsState.HEAD - PotPhysicsState.SHOULDER);
         s.aim(s.headRelU(), s.headRelV());
@@ -302,7 +352,8 @@ class AcceptanceTest {
         assertTrue(s.v < .5, "pot should hang below the ledge: v=" + s.v);
     }
 
-    @Test void fastHeadLandingOnALedgeDoesNotBounceOrSlip() {
+    @Test
+    void fastHeadLandingOnALedgeDoesNotBounceOrSlip() {
         Box cliff = box(1.2, -10, 8.0, 2.0, GRIP);
         for (double fallSpeed : new double[]{-8.0, -14.0, -20.0}) {
             var drop = new PotPhysicsState(0, 1.4, 0, 0);
@@ -314,22 +365,25 @@ class AcceptanceTest {
             for (int i = 0; i < steps(2); i++) {
                 HammerPhysics.substep(drop, List.of(cliff), 0, 0, P);
                 double headBottom = drop.headV() - PotPhysicsState.HEAD;
-                if (headBottom <= 2.001 && drop.headU() > 1.2 - PotPhysicsState.HEAD) touched = true;
-                if (touched) maxRebound = Math.max(maxRebound, drop.vv);
+                if (headBottom <= 2.001 && drop.headU() > 1.2 - PotPhysicsState.HEAD)
+                    touched = true;
+                if (touched)
+                    maxRebound = Math.max(maxRebound, drop.vv);
                 assertTrue(drop.headU() + PotPhysicsState.HEAD <= 1.2 + 1e-6 || headBottom >= 2.0 - 1e-6,
-                        "head entered the cliff at (" + drop.headU() + "," + drop.headV() + ")");
+                           "head entered the cliff at (" + drop.headU() + "," + drop.headV() + ")");
             }
             assertTrue(touched, "never contacted cliff for vv0=" + fallSpeed);
             assertTrue(maxRebound <= .05 * Math.abs(fallSpeed),
-                    "bounced on cliff catch (vv0=" + fallSpeed + ", maxRebound=" + maxRebound + ")");
+                       "bounced on cliff catch (vv0=" + fallSpeed + ", maxRebound=" + maxRebound + ")");
             assertTrue(drop.headU() >= 1.2 && Math.abs(drop.headV() - (2.0 + PotPhysicsState.HEAD)) <= .02,
-                    "slipped off cliff for vv0=" + fallSpeed + ": head=(" + drop.headU() + "," + drop.headV() + ")");
+                       "slipped off cliff for vv0=" + fallSpeed + ": head=(" + drop.headU() + "," + drop.headV() + ")");
             assertTrue(Math.abs(drop.vv) < .05 && drop.v > -2.5,
-                    "failed to arrest fall for vv0=" + fallSpeed + ": v=" + drop.v + ", vv=" + drop.vv);
+                       "failed to arrest fall for vv0=" + fallSpeed + ": v=" + drop.v + ", vv=" + drop.vv);
         }
     }
 
-    @Test void iceGivesTheHeadNoGrip() {
+    @Test
+    void iceGivesTheHeadNoGrip() {
         double stone = row(STONE), ice = row(box(-100, -1, 100, 0, 0));
         assertTrue(stone > ice + .5, "stone row " + stone + " vs ice row " + ice);
     }
@@ -349,16 +403,17 @@ class AcceptanceTest {
         return st.u - start;
     }
 
-    @Test void slidingAcrossIceBlockSeamsDoesNotSnag() {
-        var tiles = List.of(box(-3, -1, -2, 0, 0), box(-2, -1, -1, 0, 0),
-                box(-1, -1, 0, 0, 0), box(0, -1, 1, 0, 0));
+    @Test
+    void slidingAcrossIceBlockSeamsDoesNotSnag() {
+        var tiles = List.of(box(-3, -1, -2, 0, 0), box(-2, -1, -1, 0, 0), box(-1, -1, 0, 0, 0), box(0, -1, 1, 0, 0));
         s.vu = -4.0;
         s.setHeadOffset(0, 1.0);
         holdShoulderTarget(0, 1.0, .5, tiles.toArray(Box[]::new));
         assertTrue(s.u < -1.7 && s.vu < -3.4, "snagged: u=" + s.u + " vu=" + s.vu);
     }
 
-    @Test void swingingInTheAirDoesNotPropelThePot() {
+    @Test
+    void swingingInTheAirDoesNotPropelThePot() {
         assertEquals(airborneDrift(false), airborneDrift(true), .05);
     }
 
@@ -369,8 +424,10 @@ class AcceptanceTest {
         for (int i = 0; i < steps(1.6); i++) {
             double t = i * STEP_DT;
             boolean out = (int) (t / .15) % 2 == 0;
-            if (swing && t < .6) st.aim(out ? -.4 : 1.6, out ? 1.2 : .3);
-            else st.aim(1.5, 0);
+            if (swing && t < .6)
+                st.aim(out ? -.4 : 1.6, out ? 1.2 : .3);
+            else
+                st.aim(1.5, 0);
             HammerPhysics.substep(st, List.of(), 0, 0, P);
         }
         return st.u;
@@ -388,11 +445,10 @@ class AcceptanceTest {
         return new double[]{peak, st.v};
     }
 
-    @Test void slowDownwardPushHoistsThePotAndHoldsItUp() {
+    @Test
+    void slowDownwardPushHoistsThePotAndHoldsItUp() {
         // {counts, seconds, measured rise, measured height once settled}
-        double[][] measured = {{208, .0625, .51, .49}, {208, .125, .16, .15}, {208, .25, .10, .07},
-                {208, .375, .06, .04}, {208, .75, .01, 0}, {300, .15, .48, .47}, {300, .3, .24, .23},
-                {415, .25, .76, .75}, {415, .375, .49, .48}, {415, .75, .23, .21}};
+        double[][] measured = {{208, .0625, .51, .49}, {208, .125, .16, .15}, {208, .25, .10, .07}, {208, .375, .06, .04}, {208, .75, .01, 0}, {300, .15, .48, .47}, {300, .3, .24, .23}, {415, .25, .76, .75}, {415, .375, .49, .48}, {415, .75, .23, .21}};
         for (double[] m : measured) {
             double[] push = pushDown(m[0], m[1]);
             String stroke = m[0] + " counts in " + m[1] + " s";
@@ -401,16 +457,17 @@ class AcceptanceTest {
         }
     }
 
-    @Test void strongSlowPushHoistsHighAndSettlesLower() {
+    @Test
+    void strongSlowPushHoistsHighAndSettlesLower() {
         double[] push = pushDown(830, .75);
         assertEquals(1.27, push[1], .1, "settled");
         assertTrue(push[0] >= push[1] && push[0] < 1.6, "rose to " + push[0]);
     }
 
-    @Test void fastDownwardPushJumpsToTheMeasuredHeight() {
+    @Test
+    void fastDownwardPushJumpsToTheMeasuredHeight() {
         // {counts, seconds, measured apex}
-        double[][] measured = {{415, .0625, 4.01}, {600, .1, 3.97}, {830, .0625, 4.14}, {830, .125, 3.99},
-                {830, .25, 3.87}};
+        double[][] measured = {{415, .0625, 4.01}, {600, .1, 3.97}, {830, .0625, 4.14}, {830, .125, 3.99}, {830, .25, 3.87}};
         for (double[] m : measured) {
             double[] push = pushDown(m[0], m[1]);
             String stroke = m[0] + " counts in " + m[1] + " s";
@@ -428,21 +485,24 @@ class AcceptanceTest {
         int moving = steps(seconds), total = steps(seconds + 1);
         double[] travel = new double[total];
         for (int i = 0; i < total; i++) {
-            HammerPhysics.substep(st, List.of(STONE), i < moving ? du * counts / moving : 0,
-                    i < moving ? dv * counts / moving : 0, RECORDED);
+            HammerPhysics.substep(st,
+                                  List.of(STONE),
+                                  i < moving ? du * counts / moving : 0,
+                                  i < moving ? dv * counts / moving : 0,
+                                  RECORDED);
             travel[i] = Math.hypot(st.headRelU() - fromU, st.headRelV() - fromV);
         }
         int half = 0;
-        while (travel[half] < travel[total - 1] / 2) half++;
+        while (travel[half] < travel[total - 1] / 2)
+            half++;
         return new double[]{travel[total - 1], (half + 1) * STEP_DT};
     }
 
-    @Test void headFollowsAStrokeInTheAirAsMeasured() {
+    @Test
+    void headFollowsAStrokeInTheAirAsMeasured() {
         // {1 = around the shoulder / 0 = outward, counts, seconds, measured head travel, measured half time}
         // The half times have the recording's 0.05 s display delay taken off.
-        double[][] measured = {{1, 160, .08, .21, .068}, {1, 200, .1, .28, .088}, {1, 240, .12, .36, .096},
-                {1, 400, .2, .66, .132}, {1, 400, .8, .38, .472}, {1, 800, .4, 1.38, .244}, {0, 200, .2, .10, .180},
-                {0, 400, .4, .27, .312}};
+        double[][] measured = {{1, 160, .08, .21, .068}, {1, 200, .1, .28, .088}, {1, 240, .12, .36, .096}, {1, 400, .2, .66, .132}, {1, 400, .8, .38, .472}, {1, 800, .4, 1.38, .244}, {0, 200, .2, .10, .180}, {0, 400, .4, .27, .312}};
         for (double[] m : measured) {
             double[] head = airStroke(m[0] == 1, m[1], m[2]);
             String stroke = (m[0] == 1 ? "around " : "outward ") + m[1] + " counts in " + m[2] + " s";
@@ -451,32 +511,39 @@ class AcceptanceTest {
         }
     }
 
-    @Test void shortFlickFlingsTheHeadFar() {
+    @Test
+    void shortFlickFlingsTheHeadFar() {
         double flick = airStroke(true, 240, .03)[0], quick = airStroke(true, 400, .1)[0];
         assertTrue(flick > 1.32 && flick < 2.05, "240 counts in 0.03 s moved the head by " + flick);
         assertTrue(quick > 1.13 && quick < 1.42, "400 counts in 0.1 s moved the head by " + quick);
     }
 
-    @Test void fullFlickSwingsAtTheMeasuredTopSpeed() {
+    @Test
+    void fullFlickSwingsAtTheMeasuredTopSpeed() {
         double h = 1.62 * Math.sqrt(.5);
         var st = resting(h, h);
         double fastest = 0, before = st.angle;
         int moving = steps(.05);
         for (int i = 0; i < steps(.3); i++) {
-            HammerPhysics.substep(st, List.of(STONE), i < moving ? -800.0 * Math.sqrt(.5) / moving : 0,
-                    i < moving ? 800.0 * Math.sqrt(.5) / moving : 0, RECORDED);
+            HammerPhysics.substep(st,
+                                  List.of(STONE),
+                                  i < moving ? -800.0 * Math.sqrt(.5) / moving : 0,
+                                  i < moving ? 800.0 * Math.sqrt(.5) / moving : 0,
+                                  RECORDED);
             fastest = Math.max(fastest, Math.abs(Math.IEEEremainder(st.angle - before, 2 * Math.PI)) / STEP_DT);
             before = st.angle;
         }
         assertEquals(15.5, fastest, 1.5, "rad/s");
     }
 
-    @Test void shortestHammerSweepsUnderThePotWithoutTouchingTheFloor() {
+    @Test
+    void shortestHammerSweepsUnderThePotWithoutTouchingTheFloor() {
         double highest = 0;
         for (int i = 0; i < steps(1.5); i++) {
             double a = Math.toRadians(-46 - 87 * Math.min(1, i * STEP_DT));
             s.aim(.5 * Math.cos(a), .5 * Math.sin(a));
-            if (i == 0) s.setHeadOffset(PotPhysicsState.MIN * Math.cos(a), PotPhysicsState.MIN * Math.sin(a));
+            if (i == 0)
+                s.setHeadOffset(PotPhysicsState.MIN * Math.cos(a), PotPhysicsState.MIN * Math.sin(a));
             HammerPhysics.substep(s, List.of(STONE), 0, 0, P);
             highest = Math.max(highest, s.v);
         }
@@ -484,7 +551,8 @@ class AcceptanceTest {
         assertEquals(0, highest, .005);
     }
 
-    @Test void swingingInTheAirShiftsThePotByTheHammersSmallShare() {
+    @Test
+    void swingingInTheAirShiftsThePotByTheHammersSmallShare() {
         var st = new PotPhysicsState(0, 40, 0, 0);
         st.setHeadOffset(2, 0);
         double from = st.headRelU();
@@ -496,7 +564,8 @@ class AcceptanceTest {
         assertTrue(share > .06 && share < .08, "pot moved by " + share + " of the head's travel");
     }
 
-    @Test void potFallsAtTheMeasuredGravity() {
+    @Test
+    void potFallsAtTheMeasuredGravity() {
         var st = new PotPhysicsState(0, 40, 0, 0);
         st.setHeadOffset(0, -PotPhysicsState.MAX);
         st.aim(0, -PotPhysicsState.MAX);
@@ -504,13 +573,16 @@ class AcceptanceTest {
         assertTrue(st.vv < -22 * .3 && st.vv > -25 * .3, "fell at " + st.vv + " blocks/s after 0.3 s");
     }
 
-    @Test void onlyTheHeadCollidesNotTheShaft() {
+    @Test
+    void onlyTheHeadCollidesNotTheShaft() {
         var shaftObstacle = box(.55, 1.0, .75, 1.3, GRIP);
         s.setHeadOffset(1.6 * Math.cos(-.35), 1.6 * Math.sin(-.35));
         float impact = 0;
         for (int i = 0; i < HammerPhysics.STEPS; i++) {
             s.aim(.8, 1.4);
-            impact = Math.max(impact, HammerPhysics.substep(s, List.of(shaftObstacle), 0, 0, P).speed());
+            impact = Math.max(impact,
+                              HammerPhysics.substep(s, List.of(shaftObstacle), 0, 0, P)
+                                           .speed());
         }
         assertEquals(0f, impact, 1e-6);
         assertTrue(s.angle > .1, "angle=" + s.angle);
@@ -530,14 +602,17 @@ class AcceptanceTest {
         return -side * st.u;
     }
 
-    @Test void aHorizontalPushSlidesThePotAccordingToTheFloorAcrossWallMaterials() {
-        double ice = Surface.DEFAULTS.get("minecraft:ice").friction();
+    @Test
+    void aHorizontalPushSlidesThePotAccordingToTheFloorAcrossWallMaterials() {
+        double ice = Surface.DEFAULTS.get("minecraft:ice")
+                                     .friction();
         for (double side : new double[]{-1, 1}) {
             for (double height : new double[]{HEAD_ON_FLOOR, -.4, 0, .4}) {
                 for (double counts : new double[]{400, 600, 900}) {
                     double onStone = wallPush(side, height, counts, GRIP);
                     double onIce = wallPush(side, height, counts, ice);
-                    if (counts >= 600) assertTrue(onStone > .05);
+                    if (counts >= 600)
+                        assertTrue(onStone > .05);
                     assertTrue(onIce > onStone + .05);
                     for (var entry : Surface.DEFAULTS.entrySet()) {
                         String context = entry.getKey() + " at height " + height + ", counts " + side * counts;
@@ -558,7 +633,8 @@ class AcceptanceTest {
         return st;
     }
 
-    @Test void aFastSidewaysPushCoastsTheSameDistanceAfterLeavingTheWall() {
+    @Test
+    void aFastSidewaysPushCoastsTheSameDistanceAfterLeavingTheWall() {
         for (double height : new double[]{-.76, .72}) {
             var stone = wallStroke(STONE_SURFACE, height, 900, 0);
             assertTrue(stone.u < -1 && stone.headU() < 1.36);
@@ -571,7 +647,8 @@ class AcceptanceTest {
         }
     }
 
-    @Test void theHeadSlidesUpAnIcyWallButGripsAStoneWall() {
+    @Test
+    void theHeadSlidesUpAnIcyWallButGripsAStoneWall() {
         var stone = wallStroke(STONE_SURFACE, HEAD_ON_FLOOR, 200, 600);
         var ice = wallStroke(Surface.DEFAULTS.get("minecraft:ice"), HEAD_ON_FLOOR, 200, 600);
         assertEquals(1.36, stone.headU(), .001);
@@ -580,23 +657,30 @@ class AcceptanceTest {
         assertTrue(ice.headV() > PotPhysicsState.SHOULDER);
     }
 
-    @Test void aGentleWallPushSlidesThePotOnlyOnSlipperyGround() {
+    @Test
+    void aGentleWallPushSlidesThePotOnlyOnSlipperyGround() {
         for (double side : new double[]{-1, 1}) {
             for (double height : new double[]{HEAD_ON_FLOOR, -.9, -.85, -.4, 0, .4}) {
                 assertEquals(0, wallPush(side, height, 400, GRIP), 1e-6);
-                assertTrue(wallPush(side, height, 400, Surface.DEFAULTS.get("minecraft:ice").friction()) > .05);
+                assertTrue(wallPush(side,
+                                    height,
+                                    400,
+                                    Surface.DEFAULTS.get("minecraft:ice")
+                                                    .friction()) > .05);
             }
         }
     }
 
-    @Test void aStrongWallPushOvercomesFloorFriction() {
+    @Test
+    void aStrongWallPushOvercomesFloorFriction() {
         double stone = wallPush(1, 0, 600, GRIP);
         assertTrue(stone > .05, "stone " + stone);
         assertTrue(wallPush(1, 0, 600, .2) > stone + .1);
         assertTrue(wallPush(1, 0, 600, 2) < stone - .05);
     }
 
-    @Test void theFloorStillGripsWhenTheHeadBracesDiagonallyAgainstAWall() {
+    @Test
+    void theFloorStillGripsWhenTheHeadBracesDiagonallyAgainstAWall() {
         s.setHeadOffset(1.36, -.8);
         var terrain = List.of(STONE, STEP);
         for (int i = 0; i < steps(.3); i++) {
@@ -608,7 +692,8 @@ class AcceptanceTest {
         }
     }
 
-    @Test void potKeepsMovingWhileTheHeadSlidesOnAWall() {
+    @Test
+    void potKeepsMovingWhileTheHeadSlidesOnAWall() {
         var wall = box(1.14, -5, 2.0, 5, .2);
         s.setHeadOffset(1.0, 0.0);
         s.vv = 8.0;
@@ -619,7 +704,8 @@ class AcceptanceTest {
         assertTrue(s.headU() <= 1.00001);
     }
 
-    @Test void turningThePlaneMovesTheHeadOutOfAWall() {
+    @Test
+    void turningThePlaneMovesTheHeadOutOfAWall() {
         var headWall = box(.35, -1, 1.4, 3, GRIP);
         s.setHeadOffset(PotPhysicsState.MIN, 0);
         HammerPhysics.fitToPlane(s, ignored -> List.of(headWall));
@@ -637,7 +723,8 @@ class AcceptanceTest {
         return st;
     }
 
-    @Test void potLeansOverTheEndOfABlockAndStaysThere() {
+    @Test
+    void potLeansOverTheEndOfABlockAndStaysThere() {
         var st = standingPastTheLedge();
         double headU = st.headU(), headV = st.headV(), steepest = 0;
         idle(st, .3, List.of(LEDGE), P);
@@ -655,7 +742,8 @@ class AcceptanceTest {
         assertEquals(0, Math.hypot(st.headU() - headU, st.headV() - headV), .02, "the lean moved the hammer");
     }
 
-    @Test void landingOnTheEndOfABlockDoesNotRockThePot() {
+    @Test
+    void landingOnTheEndOfABlockDoesNotRockThePot() {
         var st = standingPastTheLedge();
         st.v = 2;
         double steepest = 0;
@@ -669,7 +757,8 @@ class AcceptanceTest {
         assertTrue(steepest < settled + .01, "rocked to " + steepest + " before settling at " + settled);
     }
 
-    @Test void potStandsUprightOnFlatGroundWhateverTheHammerDoes() {
+    @Test
+    void potStandsUprightOnFlatGroundWhateverTheHammerDoes() {
         var st = resting(1.0, HEAD_ON_FLOOR);
         for (int round = 0; round < 3; round++) {
             stroke(st, 0, -415, .25, .5, List.of(STONE), RECORDED);
@@ -679,17 +768,20 @@ class AcceptanceTest {
         }
     }
 
-    @Test void leaningPotStraightensOnceItIsInTheAir() {
+    @Test
+    void leaningPotStraightensOnceItIsInTheAir() {
         var st = standingPastTheLedge();
         idle(st, 2, List.of(LEDGE), P);
         idle(st, .25, List.of(), P);
         double early = Math.toDegrees(st.tilt);
         assertTrue(early > 5, "already back to " + early + " degrees after 0.25 s");
         idle(st, .35, List.of(), P);
-        assertTrue(Math.abs(Math.toDegrees(st.tilt)) < 2, "still at " + Math.toDegrees(st.tilt) + " degrees after 0.6 s");
+        assertTrue(Math.abs(Math.toDegrees(st.tilt)) < 2,
+                   "still at " + Math.toDegrees(st.tilt) + " degrees after 0.6 s");
     }
 
-    @Test void swingingTheHammerInTheAirDoesNotTiltThePot() {
+    @Test
+    void swingingTheHammerInTheAirDoesNotTiltThePot() {
         var st = new PotPhysicsState(0, 40, 0, 0);
         st.setHeadOffset(1.1, 1.1);
         st.aim(1.1, 1.1);

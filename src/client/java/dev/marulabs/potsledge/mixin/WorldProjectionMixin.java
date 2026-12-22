@@ -15,8 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 abstract class WorldProjectionMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void keepProjection(DeltaTracker tracker, boolean outline, Camera camera, GameRenderer renderer,
-                                LightTexture light, Matrix4f view, Matrix4f projection, CallbackInfo ci) {
+    private void keepProjection(DeltaTracker tracker,
+                                boolean outline,
+                                Camera camera,
+                                GameRenderer renderer,
+                                LightTexture light,
+                                Matrix4f view,
+                                Matrix4f projection,
+                                CallbackInfo ci) {
         ClientPotController.worldDrawn(camera.getPosition(), projection, view);
     }
 }

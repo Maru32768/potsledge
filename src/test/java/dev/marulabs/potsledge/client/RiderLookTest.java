@@ -1,14 +1,16 @@
 package dev.marulabs.potsledge.client;
 
+import org.junit.jupiter.api.Test;
+
 import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
 import static java.lang.Math.*;
 import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.Test;
 
 class RiderLookTest {
     private static final double EYES = 1.46;
 
-    @Test void looksFromTheEyesTowardsTheHeadEvenWhenThePotLeans() {
+    @Test
+    void looksFromTheEyesTowardsTheHeadEvenWhenThePotLeans() {
         for (double tilt : new double[]{-MAX_TILT, 0, MAX_TILT}) {
             for (double length : new double[]{MIN, MAX}) {
                 for (int deg = -180; deg <= 180; deg += 5) {
@@ -27,7 +29,8 @@ class RiderLookTest {
         }
     }
 
-    @Test void turnsSmoothlyThroughStraightUpAndDown() {
+    @Test
+    void turnsSmoothlyThroughStraightUpAndDown() {
         for (double angle : new double[]{PI / 2, -PI / 2}) {
             var before = RiderLook.atHammer(angle - .001, MAX, 0, EYES);
             var after = RiderLook.atHammer(angle + .001, MAX, 0, EYES);

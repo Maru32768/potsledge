@@ -14,14 +14,16 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(OptionsScreen.class)
 abstract class OptionsScreenMixin {
-    @ModifyArg(method = "init", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/layouts/HeaderAndFooterLayout;addToContents(Lnet/minecraft/client/gui/layouts/LayoutElement;)Lnet/minecraft/client/gui/layouts/LayoutElement;"))
+    @ModifyArg(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/HeaderAndFooterLayout;addToContents(Lnet/minecraft/client/gui/layouts/LayoutElement;)Lnet/minecraft/client/gui/layouts/LayoutElement;"))
     private LayoutElement addSettingsButton(LayoutElement vanilla) {
         var column = LinearLayout.vertical();
         column.addChild(vanilla);
         column.addChild(Button.builder(PhysicsTuningScreen.text("options_button"),
-                button -> Minecraft.getInstance().setScreen(new PhysicsTuningScreen((Screen) (Object) this)))
-                .width(308).build(), LayoutSettings::alignHorizontallyCenter);
+                                       button -> Minecraft.getInstance()
+                                                          .setScreen(new PhysicsTuningScreen((Screen) (Object) this)))
+                              .width(308)
+                              .build(),
+                        LayoutSettings::alignHorizontallyCenter);
         return column;
     }
 }

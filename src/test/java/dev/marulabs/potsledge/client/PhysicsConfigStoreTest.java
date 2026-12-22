@@ -1,22 +1,24 @@
 package dev.marulabs.potsledge.client;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import com.google.gson.JsonParser;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import dev.marulabs.potsledge.physics.Surface;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsConfigStoreTest {
     private final List<String> sent = new ArrayList<>();
     private int lastId;
 
-    @BeforeEach void start() {
+    @BeforeEach
+    void start() {
         PhysicsConfigStore.readConfig("{}");
         PhysicsConfigStore.leave();
         PhysicsConfigStore.patchSender = (id, patch) -> {
@@ -25,64 +27,90 @@ class PhysicsConfigStoreTest {
         };
     }
 
-    @AfterEach void restore() {
+    @AfterEach
+    void restore() {
         start();
-        PhysicsConfigStore.patchSender = (id, patch) -> {};
+        PhysicsConfigStore.patchSender = (id, patch) -> {
+        };
     }
 
     private static String rules(double gravity) {
-        return new PhysicsRules(PhysicsParams.DEFAULT.with("gravity", gravity), Surface.DEFAULTS).toTree().toString();
+        return new PhysicsRules(PhysicsParams.DEFAULT.with("gravity", gravity), Surface.DEFAULTS).toTree()
+                                                                                                 .toString();
     }
 
-    @Test void theServersRulesReplaceAllButThePlayersOwnSettings() {
+    @Test
+    void theServersRulesReplaceAllButThePlayersOwnSettings() {
         PhysicsConfigStore.readConfig("{\"schemaVersion\":9,\"mouseSensitivity\":3,\"gravity\":40}");
         PhysicsConfigStore.leave();
-        assertEquals(40, PhysicsConfigStore.current().gravity());
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .gravity());
 
         PhysicsConfigStore.receive(0, false, rules(10));
-        assertEquals(PhysicsParams.DEFAULT.with("gravity", 10).with("mouseSensitivity", 3), PhysicsConfigStore.current());
+        assertEquals(PhysicsParams.DEFAULT.with("gravity", 10)
+                                          .with("mouseSensitivity", 3),
+                     PhysicsConfigStore.current());
 
         PhysicsConfigStore.leave();
-        assertEquals(40, PhysicsConfigStore.current().gravity());
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .gravity());
         assertFalse(PhysicsConfigStore.canEdit());
     }
 
-    @Test void withoutPermissionOnlyThePlayersOwnSettingsMove() {
+    @Test
+    void withoutPermissionOnlyThePlayersOwnSettingsMove() {
         PhysicsConfigStore.receive(0, false, rules(10));
         PhysicsConfigStore.update("gravity", 30);
         PhysicsConfigStore.updateSurface("minecraft:stone", new Surface(1, 5));
         PhysicsConfigStore.resetSurfaces();
         PhysicsConfigStore.update("mouseSensitivity", 4);
-        assertEquals(PhysicsParams.DEFAULT.with("gravity", 10).with("mouseSensitivity", 4), PhysicsConfigStore.current());
+        assertEquals(PhysicsParams.DEFAULT.with("gravity", 10)
+                                          .with("mouseSensitivity", 4),
+                     PhysicsConfigStore.current());
         assertEquals(Surface.DEFAULTS, PhysicsConfigStore.surfaces());
         assertEquals(List.of(), sent);
     }
 
-    @Test void anEditShowsAtOnceAndTheServersAnswerStands() {
+    @Test
+    void anEditShowsAtOnceAndTheServersAnswerStands() {
         PhysicsConfigStore.receive(0, true, rules(10));
         PhysicsConfigStore.update("gravity", 30);
         PhysicsConfigStore.updateSurface("minecraft:stone", new Surface(1, 5));
-        assertEquals(30, PhysicsConfigStore.current().gravity());
-        assertEquals(new Surface(1, 5), PhysicsConfigStore.surfaces().get("minecraft:stone"));
+        assertEquals(30,
+                     PhysicsConfigStore.current()
+                                       .gravity());
+        assertEquals(new Surface(1, 5),
+                     PhysicsConfigStore.surfaces()
+                                       .get("minecraft:stone"));
         assertEquals(List.of(), sent);
 
         // Someone else's change arrives in the middle of this one.
         PhysicsConfigStore.receive(0, true, rules(12));
-        assertEquals(30, PhysicsConfigStore.current().gravity());
+        assertEquals(30,
+                     PhysicsConfigStore.current()
+                                       .gravity());
 
         PhysicsConfigStore.save();
         PhysicsConfigStore.save();
         assertEquals(1, sent.size());
         assertEquals(JsonParser.parseString("{\"schemaVersion\":9,\"gravity\":30.0,"
-                + "\"blockSurfaces\":{\"minecraft:stone\":{\"friction\":1.0,\"gripSpeed\":5.0}}}"), JsonParser.parseString(sent.getFirst()));
-        assertEquals(30, PhysicsConfigStore.current().gravity());
+                + "\"blockSurfaces\":{\"minecraft:stone\":{\"friction\":1.0,\"gripSpeed\":5.0}}}"),
+                     JsonParser.parseString(sent.getFirst()));
+        assertEquals(30,
+                     PhysicsConfigStore.current()
+                                       .gravity());
 
         PhysicsConfigStore.receive(0, false, rules(12));
-        assertEquals(12, PhysicsConfigStore.current().gravity());
+        assertEquals(12,
+                     PhysicsConfigStore.current()
+                                       .gravity());
         assertEquals(Surface.DEFAULTS, PhysicsConfigStore.surfaces());
     }
 
-    @Test void aWordFromBeforeAnEditReachedTheServerDoesNotUndoIt() {
+    @Test
+    void aWordFromBeforeAnEditReachedTheServerDoesNotUndoIt() {
         PhysicsConfigStore.receive(0, true, rules(10));
         PhysicsConfigStore.update("gravity", 30);
         PhysicsConfigStore.save();
@@ -92,20 +120,31 @@ class PhysicsConfigStoreTest {
         int second = lastId;
 
         PhysicsConfigStore.receive(0, true, rules(12));
-        assertEquals(40, PhysicsConfigStore.current().gravity());
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .gravity());
         PhysicsConfigStore.receive(first, true, rules(30));
-        assertEquals(40, PhysicsConfigStore.current().gravity());
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .gravity());
         PhysicsConfigStore.receive(second, true, rules(35));
-        assertEquals(35, PhysicsConfigStore.current().gravity());
+        assertEquals(35,
+                     PhysicsConfigStore.current()
+                                       .gravity());
     }
 
-    @Test void resettingBlocksSendsTheirDefaultsBack() {
+    @Test
+    void resettingBlocksSendsTheirDefaultsBack() {
         PhysicsConfigStore.receive(0, true, rules(10));
         PhysicsConfigStore.updateSurface("minecraft:ice", new Surface(.5, 4));
         PhysicsConfigStore.updateSurface("mymod:rubber", new Surface(1.6, 10));
         PhysicsConfigStore.resetSurface("minecraft:ice");
-        assertEquals(Surface.DEFAULTS.get("minecraft:ice"), PhysicsConfigStore.surfaces().get("minecraft:ice"));
-        assertEquals(new Surface(1.6, 10), PhysicsConfigStore.surfaces().get("mymod:rubber"));
+        assertEquals(Surface.DEFAULTS.get("minecraft:ice"),
+                     PhysicsConfigStore.surfaces()
+                                       .get("minecraft:ice"));
+        assertEquals(new Surface(1.6, 10),
+                     PhysicsConfigStore.surfaces()
+                                       .get("mymod:rubber"));
         PhysicsConfigStore.resetSurface("mymod:rubber");
         assertEquals(Surface.DEFAULTS, PhysicsConfigStore.surfaces());
 
@@ -115,25 +154,40 @@ class PhysicsConfigStoreTest {
         assertEquals(List.of("{\"schemaVersion\":9,\"blockSurfaces\":null}"), sent);
     }
 
-    @Test void theSoundVolumeIsThePlayersOwnAndIsSaved() {
-        assertEquals(100, PhysicsConfigStore.current().soundVolume());
+    @Test
+    void theSoundVolumeIsThePlayersOwnAndIsSaved() {
+        assertEquals(100,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
         PhysicsConfigStore.readConfig("{\"schemaVersion\":9,\"mouseSensitivity\":3,\"soundVolume\":400}");
         PhysicsConfigStore.receive(0, false, rules(10));
-        assertEquals(100, PhysicsConfigStore.current().soundVolume());
+        assertEquals(100,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
 
         PhysicsConfigStore.update("soundVolume", 40);
         PhysicsConfigStore.receive(0, false, "{\"schemaVersion\":9,\"soundVolume\":70}");
-        assertEquals(40, PhysicsConfigStore.current().soundVolume());
-        assertEquals(3, PhysicsConfigStore.current().mouseSensitivity());
-        assertFalse(PhysicsConfigStore.toJson().contains("soundVolume"));
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
+        assertEquals(3,
+                     PhysicsConfigStore.current()
+                                       .mouseSensitivity());
+        assertFalse(PhysicsConfigStore.toJson()
+                                      .contains("soundVolume"));
 
         PhysicsConfigStore.readConfig(PhysicsConfigStore.configJson());
         PhysicsConfigStore.leave();
-        assertEquals(40, PhysicsConfigStore.current().soundVolume());
-        assertEquals(3, PhysicsConfigStore.current().mouseSensitivity());
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
+        assertEquals(3,
+                     PhysicsConfigStore.current()
+                                       .mouseSensitivity());
     }
 
-    @Test void savingAnOwnSettingKeepsTheRulesThatNewWorldsStartFrom() {
+    @Test
+    void savingAnOwnSettingKeepsTheRulesThatNewWorldsStartFrom() {
         String file = "{\"schemaVersion\":%d,\"mouseSensitivity\":3,\"gravity\":40,"
                 + "\"blockSurfaces\":{\"mymod:rubber\":{\"friction\":1.6,\"gripSpeed\":10}}}";
         for (int version : new int[]{8, 9}) {
@@ -141,8 +195,11 @@ class PhysicsConfigStoreTest {
             PhysicsConfigStore.leave();
             PhysicsConfigStore.receive(0, true, rules(10));
             PhysicsConfigStore.update("mouseSensitivity", 4);
-            var saved = JsonParser.parseString(PhysicsConfigStore.configJson()).getAsJsonObject();
-            assertEquals(4, saved.get("mouseSensitivity").getAsDouble());
+            var saved = JsonParser.parseString(PhysicsConfigStore.configJson())
+                                  .getAsJsonObject();
+            assertEquals(4,
+                         saved.get("mouseSensitivity")
+                              .getAsDouble());
             assertEquals(PhysicsRules.parse(file.formatted(version)), PhysicsRules.parse(saved));
         }
     }

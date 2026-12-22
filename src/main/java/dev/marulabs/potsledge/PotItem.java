@@ -1,6 +1,5 @@
 package dev.marulabs.potsledge;
 
-import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -11,25 +10,36 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.Vec3;
 
-public final class PotItem extends Item {
-    public PotItem() { super(new Properties().stacksTo(1)); }
+import java.util.List;
 
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+public final class PotItem extends Item {
+    public PotItem() {
+        super(new Properties().stacksTo(1));
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         var finish = PotFinish.of(stack);
         if (finish.coats() == 0) {
-            lines.add(Component.translatable("item.potsledge.pot.finish_hint").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("item.potsledge.pot.finish_hint")
+                               .withStyle(ChatFormatting.GRAY));
         } else {
-            lines.add(Component.translatable("item.potsledge.pot.finish", finish.material().item.getDescription(),
-                    finish.coats(), PotFinish.MAX_COATS).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("item.potsledge.pot.finish",
+                                             finish.material().item.getDescription(),
+                                             finish.coats(),
+                                             PotFinish.MAX_COATS)
+                               .withStyle(ChatFormatting.GRAY));
         }
     }
 
-    @Override public InteractionResult useOn(UseOnContext context) {
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
         var level = context.getLevel();
         var player = context.getPlayer();
         var face = context.getClickedFace();
-        var pos = context.getClickLocation().add(Vec3.atLowerCornerOf(face.getNormal())
-                .scale(face == Direction.DOWN ? .851 : face == Direction.UP ? .001 : .376));
+        var pos = context.getClickLocation()
+                         .add(Vec3.atLowerCornerOf(face.getNormal())
+                                  .scale(face == Direction.DOWN ? .851 : face == Direction.UP ? .001 : .376));
         var pot = new PotEntity(PotSledge.POT, level);
         pot.setPos(pos);
         pot.setPlane(Math.floorMod(Math.round(context.getRotation() / 90) + 3, 4) * 90 - 180);
@@ -37,8 +47,11 @@ public final class PotItem extends Item {
             return InteractionResult.FAIL;
         if (!level.isClientSide) {
             pot.setFinish(PotFinish.of(context.getItemInHand()));
-            if (!level.addFreshEntity(pot)) return InteractionResult.FAIL;
-            if (player == null || !player.getAbilities().instabuild) context.getItemInHand().shrink(1);
+            if (!level.addFreshEntity(pot))
+                return InteractionResult.FAIL;
+            if (player == null || !player.getAbilities().instabuild)
+                context.getItemInHand()
+                       .shrink(1);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

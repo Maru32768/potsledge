@@ -2,7 +2,6 @@ package dev.marulabs.potsledge.client;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
-import org.slf4j.LoggerFactory;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -10,6 +9,8 @@ import dev.marulabs.potsledge.WorldRules;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import dev.marulabs.potsledge.physics.Surface;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
@@ -21,7 +22,8 @@ import java.util.function.BiConsumer;
 // edit to the rules takes effect here at once and goes to the server with the next save(); the server's
 // answer to it then stands, whether it took the edit or not.
 public final class PhysicsConfigStore {
-    static BiConsumer<Integer, String> patchSender = (id, patch) -> {};
+    static BiConsumer<Integer, String> patchSender = (id, patch) -> {
+    };
 
     // The config file.
     private static JsonObject configTree = blank();
@@ -44,7 +46,8 @@ public final class PhysicsConfigStore {
     // All of the above put together.
     private static PhysicsRules shown = PhysicsRules.DEFAULT;
 
-    private PhysicsConfigStore() {}
+    private PhysicsConfigStore() {
+    }
 
     private static JsonObject blank() {
         var tree = new JsonObject();
@@ -82,18 +85,24 @@ public final class PhysicsConfigStore {
     }
 
     static void readConfig(String raw) {
-        var tree = JsonParser.parseString(raw).getAsJsonObject();
+        var tree = JsonParser.parseString(raw)
+                             .getAsJsonObject();
         configRules = PhysicsRules.parse(tree);
         own = PhysicsParams.DEFAULT;
         for (String name : PhysicsRules.OWN)
-            if (PhysicsRules.isNumber(tree.get(name))) own = own.with(name, tree.get(name).getAsDouble()).sanitized();
+            if (PhysicsRules.isNumber(tree.get(name)))
+                own = own.with(name,
+                               tree.get(name)
+                                   .getAsDouble())
+                         .sanitized();
         ownChanged = false;
         configTree = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? configRules.toTree() : tree;
     }
 
     // The rest of the file is what a world without settings of its own starts from, so it stays as it was.
     static String configJson() {
-        for (String name : PhysicsRules.OWN) configTree.addProperty(name, own.get(name));
+        for (String name : PhysicsRules.OWN)
+            configTree.addProperty(name, own.get(name));
         return PhysicsRules.pretty(configTree);
     }
 
@@ -104,8 +113,10 @@ public final class PhysicsConfigStore {
             return;
         }
         canEdit = allowed;
-        unanswered.headMap(answered, true).clear();
-        if (!allowed) dropEdits();
+        unanswered.headMap(answered, true)
+                  .clear();
+        if (!allowed)
+            dropEdits();
         refresh();
     }
 
@@ -129,16 +140,19 @@ public final class PhysicsConfigStore {
 
     private static void apply() {
         var rules = serverRules;
-        for (var patch : unanswered.values()) rules = rules.patched(patch);
+        for (var patch : unanswered.values())
+            rules = rules.patched(patch);
         rules = rules.patched(unsent);
         var params = rules.params();
-        for (String name : PhysicsRules.OWN) params = params.with(name, own.get(name));
+        for (String name : PhysicsRules.OWN)
+            params = params.with(name, own.get(name));
         shown = new PhysicsRules(params, rules.surfaces());
     }
 
     public static void update(String name, double value) {
         if (PhysicsRules.OWN.contains(name)) {
-            own = own.with(name, value).sanitized();
+            own = own.with(name, value)
+                     .sanitized();
             ownChanged = true;
         } else if (canEdit) {
             unsent.addProperty(name, value);
@@ -158,15 +172,19 @@ public final class PhysicsConfigStore {
     }
 
     private static void editRow(String blockId, JsonElement row) {
-        if (!canEdit) return;
-        if (!(unsent.get(PhysicsRules.SURFACES) instanceof JsonObject)) unsent.add(PhysicsRules.SURFACES, new JsonObject());
-        unsent.getAsJsonObject(PhysicsRules.SURFACES).add(blockId, row);
+        if (!canEdit)
+            return;
+        if (!(unsent.get(PhysicsRules.SURFACES) instanceof JsonObject))
+            unsent.add(PhysicsRules.SURFACES, new JsonObject());
+        unsent.getAsJsonObject(PhysicsRules.SURFACES)
+              .add(blockId, row);
         apply();
     }
 
     // Sent at once: one patch cannot both reset the table and hold rows edited after it.
     public static void resetSurfaces() {
-        if (!canEdit) return;
+        if (!canEdit)
+            return;
         unsent.add(PhysicsRules.SURFACES, JsonNull.INSTANCE);
         apply();
         save();
@@ -187,7 +205,8 @@ public final class PhysicsConfigStore {
                 Files.createDirectories(file.getParent());
                 WorldRules.write(file, configJson());
             } catch (IOException e) {
-                LoggerFactory.getLogger("potsledge").warn("Could not save client settings", e);
+                LoggerFactory.getLogger("potsledge")
+                             .warn("Could not save client settings", e);
             }
         }
         if (unsent.size() > 1) {

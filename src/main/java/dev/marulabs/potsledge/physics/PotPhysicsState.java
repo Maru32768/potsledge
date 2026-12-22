@@ -36,14 +36,37 @@ public final class PotPhysicsState {
         return wrapped == -180 ? 180 : wrapped;
     }
 
-    public double x() { return originX + u * plane.ux(); }
-    public double z() { return originZ + u * plane.uz(); }
-    public double headRelU() { return length * Math.cos(angle); }
-    public double headRelV() { return length * Math.sin(angle); }
-    public double shoulderU() { return SHOULDER * Math.sin(tilt); }
-    public double headU() { return u + shoulderU() + headRelU(); }
-    public double headV() { return v + SHOULDER + headRelV(); }
-    public float clampedLength() { return (float) Math.clamp(length, MIN, MAX); }
+    public double x() {
+        return originX + u * plane.ux();
+    }
+
+    public double z() {
+        return originZ + u * plane.uz();
+    }
+
+    public double headRelU() {
+        return length * Math.cos(angle);
+    }
+
+    public double headRelV() {
+        return length * Math.sin(angle);
+    }
+
+    public double shoulderU() {
+        return SHOULDER * Math.sin(tilt);
+    }
+
+    public double headU() {
+        return u + shoulderU() + headRelU();
+    }
+
+    public double headV() {
+        return v + SHOULDER + headRelV();
+    }
+
+    public float clampedLength() {
+        return (float) Math.clamp(length, MIN, MAX);
+    }
 
     public void setHeadOffset(double relU, double relV) {
         double r = Math.hypot(relU, relV);
@@ -53,7 +76,8 @@ public final class PotPhysicsState {
         } else {
             length = r;
             angle = Math.atan2(relV, relU);
-            if (angle == -Math.PI) angle = Math.PI;
+            if (angle == -Math.PI)
+                angle = Math.PI;
         }
     }
 
@@ -80,13 +104,13 @@ public final class PotPhysicsState {
     }
 
     public void snapCardinal(int direction) {
-        if (direction == 0) return;
+        if (direction == 0)
+            return;
         double norm = ((plane.yawDeg() % 360) + 360) % 360;
         double q = norm / 90.0;
         long nearest = Math.round(q);
         long step = direction > 0 ? 1 : -1;
-        long targetQuarter = Math.abs(norm - nearest * 90.0) < .5
-                ? nearest + step
+        long targetQuarter = Math.abs(norm - nearest * 90.0) < .5 ? nearest + step
                 : (step > 0 ? (long) Math.ceil(q) : (long) Math.floor(q));
         setPlaneYaw(targetQuarter * 90.0);
     }

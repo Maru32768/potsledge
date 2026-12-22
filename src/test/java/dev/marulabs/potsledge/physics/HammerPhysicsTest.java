@@ -1,16 +1,18 @@
 package dev.marulabs.potsledge.physics;
 
-import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
-import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
-import static org.junit.jupiter.api.Assertions.*;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.DoubleRange;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
+import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 // The invariants docs/physics-spec.md lists under "体とハンマーの動き", over random poses, terrain and input.
 class HammerPhysicsTest {
@@ -20,7 +22,9 @@ class HammerPhysicsTest {
     private static Box box(double left, double bottom, double right, double top, double friction) {
         return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
     }
-    private static final PhysicsParams LIMP = P.with("swingForce", 0).with("extendForce", 0);
+
+    private static final PhysicsParams LIMP = P.with("swingForce", 0)
+                                               .with("extendForce", 0);
     private static final Box FLOOR = box(-50, -1, 50, 0, P.stoneFriction());
     // The shaft's angle when a hammer 1.6 long rests its head on the floor the pot stands on.
     private static final double HEAD_ON_FLOOR_ANGLE = Math.asin((HEAD - SHOULDER) / 1.6);
@@ -45,8 +49,7 @@ class HammerPhysicsTest {
     private static double energy(PotPhysicsState s, PhysicsParams p) {
         double c = p.hammerBalance();
         double hammerVu = (1 - c) * s.vu + c * headVu(s), hammerVv = (1 - c) * s.vv + c * headVv(s);
-        return .5 * p.bodyMass() * (s.vu * s.vu + s.vv * s.vv)
-                + .5 * (hammerVu * hammerVu + hammerVv * hammerVv)
+        return .5 * p.bodyMass() * (s.vu * s.vu + s.vv * s.vv) + .5 * (hammerVu * hammerVu + hammerVv * hammerVv)
                 + p.gravity() * (p.bodyMass() * s.v + hammerV(s, p));
     }
 
@@ -64,10 +67,9 @@ class HammerPhysicsTest {
 
     // {left, bottom, right, top} of the pot, the torso and the head.
     private static double[][] shapes(PotPhysicsState s) {
-        return new double[][]{
-                {s.u - WIDTH / 2, s.v, s.u + WIDTH / 2, s.v + HEIGHT},
-                {s.u - TORSO_WIDTH / 2, s.v + HEIGHT, s.u + TORSO_WIDTH / 2, s.v + TORSO_TOP},
-                {s.headU() - HEAD, s.headV() - HEAD, s.headU() + HEAD, s.headV() + HEAD}};
+        return new double[][]{{s.u - WIDTH / 2, s.v, s.u + WIDTH / 2, s.v + HEIGHT}, {s.u - TORSO_WIDTH / 2, s.v
+                + HEIGHT, s.u + TORSO_WIDTH / 2, s.v
+                        + TORSO_TOP}, {s.headU() - HEAD, s.headV() - HEAD, s.headU() + HEAD, s.headV() + HEAD}};
     }
 
     // How far the shape would have to move along one axis to be clear of the box. Measuring the overlap
@@ -80,7 +82,8 @@ class HammerPhysicsTest {
     // Whether the pot, the torso or the head is more than slack deep inside the box.
     private static boolean inside(PotPhysicsState s, Box b, double slack) {
         for (double[] shape : shapes(s)) {
-            if (depth(b, shape, false) > slack && depth(b, shape, true) > slack) return true;
+            if (depth(b, shape, false) > slack && depth(b, shape, true) > slack)
+                return true;
         }
         return false;
     }
@@ -108,9 +111,13 @@ class HammerPhysicsTest {
         for (int i = 0; i < 14; i++) {
             double left = random.nextDouble(-6, 6), bottom = random.nextDouble(-.5, 5);
             double width = random.nextInt(5) == 0 ? 0 : random.nextDouble(.1, 3);
-            var box = box(left, bottom, left + width, bottom + random.nextDouble(.1, 3),
-                    random.nextBoolean() ? P.stoneFriction() : 0);
-            if (!inside(start, box, -.05)) boxes.add(box);
+            var box = box(left,
+                          bottom,
+                          left + width,
+                          bottom + random.nextDouble(.1, 3),
+                          random.nextBoolean() ? P.stoneFriction() : 0);
+            if (!inside(start, box, -.05))
+                boxes.add(box);
         }
         return boxes;
     }
@@ -128,7 +135,8 @@ class HammerPhysicsTest {
         double before = energy(s, p), scale = Math.abs(before) + 100;
         for (int i = 0; i < 960; i++) {
             // Re-aiming at the head keeps both motors' target speeds at zero.
-            if (braking) s.aim(s.headRelU(), s.headRelV());
+            if (braking)
+                s.aim(s.headRelU(), s.headRelV());
             HammerPhysics.substep(s, terrain, 0, 0, p);
             double after = energy(s, p);
             assertTrue(after <= before + 1e-9 * scale, "gained " + (after - before) + " at step " + i);
@@ -139,7 +147,8 @@ class HammerPhysicsTest {
     // These seeds hang the body under an ice block while the head skims along its top, which the random
     // tries reach only about once in a thousand: the first needs the arc correction to be paid for out of
     // the speeds, the second needs the solve to run until it has settled.
-    @Test void aHeadSkimmingIceAboveAHangingBodyGainsNoEnergy() {
+    @Test
+    void aHeadSkimmingIceAboveAHangingBodyGainsNoEnergy() {
         aLimpOrBrakingHammerNeverGainsEnergy(-1605220553506042561L, false);
         aLimpOrBrakingHammerNeverGainsEnergy(-1933836315237160629L, false);
     }
@@ -171,11 +180,14 @@ class HammerPhysicsTest {
                 if (arrived) {
                     assertEquals(end, free.length, 1e-12, "left the end of the travel at step " + i);
                     // A turning shaft carries one substep's worth of its old tangent, which the limit takes out again.
-                    assertEquals(0, free.extensionSpeed, free.omega * free.omega * end * STEP_DT + 1e-9,
-                            "still moving along the shaft at step " + i);
+                    assertEquals(0,
+                                 free.extensionSpeed,
+                                 free.omega * free.omega * end * STEP_DT + 1e-9,
+                                 "still moving along the shaft at step " + i);
                 }
                 // The last step onto the end can round to either side of it.
-                if (Math.abs(free.length - end) < 1e-12) arrived = true;
+                if (Math.abs(free.length - end) < 1e-12)
+                    arrived = true;
             }
             assertTrue(arrived, "never reached " + end);
         }
@@ -239,7 +251,8 @@ class HammerPhysicsTest {
 
     // One substep at this speed would carry the head, whole, to the far side of the sliver in front of it,
     // which is the one crossing that leaves no pose inside the block to be caught.
-    @Test void aFastHeadDoesNotJumpABlockOfNoWidth() {
+    @Test
+    void aFastHeadDoesNotJumpABlockOfNoWidth() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.setHeadOffset(1.5, 0);
         s.aim(1.5, 0);
@@ -251,7 +264,8 @@ class HammerPhysicsTest {
         assertFalse(passedThrough(before, shapes(s), sliver), "head at " + s.headU());
     }
 
-    @Test void aHeadStoppedByTerrainCannotPushThePotPastItsTopSpeed() {
+    @Test
+    void aHeadStoppedByTerrainCannotPushThePotPastItsTopSpeed() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.setHeadOffset(1, 0);
         s.vu = 72;
@@ -262,7 +276,8 @@ class HammerPhysicsTest {
 
     // The head skims an ice block at full reach while the falling body drags it in, and the torso ends up
     // under a second block, so no move along the shaft can bring it back to its length.
-    @Test void aShaftThatTerrainWillNotLetBackToItsLengthStaysInsideItsTravel() {
+    @Test
+    void aShaftThatTerrainWillNotLetBackToItsLengthStaysInsideItsTravel() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.setHeadOffset(.35, 2.3435);
         s.aim(.35, 2.3435);
@@ -272,11 +287,13 @@ class HammerPhysicsTest {
         for (int i = 0; i < 320; i++) {
             HammerPhysics.substep(s, terrain, 0, 0, P);
             assertTrue(s.length >= MIN && s.length <= MAX, "length " + s.length + " at step " + i);
-            for (Box box : terrain) assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i);
+            for (Box box : terrain)
+                assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i);
         }
     }
 
-    @Test void aHeadThatClearsACornerWithinTheSubstepDoesNotTouchIt() {
+    @Test
+    void aHeadThatClearsACornerWithinTheSubstepDoesNotTouchIt() {
         var rising = new PotPhysicsState(0, 0, 0, 0);
         rising.setHeadOffset(1, 0);
         rising.vu = 10;
@@ -296,28 +313,34 @@ class HammerPhysicsTest {
         assertTrue(runningOff.vv < -19.9, "slowed to " + runningOff.vv);
     }
 
-    @Test void aSkimmingHeadRubsEvenWhenASlowOneDoesNot() {
+    @Test
+    void aSkimmingHeadRubsEvenWhenASlowOneDoesNot() {
         double[] speed = new double[2];
         for (int i = 0; i < 2; i++) {
             var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
             s.aim(s.headRelU(), s.headRelV() - .5);
             s.vu = 3 * P.gripSpeed();
-            var p = P.with("headGrip", 0).with("headSlip", i * 10);
-            for (int step = 0; step < 8; step++) HammerPhysics.substep(s, List.of(FLOOR), 0, 0, p);
+            var p = P.with("headGrip", 0)
+                     .with("headSlip", i * 10);
+            for (int step = 0; step < 8; step++)
+                HammerPhysics.substep(s, List.of(FLOOR), 0, 0, p);
             speed[i] = s.vu;
         }
         assertTrue(speed[1] < speed[0] - .5, "skimmed at " + speed[1] + " with slip, " + speed[0] + " without");
     }
 
-    @Test void aBrokenMouseReportIsIgnored() {
+    @Test
+    void aBrokenMouseReportIsIgnored() {
         var s = pose(0, 0, 1.5);
         HammerPhysics.substep(s, List.of(FLOOR), Double.NaN, Double.POSITIVE_INFINITY, P);
         assertTrue(Double.isFinite(s.targetU + s.targetV + s.u + s.v + s.angle + s.length + s.mouseSpeed));
     }
 
-    @Test void aRestingPotStaysPut() {
+    @Test
+    void aRestingPotStaysPut() {
         var s = pose(0, 0, 1.5);
-        for (int i = 0; i < 3200; i++) HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P);
+        for (int i = 0; i < 3200; i++)
+            HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P);
         assertEquals(0, s.u, 1e-9);
         assertEquals(0, s.v, 1e-9);
         assertEquals(0, s.angle, 1e-6);
@@ -330,11 +353,13 @@ class HammerPhysicsTest {
         var s = pose(5, 0, 1.5);
         s.aim(.5, 0);
         double v = s.v, cursor = s.targetV;
-        for (int i = 0; i < 64; i++) HammerPhysics.substep(s, List.of(), countsU, 0, p.with("cursorReturn", 0));
+        for (int i = 0; i < 64; i++)
+            HammerPhysics.substep(s, List.of(), countsU, 0, p.with("cursorReturn", 0));
         return new double[]{s.targetV - cursor, v - s.v};
     }
 
-    @Test void aPinnedCursorStaysInTheWorldAndAFreeOneFollowsTheBody() {
+    @Test
+    void aPinnedCursorStaysInTheWorldAndAFreeOneFollowsTheBody() {
         var pinned = cursorRiseWhileFalling(P, 0);
         assertTrue(pinned[1] > .3, "fell only " + pinned[1]);
         assertEquals(pinned[1], pinned[0], 1e-9);
@@ -343,8 +368,10 @@ class HammerPhysicsTest {
         assertEquals(halfway[1] / 2, halfway[0], 1e-9);
     }
 
-    @Test void theMovingMouseSwitchesToItsOwnPin() {
-        var moving = P.with("cursorPin", 1).with("cursorPinMoving", 0);
+    @Test
+    void theMovingMouseSwitchesToItsOwnPin() {
+        var moving = P.with("cursorPin", 1)
+                      .with("cursorPinMoving", 0);
         // 4800 counts a second after sensitivity, a slow but deliberate stroke.
         var stroked = cursorRiseWhileFalling(moving, 15 / P.mouseSensitivity());
         assertTrue(Math.abs(stroked[0]) < .01 * stroked[1], "rose " + stroked[0] + " while falling " + stroked[1]);
@@ -352,14 +379,16 @@ class HammerPhysicsTest {
         assertEquals(resting[1], resting[0], 1e-9);
     }
 
-    @Test void aBlocksGripSpeedDecidesWhetherASkimmingHeadBites() {
+    @Test
+    void aBlocksGripSpeedDecidesWhetherASkimmingHeadBites() {
         double[] grips = {P.gripSpeed(), 10 * P.gripSpeed()}, speed = new double[2];
         for (int i = 0; i < 2; i++) {
             var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
             s.aim(s.headRelU(), s.headRelV() - .5);
             s.vu = 3 * P.gripSpeed();
             var floor = new Box(-50, -1, 50, 0, P.stoneFriction(), grips[i], 0);
-            for (int step = 0; step < 8; step++) HammerPhysics.substep(s, List.of(floor), 0, 0, P.with("headSlip", 0));
+            for (int step = 0; step < 8; step++)
+                HammerPhysics.substep(s, List.of(floor), 0, 0, P.with("headSlip", 0));
             speed[i] = s.vu;
         }
         assertTrue(speed[1] < speed[0] - .5, "bit at " + speed[1] + ", skimmed at " + speed[0]);
@@ -376,7 +405,8 @@ class HammerPhysicsTest {
         return s.u;
     }
 
-    @Test void theDefaultIcesSlideInTheOrderABoatGlides() {
+    @Test
+    void theDefaultIcesSlideInTheOrderABoatGlides() {
         for (var p : List.of(P, PhysicsParams.DEFAULT)) {
             var stone = new Box(-50, -1, 50, 0, p.stoneFriction(), p.gripSpeed(), 0);
             double previous = coast(stone, p);
@@ -389,7 +419,8 @@ class HammerPhysicsTest {
         }
     }
 
-    @Test void thePotGripScalesOnlyThePotsFloorFriction() {
+    @Test
+    void thePotGripScalesOnlyThePotsFloorFriction() {
         double base = coast(FLOOR, P), slippery = coast(FLOOR, P.with("potGrip", .5));
         assertTrue(slippery > base + .05, "slid " + slippery + " after " + base);
         assertEquals(.8, PhysicsParams.DEFAULT.stoneFriction() * PhysicsParams.DEFAULT.potGrip(), 1e-12);
@@ -409,24 +440,30 @@ class HammerPhysicsTest {
         assertEquals(speed[0], speed[1], 1e-12);
     }
 
-    @Test void thePotReportsHowHardItLands() {
+    @Test
+    void thePotReportsHowHardItLands() {
         for (double height : new double[]{.5, 2}) {
             var s = pose(height, Math.PI / 2, 1.2);
             float landing = 0;
             for (int i = 0; i < 320; i++) {
                 s.aim(0, 1.2);
-                landing = Math.max(landing, HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P).potSpeed());
+                landing = Math.max(landing,
+                                   HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P)
+                                                .potSpeed());
             }
             double fall = Math.sqrt(2 * P.gravity() * height);
             assertEquals(fall, landing, .1 * fall, "from " + height);
             for (int i = 0; i < 32; i++) {
                 s.aim(0, 1.2);
-                assertTrue(HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P).potSpeed() < .5, "resting");
+                assertTrue(HammerPhysics.substep(s, List.of(FLOOR), 0, 0, P)
+                                        .potSpeed() < .5,
+                           "resting");
             }
         }
     }
 
-    @Test void theHeadReportsTheBlockItStrikes() {
+    @Test
+    void theHeadReportsTheBlockItStrikes() {
         var s = pose(0, 0, 1.5);
         var wall = new Box(1.8, -5, 3, 5, P.stoneFriction(), P.gripSpeed(), 7);
         boolean struck = false;
@@ -441,7 +478,8 @@ class HammerPhysicsTest {
         assertTrue(struck);
     }
 
-    @Test void aStrikeAndAScrapeEachReportTheirOwnBlock() {
+    @Test
+    void aStrikeAndAScrapeEachReportTheirOwnBlock() {
         var s = pose(0, HEAD_ON_FLOOR_ANGLE, 1.6);
         s.vu = 6;
         var floor = new Box(-50, -1, 50, 0, 0, P.gripSpeed(), 1);
@@ -462,7 +500,8 @@ class HammerPhysicsTest {
         assertTrue(scraped && struck, "scraped " + scraped + ", struck " + struck);
     }
 
-    @Test void aFrictionlessBlockLendsNoGripToTheFaceItShares() {
+    @Test
+    void aFrictionlessBlockLendsNoGripToTheFaceItShares() {
         float[] scrape = new float[2];
         double[] grips = {40, .5};
         for (int i = 0; i < 2; i++) {
@@ -472,7 +511,8 @@ class HammerPhysicsTest {
             var terrain = List.of(new Box(-50, -1, seam, 0, 1, .5, 1), new Box(seam, -1, 50, 0, 0, grips[i], 2));
             s.vu = 12;
             s.vv = -5;
-            scrape[i] = HammerPhysics.substep(s, terrain, 0, 0, P).scrape();
+            scrape[i] = HammerPhysics.substep(s, terrain, 0, 0, P)
+                                     .scrape();
         }
         assertTrue(scrape[1] > 1, "scraped at " + scrape[1]);
         assertEquals(scrape[1], scrape[0]);
@@ -501,38 +541,46 @@ class HammerPhysicsTest {
         double worst = 0;
         for (int fps : new int[]{30, 120, 144, 240}) {
             double[] other = strokeInTheAir(fps, counts, p);
-            for (int k = 0; k < at60.length; k++) worst = Math.max(worst, Math.abs(other[k] - at60[k]));
+            for (int k = 0; k < at60.length; k++)
+                worst = Math.max(worst, Math.abs(other[k] - at60[k]));
         }
         return worst;
     }
 
     // Away from terrain, where a row's grip can tip either way, the pins add no frame rate dependence of their
     // own beyond the little the cursor's speed-dependent gain already has.
-    @Test void theCursorPinsDoNotDependOnTheFrameRate() {
+    @Test
+    void theCursorPinsDoNotDependOnTheFrameRate() {
         var recorded = P.with("mouseSensitivity", 1.926);
         for (double counts : new double[]{200, 400, 600, 672, 800}) {
             double standard = frameRateSpread(counts, recorded);
             for (double[] pin : new double[][]{{1, .5}, {1, 0}, {.5, .5}, {0, 1}, {0, 0}}) {
-                double spread = frameRateSpread(counts, recorded.with("cursorPin", pin[0]).with("cursorPinMoving", pin[1]));
-                assertTrue(spread <= standard + .05, counts + " counts, pins " + pin[0] + "/" + pin[1]
-                        + ": spread " + spread + " against " + standard);
+                double spread = frameRateSpread(counts,
+                                                recorded.with("cursorPin", pin[0])
+                                                        .with("cursorPinMoving", pin[1]));
+                assertTrue(spread <= standard + .05,
+                           counts + " counts, pins " + pin[0] + "/" + pin[1] + ": spread " + spread + " against "
+                                   + standard);
             }
         }
     }
 
     // Terrain has no sloped faces yet, so the slope enters the lean only here: the pot's weight on a face
     // that rises 23 degrees toward +u settles it leaning downhill, by less than the slope.
-    @Test void aSlopeUnderThePotLeansItDownhill() {
+    @Test
+    void aSlopeUnderThePotLeansItDownhill() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.load = (P.bodyMass() + 1) * P.gravity();
-        for (int i = 0; i < Math.round(3 / STEP_DT); i++) HammerPhysics.lean(s, Math.toRadians(23), List.of(), P, STEP_DT);
+        for (int i = 0; i < Math.round(3 / STEP_DT); i++)
+            HammerPhysics.lean(s, Math.toRadians(23), List.of(), P, STEP_DT);
         double settled = Math.toDegrees(s.tilt);
         assertTrue(settled < -16 && settled > -18, "settled at " + settled + " degrees");
         assertEquals(0, s.tiltSpeed, 1e-9);
     }
 
     // Seen from the side the plane turned to, a lean along the old plane is foreshortened like the velocity.
-    @Test void turningThePlaneKeepsOnlyTheLeanAlongIt() {
+    @Test
+    void turningThePlaneKeepsOnlyTheLeanAlongIt() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.tilt = .3;
         s.setPlaneYaw(60);
@@ -544,7 +592,8 @@ class HammerPhysicsTest {
     }
 
     // The shoulder moves as the pot leans, and the shaft's travel must hold however far the head has to follow.
-    @Test void leaningKeepsTheShaftWithinItsTravel() {
+    @Test
+    void leaningKeepsTheShaftWithinItsTravel() {
         var ledge = List.of(box(-10, -1, 0, 0, P.stoneFriction()));
         for (double[] head : new double[][]{{MAX, 0}, {-MAX, 0}, {MIN, 0}, {-MIN, 0}, {0, MAX}, {0, -MIN}}) {
             var s = new PotPhysicsState(0, 0, 0, 0);
@@ -560,7 +609,8 @@ class HammerPhysicsTest {
     }
 
     // The head keeps its place while the shaft has travel left, so a wall it only touches is not in the way.
-    @Test void aWallTheHeadOnlyTouchesDoesNotHoldThePotUpright() {
+    @Test
+    void aWallTheHeadOnlyTouchesDoesNotHoldThePotUpright() {
         var ledge = box(-10, -1, 0, 0, .8);
         double[] leans = new double[2];
         for (int walled = 0; walled < 2; walled++) {
@@ -570,23 +620,28 @@ class HammerPhysicsTest {
             s.aim(s.headRelU(), s.headRelV());
             var terrain = walled == 0 ? List.of(ledge) : List.of(ledge, box(2, 1, 3, 2, .8));
             assertEquals(2, s.headU() + HEAD, 1e-12);
-            for (int i = 0; i < 960; i++) HammerPhysics.substep(s, terrain, 0, 0, P);
+            for (int i = 0; i < 960; i++)
+                HammerPhysics.substep(s, terrain, 0, 0, P);
             leans[walled] = Math.toDegrees(s.tilt);
         }
         assertTrue(leans[0] > 13, "leaned only " + leans[0] + " degrees");
         assertEquals(leans[0], leans[1], 1e-9);
     }
 
-    @Test void aPotHeldAtItsLimitComesBackOnceThePushEnds() {
-        var loose = P.with("tiltRock", .1).with("tiltRighting", 1);
+    @Test
+    void aPotHeldAtItsLimitComesBackOnceThePushEnds() {
+        var loose = P.with("tiltRock", .1)
+                     .with("tiltRighting", 1);
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.u = .33;
         s.setHeadOffset(-.9, .9);
         s.aim(s.headRelU(), s.headRelV());
-        for (int i = 0; i < 640; i++) HammerPhysics.substep(s, List.of(box(-10, -1, 0, 0, .8)), 0, 0, loose);
+        for (int i = 0; i < 640; i++)
+            HammerPhysics.substep(s, List.of(box(-10, -1, 0, 0, .8)), 0, 0, loose);
         assertEquals(MAX_TILT, s.tilt);
         assertEquals(0, s.tiltSpeed);
-        for (int i = 0; i < 320; i++) HammerPhysics.substep(s, List.of(), 0, 0, loose);
+        for (int i = 0; i < 320; i++)
+            HammerPhysics.substep(s, List.of(), 0, 0, loose);
         // A critically damped spring let go at rest: (1 + t) e^-t of the way out after t = 1. The base's
         // load is a substep old, so the push lasts one substep into the air.
         assertEquals(MAX_TILT * 2 / Math.E, s.tilt, .005);

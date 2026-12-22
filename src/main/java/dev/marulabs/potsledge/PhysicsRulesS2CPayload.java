@@ -10,12 +10,15 @@ public record PhysicsRulesS2CPayload(int answered, boolean canEdit, String rules
     // Below the 1 MiB that a payload to the client may hold.
     public static final int MAX_LENGTH = 1_000_000;
     public static final Type<PhysicsRulesS2CPayload> TYPE = new Type<>(PotSledge.id("rules"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, PhysicsRulesS2CPayload> CODEC = StreamCodec.of(
-            (b, packet) -> {
-                b.writeVarInt(packet.answered);
-                b.writeBoolean(packet.canEdit);
-                b.writeUtf(packet.rules, MAX_LENGTH);
-            }, b -> new PhysicsRulesS2CPayload(b.readVarInt(), b.readBoolean(), b.readUtf(MAX_LENGTH)));
+    public static final StreamCodec<RegistryFriendlyByteBuf, PhysicsRulesS2CPayload> CODEC = StreamCodec.of((b,
+                                                                                                             packet) -> {
+        b.writeVarInt(packet.answered);
+        b.writeBoolean(packet.canEdit);
+        b.writeUtf(packet.rules, MAX_LENGTH);
+    }, b -> new PhysicsRulesS2CPayload(b.readVarInt(), b.readBoolean(), b.readUtf(MAX_LENGTH)));
 
-    @Override public Type<PhysicsRulesS2CPayload> type() { return TYPE; }
+    @Override
+    public Type<PhysicsRulesS2CPayload> type() {
+        return TYPE;
+    }
 }

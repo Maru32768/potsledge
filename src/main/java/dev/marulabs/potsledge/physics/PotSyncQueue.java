@@ -1,6 +1,7 @@
 package dev.marulabs.potsledge.physics;
 
 import dev.marulabs.potsledge.physics.PacketValidation.State;
+
 import java.util.ArrayDeque;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
@@ -13,7 +14,9 @@ public final class PotSyncQueue {
     private int generation;
     private int budget = MAX_BURST;
 
-    public int generation() { return generation; }
+    public int generation() {
+        return generation;
+    }
 
     public void reset() {
         pending.clear();
@@ -22,7 +25,8 @@ public final class PotSyncQueue {
     }
 
     public void accept(int packetGeneration, State state, IntConsumer onReject) {
-        if (packetGeneration != generation) return;
+        if (packetGeneration != generation)
+            return;
         if (pending.size() >= MAX_QUEUE) {
             reject(onReject);
             return;

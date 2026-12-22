@@ -1,9 +1,5 @@
 package dev.marulabs.potsledge.client;
 
-import org.jetbrains.annotations.Nullable;
-
-import static dev.marulabs.potsledge.client.PhysicsTuningScreen.text;
-
 import dev.marulabs.potsledge.BlockMaterials;
 import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Entry;
 import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Filter;
@@ -12,12 +8,6 @@ import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Preset;
 import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Rect;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.Surface;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -41,7 +31,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static dev.marulabs.potsledge.client.PhysicsTuningScreen.text;
 
 public final class BlockSurfaceScreen extends Screen {
     private static final int NEARBY_RADIUS = 4;
@@ -97,7 +97,8 @@ public final class BlockSurfaceScreen extends Screen {
         this.parent = parent;
     }
 
-    @Override protected void init() {
+    @Override
+    protected void init() {
         if (!entriesBuilt) {
             buildEntries();
             entriesBuilt = true;
@@ -111,8 +112,16 @@ public final class BlockSurfaceScreen extends Screen {
         confirmResetAll = false;
         copiedNotice = false;
 
-        searchBox = new EditBox(font, layout.searchBox().x(), layout.searchBox().y(),
-                layout.searchBox().width(), layout.searchBox().height(), text("block_surfaces.search"));
+        searchBox = new EditBox(font,
+                                layout.searchBox()
+                                      .x(),
+                                layout.searchBox()
+                                      .y(),
+                                layout.searchBox()
+                                      .width(),
+                                layout.searchBox()
+                                      .height(),
+                                text("block_surfaces.search"));
         searchBox.setHint(text("block_surfaces.search.hint"));
         searchBox.setMaxLength(120);
         searchBox.setValue(searchQuery);
@@ -127,56 +136,96 @@ public final class BlockSurfaceScreen extends Screen {
             filter = filter.next();
             cancelConfirmResetAll();
             rebuildFiltered(true);
-        }).bounds(layout.filterButton().x(), layout.filterButton().y(),
-                layout.filterButton().width(), layout.filterButton().height()).build());
+        })
+                                                 .bounds(layout.filterButton()
+                                                               .x(),
+                                                         layout.filterButton()
+                                                               .y(),
+                                                         layout.filterButton()
+                                                               .width(),
+                                                         layout.filterButton()
+                                                               .height())
+                                                 .build());
 
         double fMin = PhysicsParams.min("stoneFriction"), fMax = PhysicsParams.max("stoneFriction");
-        frictionSlider = addRenderableWidget(new SurfaceSlider(
-                layout.frictionSlider(), fMin, fMax, true,
-                text("block_surfaces.friction.tooltip",
-                        BlockSurfaceCatalog.formatFriction(PhysicsConfigStore.current().stoneFriction()))));
+        frictionSlider = addRenderableWidget(new SurfaceSlider(layout.frictionSlider(),
+                                                               fMin,
+                                                               fMax,
+                                                               true,
+                                                               text("block_surfaces.friction.tooltip",
+                                                                    BlockSurfaceCatalog.formatFriction(PhysicsConfigStore.current()
+                                                                                                                         .stoneFriction()))));
 
-        frictionInput = new EditBox(font, layout.frictionInput().x(), layout.frictionInput().y(),
-                layout.frictionInput().width(), layout.frictionInput().height(), text("block_surfaces.friction"));
+        frictionInput = new EditBox(font,
+                                    layout.frictionInput()
+                                          .x(),
+                                    layout.frictionInput()
+                                          .y(),
+                                    layout.frictionInput()
+                                          .width(),
+                                    layout.frictionInput()
+                                          .height(),
+                                    text("block_surfaces.friction"));
         frictionInput.setMaxLength(10);
         frictionInput.setResponder(this::onFrictionInputChanged);
         addRenderableWidget(frictionInput);
 
         for (int i = 0; i < BlockSurfaceCatalog.PRESETS.size(); i++) {
             Preset preset = BlockSurfaceCatalog.PRESETS.get(i);
-            Rect r = layout.presetButtons().get(i);
+            Rect r = layout.presetButtons()
+                           .get(i);
             Button btn = Button.builder(text(preset.key()), b -> applyPreset(preset))
-                    .bounds(r.x(), r.y(), r.width(), r.height())
-                    .tooltip(Tooltip.create(text(preset.key() + ".tooltip",
-                            BlockSurfaceCatalog.formatFriction(preset.friction()),
-                            BlockSurfaceCatalog.formatGripSpeed(preset.gripSpeed()))))
-                    .build();
+                               .bounds(r.x(), r.y(), r.width(), r.height())
+                               .tooltip(Tooltip.create(text(preset.key() + ".tooltip",
+                                                            BlockSurfaceCatalog.formatFriction(preset.friction()),
+                                                            BlockSurfaceCatalog.formatGripSpeed(preset.gripSpeed()))))
+                               .build();
             presetButtons.add(addRenderableWidget(btn));
         }
 
         double gMin = PhysicsParams.min("gripSpeed"), gMax = PhysicsParams.max("gripSpeed");
-        gripSlider = addRenderableWidget(new SurfaceSlider(
-                layout.gripSlider(), gMin, gMax, false,
-                text("block_surfaces.grip_speed.tooltip",
-                        BlockSurfaceCatalog.formatGripSpeed(PhysicsConfigStore.current().gripSpeed()))));
+        gripSlider = addRenderableWidget(new SurfaceSlider(layout.gripSlider(),
+                                                           gMin,
+                                                           gMax,
+                                                           false,
+                                                           text("block_surfaces.grip_speed.tooltip",
+                                                                BlockSurfaceCatalog.formatGripSpeed(PhysicsConfigStore.current()
+                                                                                                                      .gripSpeed()))));
 
-        gripInput = new EditBox(font, layout.gripInput().x(), layout.gripInput().y(),
-                layout.gripInput().width(), layout.gripInput().height(), text("block_surfaces.grip_speed"));
+        gripInput = new EditBox(font,
+                                layout.gripInput()
+                                      .x(),
+                                layout.gripInput()
+                                      .y(),
+                                layout.gripInput()
+                                      .width(),
+                                layout.gripInput()
+                                      .height(),
+                                text("block_surfaces.grip_speed"));
         gripInput.setMaxLength(10);
         gripInput.setResponder(this::onGripInputChanged);
         addRenderableWidget(gripInput);
 
         resetBlockButton = addRenderableWidget(Button.builder(text("block_surfaces.reset_block"), b -> {
             Entry selected = selectedEntry();
-            if (selected == null) return;
+            if (selected == null)
+                return;
             cancelConfirmResetAll();
             clearCopiedNotice();
             PhysicsConfigStore.resetSurface(selected.id());
             pruneClearedMissingEntries();
             saveNow();
             rebuildFiltered(false);
-        }).bounds(layout.resetBlockButton().x(), layout.resetBlockButton().y(),
-                layout.resetBlockButton().width(), layout.resetBlockButton().height()).build());
+        })
+                                                     .bounds(layout.resetBlockButton()
+                                                                   .x(),
+                                                             layout.resetBlockButton()
+                                                                   .y(),
+                                                             layout.resetBlockButton()
+                                                                   .width(),
+                                                             layout.resetBlockButton()
+                                                                   .height())
+                                                     .build());
 
         resetAllButton = addRenderableWidget(Button.builder(text("block_surfaces.reset_all"), b -> {
             clearCopiedNotice();
@@ -191,23 +240,47 @@ public final class BlockSurfaceScreen extends Screen {
             pruneClearedMissingEntries();
             saveNow();
             rebuildFiltered(false);
-        }).bounds(layout.resetAllButton().x(), layout.resetAllButton().y(),
-                layout.resetAllButton().width(), layout.resetAllButton().height())
-                .tooltip(Tooltip.create(text("block_surfaces.reset_all.tooltip")))
-                .build());
+        })
+                                                   .bounds(layout.resetAllButton()
+                                                                 .x(),
+                                                           layout.resetAllButton()
+                                                                 .y(),
+                                                           layout.resetAllButton()
+                                                                 .width(),
+                                                           layout.resetAllButton()
+                                                                 .height())
+                                                   .tooltip(Tooltip.create(text("block_surfaces.reset_all.tooltip")))
+                                                   .build());
 
         copyJsonButton = addRenderableWidget(Button.builder(text("copy_json"), b -> {
             cancelConfirmResetAll();
             saveNow();
-            if (minecraft != null) minecraft.keyboardHandler.setClipboard(PhysicsConfigStore.toJson());
+            if (minecraft != null)
+                minecraft.keyboardHandler.setClipboard(PhysicsConfigStore.toJson());
             copiedNotice = true;
             b.setMessage(text("block_surfaces.copied"));
-        }).bounds(layout.copyJsonButton().x(), layout.copyJsonButton().y(),
-                layout.copyJsonButton().width(), layout.copyJsonButton().height()).build());
+        })
+                                                   .bounds(layout.copyJsonButton()
+                                                                 .x(),
+                                                           layout.copyJsonButton()
+                                                                 .y(),
+                                                           layout.copyJsonButton()
+                                                                 .width(),
+                                                           layout.copyJsonButton()
+                                                                 .height())
+                                                   .build());
 
-        addRenderableWidget(Button.builder(parent != null ? CommonComponents.GUI_BACK : CommonComponents.GUI_DONE, b -> onClose())
-                .bounds(layout.doneButton().x(), layout.doneButton().y(),
-                        layout.doneButton().width(), layout.doneButton().height()).build());
+        addRenderableWidget(Button.builder(parent != null ? CommonComponents.GUI_BACK : CommonComponents.GUI_DONE,
+                                           b -> onClose())
+                                  .bounds(layout.doneButton()
+                                                .x(),
+                                          layout.doneButton()
+                                                .y(),
+                                          layout.doneButton()
+                                                .width(),
+                                          layout.doneButton()
+                                                .height())
+                                  .build());
 
         rebuildFiltered(false);
         setFocused(null);
@@ -225,7 +298,8 @@ public final class BlockSurfaceScreen extends Screen {
 
         for (Block block : BuiltInRegistries.BLOCK) {
             BlockState defaultState = block.defaultBlockState();
-            if (defaultState.isAir()) continue;
+            if (defaultState.isAir())
+                continue;
             ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
             String id = key.toString();
             String namespace = key.getNamespace();
@@ -233,18 +307,22 @@ public final class BlockSurfaceScreen extends Screen {
             boolean hasItem = item != Items.AIR;
 
             seenIds.add(id);
-            String displayName = block.getName().getString();
-            if (displayName.isBlank()) displayName = id;
+            String displayName = block.getName()
+                                      .getString();
+            if (displayName.isBlank())
+                displayName = id;
             String modName = modNames.computeIfAbsent(namespace, BlockSurfaceScreen::resolveModName);
             boolean vanillaSlippery = block.getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION;
             allEntries.add(new Entry(id, namespace, modName, displayName, vanillaSlippery, nearby.contains(id), false));
             blockStates.put(id, defaultState);
-            if (hasItem) iconStacks.put(id, new ItemStack(item));
+            if (hasItem)
+                iconStacks.put(id, new ItemStack(item));
         }
 
         // Preserve entries saved for blocks from mods that are not currently loaded.
         for (String id : configured.keySet()) {
-            if (seenIds.contains(id)) continue;
+            if (seenIds.contains(id))
+                continue;
             String namespace = BlockSurfaceCatalog.namespaceOf(id);
             String modName = modNames.computeIfAbsent(namespace, BlockSurfaceScreen::resolveModName);
             allEntries.add(new Entry(id, namespace, modName, id, false, false, true));
@@ -256,10 +334,13 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private static String resolveModName(String namespace) {
-        if ("minecraft".equals(namespace)) return "Minecraft";
-        return FabricLoader.getInstance().getModContainer(namespace)
-                .map(mod -> mod.getMetadata().getName())
-                .orElse("");
+        if ("minecraft".equals(namespace))
+            return "Minecraft";
+        return FabricLoader.getInstance()
+                           .getModContainer(namespace)
+                           .map(mod -> mod.getMetadata()
+                                          .getName())
+                           .orElse("");
     }
 
     private void pruneClearedMissingEntries() {
@@ -270,51 +351,72 @@ public final class BlockSurfaceScreen extends Screen {
     private @Nullable String pickInitialSelection(Set<String> nearby) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.level != null) {
-            Block hitBlock = mc.level.getBlockState(hit.getBlockPos()).getBlock();
-            String hitId = BuiltInRegistries.BLOCK.getKey(hitBlock).toString();
-            if (findEntryById(allEntries, hitId) != null) return hitId;
+            Block hitBlock = mc.level.getBlockState(hit.getBlockPos())
+                                     .getBlock();
+            String hitId = BuiltInRegistries.BLOCK.getKey(hitBlock)
+                                                  .toString();
+            if (findEntryById(allEntries, hitId) != null)
+                return hitId;
         }
-        if (mc.player != null && mc.player.getMainHandItem().getItem() instanceof BlockItem blockItem) {
-            String heldId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).toString();
-            if (findEntryById(allEntries, heldId) != null) return heldId;
+        if (mc.player != null && mc.player.getMainHandItem()
+                                          .getItem() instanceof BlockItem blockItem) {
+            String heldId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock())
+                                                   .toString();
+            if (findEntryById(allEntries, heldId) != null)
+                return heldId;
         }
         for (Entry entry : allEntries) {
-            if (nearby.contains(entry.id())) return entry.id();
+            if (nearby.contains(entry.id()))
+                return entry.id();
         }
-        return allEntries.isEmpty() ? null : allEntries.getFirst().id();
+        return allEntries.isEmpty() ? null : allEntries.getFirst()
+                                                       .id();
     }
 
     private static Set<String> collectNearbyBlockIds() {
         var ids = new HashSet<String>();
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return ids;
-        if (mc.player.getMainHandItem().getItem() instanceof BlockItem bi) {
-            ids.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString());
+        if (mc.player == null)
+            return ids;
+        if (mc.player.getMainHandItem()
+                     .getItem() instanceof BlockItem bi) {
+            ids.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock())
+                                           .toString());
         }
-        if (mc.player.getOffhandItem().getItem() instanceof BlockItem bi) {
-            ids.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString());
+        if (mc.player.getOffhandItem()
+                     .getItem() instanceof BlockItem bi) {
+            ids.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock())
+                                           .toString());
         }
-        if (mc.level == null) return ids;
+        if (mc.level == null)
+            return ids;
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             BlockState state = mc.level.getBlockState(hit.getBlockPos());
-            if (!state.isAir()) ids.add(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+            if (!state.isAir())
+                ids.add(BuiltInRegistries.BLOCK.getKey(state.getBlock())
+                                               .toString());
         }
-        BlockPos center = mc.player.getVehicle() != null ? mc.player.getVehicle().blockPosition() : mc.player.blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(
-                center.offset(-NEARBY_RADIUS, -NEARBY_RADIUS, -NEARBY_RADIUS),
-                center.offset(NEARBY_RADIUS, NEARBY_RADIUS, NEARBY_RADIUS))) {
+        BlockPos center = mc.player.getVehicle() != null ? mc.player.getVehicle()
+                                                                    .blockPosition()
+                : mc.player.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-NEARBY_RADIUS, -NEARBY_RADIUS, -NEARBY_RADIUS),
+                                                   center.offset(NEARBY_RADIUS, NEARBY_RADIUS, NEARBY_RADIUS))) {
             BlockState state = mc.level.getBlockState(pos);
             if (!state.isAir()) {
-                ids.add(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+                ids.add(BuiltInRegistries.BLOCK.getKey(state.getBlock())
+                                               .toString());
             }
         }
         return ids;
     }
 
     private static @Nullable Entry findEntryById(List<Entry> list, @Nullable String id) {
-        if (id == null) return null;
+        if (id == null)
+            return null;
         for (Entry entry : list) {
-            if (entry.id().equals(id)) return entry;
+            if (entry.id()
+                     .equals(id))
+                return entry;
         }
         return null;
     }
@@ -323,11 +425,14 @@ public final class BlockSurfaceScreen extends Screen {
         return findEntryById(filtered, selectedId);
     }
 
-    @Override public void tick() {
-        if (seenRevision == PhysicsConfigStore.revision()) return;
+    @Override
+    public void tick() {
+        if (seenRevision == PhysicsConfigStore.revision())
+            return;
         syncEditable();
         // Leaves a number alone while it is being typed.
-        if (PhysicsConfigStore.canEdit() && (frictionInput.isFocused() || gripInput.isFocused())) return;
+        if (PhysicsConfigStore.canEdit() && (frictionInput.isFocused() || gripInput.isFocused()))
+            return;
         double scroll = scrollOffset;
         rebuildFiltered(false);
         scrollOffset = Mth.clamp(scroll, 0, maxScroll);
@@ -338,14 +443,17 @@ public final class BlockSurfaceScreen extends Screen {
         filtered = BlockSurfaceCatalog.filter(allEntries, filter, searchQuery, PhysicsConfigStore.surfaces());
         updateFilterButtonLabel();
         int contentH = filtered.size() * BlockSurfaceCatalog.ROW_HEIGHT;
-        maxScroll = Math.max(0, contentH - layout.listViewport().height());
+        maxScroll = Math.max(0,
+                             contentH - layout.listViewport()
+                                              .height());
         if (resetScroll) {
             scrollOffset = 0;
         } else {
             scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
         }
         if (findEntryById(filtered, selectedId) == null) {
-            selectedId = filtered.isEmpty() ? null : filtered.getFirst().id();
+            selectedId = filtered.isEmpty() ? null : filtered.getFirst()
+                                                             .id();
         }
         if (!resetScroll) {
             ensureSelectedVisible();
@@ -359,14 +467,20 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void ensureSelectedVisible() {
-        if (selectedId == null) return;
+        if (selectedId == null)
+            return;
         for (int i = 0; i < filtered.size(); i++) {
-            if (filtered.get(i).id().equals(selectedId)) {
+            if (filtered.get(i)
+                        .id()
+                        .equals(selectedId)) {
                 int rowTop = i * BlockSurfaceCatalog.ROW_HEIGHT;
                 int rowBottom = rowTop + BlockSurfaceCatalog.ROW_HEIGHT;
-                int viewH = layout.listViewport().height();
-                if (rowTop < scrollOffset) scrollOffset = rowTop;
-                else if (rowBottom > scrollOffset + viewH) scrollOffset = rowBottom - viewH;
+                int viewH = layout.listViewport()
+                                  .height();
+                if (rowTop < scrollOffset)
+                    scrollOffset = rowTop;
+                else if (rowBottom > scrollOffset + viewH)
+                    scrollOffset = rowBottom - viewH;
                 scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
                 return;
             }
@@ -374,7 +488,8 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void selectEntry(Entry entry) {
-        if (entry == null) return;
+        if (entry == null)
+            return;
         selectedId = entry.id();
         cancelConfirmResetAll();
         ensureSelectedVisible();
@@ -384,22 +499,27 @@ public final class BlockSurfaceScreen extends Screen {
     private void cancelConfirmResetAll() {
         if (confirmResetAll) {
             confirmResetAll = false;
-            if (resetAllButton != null) resetAllButton.setMessage(text("block_surfaces.reset_all"));
+            if (resetAllButton != null)
+                resetAllButton.setMessage(text("block_surfaces.reset_all"));
         }
     }
 
     private void clearCopiedNotice() {
         if (copiedNotice) {
             copiedNotice = false;
-            if (copyJsonButton != null) copyJsonButton.setMessage(text("copy_json"));
+            if (copyJsonButton != null)
+                copyJsonButton.setMessage(text("copy_json"));
         }
     }
 
     private Surface.Resolved resolveEntry(Entry entry) {
         BlockState state = blockStates.get(entry.id());
         Surface material = state == null ? Surface.BASE : BlockMaterials.of(state.getBlock());
-        return Surface.resolve(entry.id(), entry.vanillaSlippery(), material,
-                PhysicsConfigStore.current(), PhysicsConfigStore.surfaces());
+        return Surface.resolve(entry.id(),
+                               entry.vanillaSlippery(),
+                               material,
+                               PhysicsConfigStore.current(),
+                               PhysicsConfigStore.surfaces());
     }
 
     private void syncDetailControls() {
@@ -415,7 +535,8 @@ public final class BlockSurfaceScreen extends Screen {
         frictionInput.setEditable(editable);
         gripSlider.active = editable;
         gripInput.setEditable(editable);
-        for (Button btn : presetButtons) btn.active = editable;
+        for (Button btn : presetButtons)
+            btn.active = editable;
         resetBlockButton.active = selected != null && canEdit
                 && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
         resetAllButton.active = canEdit;
@@ -426,10 +547,12 @@ public final class BlockSurfaceScreen extends Screen {
         try {
             Entry selected = selectedEntry();
             if (selected == null) {
-                frictionSlider.setActual(PhysicsConfigStore.current().stoneFriction());
+                frictionSlider.setActual(PhysicsConfigStore.current()
+                                                           .stoneFriction());
                 setFrictionInputText("");
                 frictionInput.setTextColor(COLOR_INPUT_OK);
-                gripSlider.setActual(PhysicsConfigStore.current().gripSpeed());
+                gripSlider.setActual(PhysicsConfigStore.current()
+                                                       .gripSpeed());
                 setGripInputText("");
                 gripInput.setTextColor(COLOR_INPUT_OK);
                 return;
@@ -463,15 +586,19 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void saveIfDirty() {
-        if (dirty) saveNow();
+        if (dirty)
+            saveNow();
     }
 
-    private void applySurfaceValues(
-            double friction, double gripSpeed,
-            boolean syncFrictionSlider, boolean syncGripSlider,
-            boolean updateFrictionText, boolean updateGripText) {
+    private void applySurfaceValues(double friction,
+                                    double gripSpeed,
+                                    boolean syncFrictionSlider,
+                                    boolean syncGripSlider,
+                                    boolean updateFrictionText,
+                                    boolean updateGripText) {
         Entry selected = selectedEntry();
-        if (selected == null || !PhysicsConfigStore.canEdit()) return;
+        if (selected == null || !PhysicsConfigStore.canEdit())
+            return;
         cancelConfirmResetAll();
         clearCopiedNotice();
         Surface next = new Surface(friction, gripSpeed).sanitized();
@@ -480,8 +607,10 @@ public final class BlockSurfaceScreen extends Screen {
 
         syncingControls = true;
         try {
-            if (syncFrictionSlider) frictionSlider.setActual(next.friction());
-            if (syncGripSlider) gripSlider.setActual(next.gripSpeed());
+            if (syncFrictionSlider)
+                frictionSlider.setActual(next.friction());
+            if (syncGripSlider)
+                gripSlider.setActual(next.gripSpeed());
             if (updateFrictionText) {
                 setFrictionInputText(BlockSurfaceCatalog.formatFriction(next.friction()));
                 frictionInput.setTextColor(COLOR_INPUT_OK);
@@ -504,10 +633,12 @@ public final class BlockSurfaceScreen extends Screen {
 
     private void onFrictionInputChanged(String raw) {
         // EditBox invokes its responder on focus/cursor clicks without changing text; ignore unchanged values.
-        if (syncingControls || raw.equals(lastFrictionInputText)) return;
+        if (syncingControls || raw.equals(lastFrictionInputText))
+            return;
         lastFrictionInputText = raw;
         Entry selected = selectedEntry();
-        if (selected == null) return;
+        if (selected == null)
+            return;
         var parsed = BlockSurfaceCatalog.parseNumber(raw);
         if (parsed.isEmpty()) {
             frictionInput.setTextColor(COLOR_INPUT_INVALID);
@@ -521,10 +652,12 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private void onGripInputChanged(String raw) {
-        if (syncingControls || raw.equals(lastGripInputText)) return;
+        if (syncingControls || raw.equals(lastGripInputText))
+            return;
         lastGripInputText = raw;
         Entry selected = selectedEntry();
-        if (selected == null) return;
+        if (selected == null)
+            return;
         var parsed = BlockSurfaceCatalog.parseNumber(raw);
         if (parsed.isEmpty()) {
             gripInput.setTextColor(COLOR_INPUT_INVALID);
@@ -539,7 +672,8 @@ public final class BlockSurfaceScreen extends Screen {
 
     private void normalizeNumberInputs() {
         Entry selected = selectedEntry();
-        if (selected == null) return;
+        if (selected == null)
+            return;
         Surface current = resolveEntry(selected).surface();
         syncingControls = true;
         try {
@@ -552,16 +686,19 @@ public final class BlockSurfaceScreen extends Screen {
         }
     }
 
-    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            if (maxScroll > 0 && layout.scrollbar().contains(mouseX, mouseY)) {
+            if (maxScroll > 0 && layout.scrollbar()
+                                       .contains(mouseX, mouseY)) {
                 draggingScrollbar = true;
                 dragStartMouseY = mouseY;
                 dragStartScroll = scrollOffset;
                 scrollFromBarClick(mouseY);
                 return true;
             }
-            if (layout.listViewport().contains(mouseX, mouseY)) {
+            if (layout.listViewport()
+                      .contains(mouseX, mouseY)) {
                 int index = rowIndexAt(mouseY);
                 if (index >= 0 && index < filtered.size()) {
                     normalizeNumberInputs();
@@ -586,9 +723,11 @@ public final class BlockSurfaceScreen extends Screen {
         return handled;
     }
 
-    @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (draggingScrollbar && button == 0 && maxScroll > 0) {
-            int trackH = layout.scrollbar().height();
+            int trackH = layout.scrollbar()
+                               .height();
             int thumbH = scrollbarThumbHeight();
             int travel = Math.max(1, trackH - thumbH);
             double delta = (mouseY - dragStartMouseY) / travel * maxScroll;
@@ -598,7 +737,8 @@ public final class BlockSurfaceScreen extends Screen {
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
-    @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == 0 && draggingScrollbar) {
             draggingScrollbar = false;
             return true;
@@ -606,15 +746,20 @@ public final class BlockSurfaceScreen extends Screen {
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (maxScroll > 0 && (layout.listPanel().contains(mouseX, mouseY) || !layout.detailPanel().contains(mouseX, mouseY))) {
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (maxScroll > 0 && (layout.listPanel()
+                                    .contains(mouseX, mouseY)
+                || !layout.detailPanel()
+                          .contains(mouseX, mouseY))) {
             scrollOffset = Mth.clamp(scrollOffset - scrollY * BlockSurfaceCatalog.ROW_HEIGHT * 1.5, 0, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             onClose();
             return true;
@@ -637,12 +782,16 @@ public final class BlockSurfaceScreen extends Screen {
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
-                int step = Math.max(1, layout.listViewport().height() / BlockSurfaceCatalog.ROW_HEIGHT);
+                int step = Math.max(1,
+                                    layout.listViewport()
+                                          .height() / BlockSurfaceCatalog.ROW_HEIGHT);
                 moveSelection(step);
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_PAGE_UP) {
-                int step = Math.max(1, layout.listViewport().height() / BlockSurfaceCatalog.ROW_HEIGHT);
+                int step = Math.max(1,
+                                    layout.listViewport()
+                                          .height() / BlockSurfaceCatalog.ROW_HEIGHT);
                 moveSelection(-step);
                 return true;
             }
@@ -653,7 +802,9 @@ public final class BlockSurfaceScreen extends Screen {
     private void moveSelection(int delta) {
         int currentIndex = 0;
         for (int i = 0; i < filtered.size(); i++) {
-            if (filtered.get(i).id().equals(selectedId)) {
+            if (filtered.get(i)
+                        .id()
+                        .equals(selectedId)) {
                 currentIndex = i;
                 break;
             }
@@ -663,19 +814,27 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private int rowIndexAt(double mouseY) {
-        double rel = mouseY - layout.listViewport().y() + scrollOffset;
+        double rel = mouseY - layout.listViewport()
+                                    .y()
+                + scrollOffset;
         return rel < 0 ? -1 : (int) (rel / BlockSurfaceCatalog.ROW_HEIGHT);
     }
 
     private int scrollbarThumbHeight() {
-        int trackH = layout.scrollbar().height();
+        int trackH = layout.scrollbar()
+                           .height();
         int totalH = Math.max(1, filtered.size() * BlockSurfaceCatalog.ROW_HEIGHT);
-        return Mth.clamp((int) Math.round((double) trackH * layout.listViewport().height() / totalH), 16, trackH);
+        return Mth.clamp((int) Math.round((double) trackH * layout.listViewport()
+                                                                  .height() / totalH),
+                         16,
+                         trackH);
     }
 
     private void scrollFromBarClick(double mouseY) {
-        int trackY = layout.scrollbar().y();
-        int trackH = layout.scrollbar().height();
+        int trackY = layout.scrollbar()
+                           .y();
+        int trackH = layout.scrollbar()
+                           .height();
         int thumbH = scrollbarThumbHeight();
         int travel = Math.max(1, trackH - thumbH);
         double ratio = Mth.clamp((mouseY - trackY - thumbH * 0.5) / travel, 0.0, 1.0);
@@ -684,12 +843,14 @@ public final class BlockSurfaceScreen extends Screen {
         dragStartScroll = scrollOffset;
     }
 
-    @Override public void removed() {
+    @Override
+    public void removed() {
         saveIfDirty();
         super.removed();
     }
 
-    @Override public void onClose() {
+    @Override
+    public void onClose() {
         saveNow();
         if (minecraft != null && parent != null) {
             minecraft.setScreen(parent);
@@ -698,11 +859,13 @@ public final class BlockSurfaceScreen extends Screen {
         }
     }
 
-    @Override public boolean isPauseScreen() {
+    @Override
+    public boolean isPauseScreen() {
         return parent != null && parent.isPauseScreen();
     }
 
-    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
         Rect list = layout.listPanel();
         g.fill(list.x(), list.y(), list.right(), list.bottom(), PANEL_BG);
@@ -712,11 +875,15 @@ public final class BlockSurfaceScreen extends Screen {
         g.renderOutline(detail.x(), detail.y(), detail.width(), detail.height(), PANEL_BORDER);
     }
 
-    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
 
-        g.drawCenteredString(font, PhysicsConfigStore.canEdit() ? title : text("block_surfaces.read_only", title),
-                width / 2, 7, 0xffffff);
+        g.drawCenteredString(font,
+                             PhysicsConfigStore.canEdit() ? title : text("block_surfaces.read_only", title),
+                             width / 2,
+                             7,
+                             0xffffff);
         Entry tooltipTarget = renderListPanel(g, mouseX, mouseY);
         Entry detailTooltipTarget = renderDetailHeader(g, mouseX, mouseY);
 
@@ -736,8 +903,11 @@ public final class BlockSurfaceScreen extends Screen {
                 case CONFIGURED -> "block_surfaces.empty.configured";
                 case ALL -> "block_surfaces.empty.all";
             });
-            g.drawCenteredString(font, emptyMessage, view.x() + view.width() / 2,
-                    view.y() + view.height() / 2 - 4, 0xff9aa0a6);
+            g.drawCenteredString(font,
+                                 emptyMessage,
+                                 view.x() + view.width() / 2,
+                                 view.y() + view.height() / 2 - 4,
+                                 0xff9aa0a6);
             return null;
         }
 
@@ -746,13 +916,14 @@ public final class BlockSurfaceScreen extends Screen {
 
         int firstRow = Math.max(0, (int) (scrollOffset / BlockSurfaceCatalog.ROW_HEIGHT));
         int lastRow = Math.min(filtered.size() - 1,
-                (int) ((scrollOffset + view.height()) / BlockSurfaceCatalog.ROW_HEIGHT) + 1);
+                               (int) ((scrollOffset + view.height()) / BlockSurfaceCatalog.ROW_HEIGHT) + 1);
 
         g.enableScissor(view.x(), view.y(), view.right(), view.bottom());
         for (int i = firstRow; i <= lastRow; i++) {
             Entry entry = filtered.get(i);
             int rowY = view.y() + i * BlockSurfaceCatalog.ROW_HEIGHT - (int) Math.round(scrollOffset);
-            boolean selected = entry.id().equals(selectedId);
+            boolean selected = entry.id()
+                                    .equals(selectedId);
             boolean hovered = i == hoveredRow;
 
             if (selected) {
@@ -767,14 +938,20 @@ public final class BlockSurfaceScreen extends Screen {
             if (resolved.source() == Surface.Source.CUSTOM) {
                 g.fill(view.x() + 1, rowY + 2, view.x() + 3, rowY + BlockSurfaceCatalog.ROW_HEIGHT - 3, COLOR_CUSTOM);
             } else if (resolved.source() == Surface.Source.DEFAULT_TABLE) {
-                g.fill(view.x() + 1, rowY + 2, view.x() + 3, rowY + BlockSurfaceCatalog.ROW_HEIGHT - 3, COLOR_DEFAULT_TABLE);
+                g.fill(view.x()
+                        + 1,
+                       rowY + 2,
+                       view.x() + 3,
+                       rowY + BlockSurfaceCatalog.ROW_HEIGHT - 3,
+                       COLOR_DEFAULT_TABLE);
             }
 
             int iconX = view.x() + 5;
             int iconY = rowY + (BlockSurfaceCatalog.ROW_HEIGHT - 16) / 2;
             renderBlockIcon(g, entry, iconX, iconY, 1.0f);
 
-            String frictionText = BlockSurfaceCatalog.formatFriction(resolved.surface().friction());
+            String frictionText = BlockSurfaceCatalog.formatFriction(resolved.surface()
+                                                                             .friction());
             int valueW = font.width(frictionText);
             int valueX = view.right() - valueW - 5;
             g.drawString(font, frictionText, valueX, rowY + 8, valueColor, false);
@@ -803,8 +980,11 @@ public final class BlockSurfaceScreen extends Screen {
         Rect panel = layout.detailPanel();
         Entry selected = selectedEntry();
         if (selected == null) {
-            g.drawCenteredString(font, text("block_surfaces.select"),
-                    panel.x() + panel.width() / 2, panel.y() + 18, 0xff9aa0a6);
+            g.drawCenteredString(font,
+                                 text("block_surfaces.select"),
+                                 panel.x() + panel.width() / 2,
+                                 panel.y() + 18,
+                                 0xff9aa0a6);
             return null;
         }
 
@@ -827,8 +1007,8 @@ public final class BlockSurfaceScreen extends Screen {
         g.drawString(font, idLine, textX, lineStartY + 11, selected.isModded() ? 0xff9cd6a4 : 0xff9aa4b2, false);
         g.drawString(font, statusLine, textX, lineStartY + 22, sourceColor(resolved.source()), false);
 
-        if (mouseX >= iconRect.x() && mouseX < panel.right() - 4
-                && mouseY >= iconRect.y() && mouseY < iconRect.bottom() + 4) {
+        if (mouseX >= iconRect.x() && mouseX < panel.right() - 4 && mouseY >= iconRect.y()
+                && mouseY < iconRect.bottom() + 4) {
             return selected;
         }
         return null;
@@ -838,12 +1018,15 @@ public final class BlockSurfaceScreen extends Screen {
         Surface.Resolved resolved = resolveEntry(entry);
         var lines = new ArrayList<Component>();
         lines.add(Component.literal(entry.displayName()));
-        lines.add(Component.literal(entry.id()).withStyle(s -> s.withColor(entry.isModded() ? 0x9cd6a4 : 0x9aa4b2)));
-        lines.add(text("block_surfaces.values", BlockSurfaceCatalog.formatFriction(resolved.surface().friction()),
-                BlockSurfaceCatalog.formatGripSpeed(resolved.surface().gripSpeed()))
-                .withStyle(s -> s.withColor(sourceColor(resolved.source()) & 0xffffff)));
-        lines.add(text("block_surfaces.source", sourceLabel(entry, resolved.source()))
-                .withStyle(s -> s.withColor(0xc8ced8)));
+        lines.add(Component.literal(entry.id())
+                           .withStyle(s -> s.withColor(entry.isModded() ? 0x9cd6a4 : 0x9aa4b2)));
+        lines.add(text("block_surfaces.values",
+                       BlockSurfaceCatalog.formatFriction(resolved.surface()
+                                                                  .friction()),
+                       BlockSurfaceCatalog.formatGripSpeed(resolved.surface()
+                                                                   .gripSpeed())).withStyle(s -> s.withColor(sourceColor(resolved.source()) & 0xffffff)));
+        lines.add(text("block_surfaces.source",
+                       sourceLabel(entry, resolved.source())).withStyle(s -> s.withColor(0xc8ced8)));
         g.renderComponentTooltip(font, lines, mouseX, mouseY);
     }
 
@@ -853,17 +1036,23 @@ public final class BlockSurfaceScreen extends Screen {
             if (Math.abs(scale - 1.0f) < 1e-3f) {
                 g.renderFakeItem(stack, x, y);
             } else {
-                g.pose().pushPose();
-                g.pose().translate(x, y, 0);
-                g.pose().scale(scale, scale, 1.0f);
+                g.pose()
+                 .pushPose();
+                g.pose()
+                 .translate(x, y, 0);
+                g.pose()
+                 .scale(scale, scale, 1.0f);
                 g.renderFakeItem(stack, 0, 0);
-                g.pose().popPose();
+                g.pose()
+                 .popPose();
             }
             return;
         }
         BlockState state = blockStates.get(entry.id());
         if (state != null && minecraft != null) {
-            TextureAtlasSprite sprite = minecraft.getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
+            TextureAtlasSprite sprite = minecraft.getBlockRenderer()
+                                                 .getBlockModelShaper()
+                                                 .getParticleIcon(state);
             if (sprite != null) {
                 int size = Math.max(8, Math.round(16 * scale));
                 g.blit(x, y, 0, size, size, sprite);
@@ -877,9 +1066,11 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private String ellipsize(String text, int maxWidth) {
-        if (font.width(text) <= maxWidth) return text;
+        if (font.width(text) <= maxWidth)
+            return text;
         int ellipsisW = font.width("…");
-        if (maxWidth <= ellipsisW) return "";
+        if (maxWidth <= ellipsisW)
+            return "";
         return font.plainSubstrByWidth(text, maxWidth - ellipsisW) + "…";
     }
 
@@ -893,7 +1084,8 @@ public final class BlockSurfaceScreen extends Screen {
     }
 
     private static Component sourceLabel(Entry entry, Surface.Source source) {
-        if (entry.missing() && source != Surface.Source.MATERIAL_DEFAULT && source != Surface.Source.SLIPPERY_FALLBACK) {
+        if (entry.missing() && source != Surface.Source.MATERIAL_DEFAULT
+                && source != Surface.Source.SLIPPERY_FALLBACK) {
             return text("block_surfaces.source.missing");
         }
         return text(switch (source) {
@@ -931,17 +1123,20 @@ public final class BlockSurfaceScreen extends Screen {
             return frictionMode ? BlockSurfaceCatalog.snapFriction(raw) : BlockSurfaceCatalog.snapGripSpeed(raw);
         }
 
-        @Override protected void updateMessage() {
+        @Override
+        protected void updateMessage() {
             setMessage(frictionMode
                     ? CommonComponents.optionNameValue(text("block_surfaces.friction"),
-                            Component.literal(BlockSurfaceCatalog.formatFriction(actual)))
+                                                       Component.literal(BlockSurfaceCatalog.formatFriction(actual)))
                     : CommonComponents.optionNameValue(text("block_surfaces.grip_speed"),
-                            Component.literal(BlockSurfaceCatalog.formatGripSpeed(actual))));
+                                                       Component.literal(BlockSurfaceCatalog.formatGripSpeed(actual))));
         }
 
-        @Override protected void applyValue() {
+        @Override
+        protected void applyValue() {
             Entry selected = selectedEntry();
-            if (selected == null) return;
+            if (selected == null)
+                return;
             actual = snappedFromSlider();
             Surface current = resolveEntry(selected).surface();
             // Do not overwrite this.value during slider interaction so fractional key increments do not snap back.
@@ -953,15 +1148,17 @@ public final class BlockSurfaceScreen extends Screen {
             updateMessage();
         }
 
-        @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        @Override
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
             if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT) {
                 Entry selected = selectedEntry();
-                if (selected == null) return false;
+                if (selected == null)
+                    return false;
                 int dir = keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : -1;
-                double next = frictionMode
-                        ? BlockSurfaceCatalog.stepFriction(actual, dir)
+                double next = frictionMode ? BlockSurfaceCatalog.stepFriction(actual, dir)
                         : BlockSurfaceCatalog.stepGripSpeed(actual, dir);
-                if (next == actual) return true;
+                if (next == actual)
+                    return true;
                 setActual(next);
                 Surface current = resolveEntry(selected).surface();
                 if (frictionMode) {
@@ -975,7 +1172,8 @@ public final class BlockSurfaceScreen extends Screen {
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
 
-        @Override public void onRelease(double mouseX, double mouseY) {
+        @Override
+        public void onRelease(double mouseX, double mouseY) {
             super.onRelease(mouseX, mouseY);
             saveIfDirty();
         }

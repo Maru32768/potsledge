@@ -9,12 +9,16 @@ public final class PacketValidation {
     public record Strike(double x, double y, double z, float yaw, int step) {
         public static Strike at(PotPhysicsState state, int step) {
             double reach = state.shoulderU() + state.headRelU();
-            return new Strike(state.x() + reach * state.plane.ux(), state.headV(),
-                    state.z() + reach * state.plane.uz(), (float) state.plane.yawDeg(), step);
+            return new Strike(state.x() + reach * state.plane.ux(),
+                              state.headV(),
+                              state.z() + reach * state.plane.uz(),
+                              (float) state.plane.yawDeg(),
+                              step);
         }
 
         public boolean matchesPose(float previousYaw, State end) {
-            if (step < 1 || step > HammerPhysics.STEPS || !Float.isFinite(yaw) || Math.abs(yaw) > 180) return false;
+            if (step < 1 || step > HammerPhysics.STEPS || !Float.isFinite(yaw) || Math.abs(yaw) > 180)
+                return false;
             if (step < HammerPhysics.STEPS) {
                 // A cardinal snap can fall on either side of the blow. Smooth turning covers at most 6° per tick.
                 return Math.abs(Math.IEEEremainder(yaw - previousYaw, 360)) <= 6.01
@@ -30,44 +34,69 @@ public final class PacketValidation {
 
     // impact, scrape, block and potSpeed are the loudest of the synced substeps' HammerPhysics.Impact; tilt is
     // PotPhysicsState.tilt.
-    public record State(double x, double y, double z, float yaw, float angle, float length,
-                        float targetU, float targetV, float impact, float scrape, int block, float potSpeed,
-                        float tilt, @Nullable Strike strike) {
-        public State(double x, double y, double z, float yaw, float angle, float length,
-                     float targetU, float targetV, float impact, float scrape, int block, float potSpeed, float tilt) {
+    public record State(double x, double y, double z, float yaw, float angle, float length, float targetU,
+            float targetV, float impact, float scrape, int block, float potSpeed, float tilt, @Nullable Strike strike) {
+        public State(double x,
+                     double y,
+                     double z,
+                     float yaw,
+                     float angle,
+                     float length,
+                     float targetU,
+                     float targetV,
+                     float impact,
+                     float scrape,
+                     int block,
+                     float potSpeed,
+                     float tilt) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, tilt, null);
         }
 
-        public State(double x, double y, double z, float yaw, float angle, float length,
-                     float targetU, float targetV, float impact, float scrape, int block, float potSpeed) {
+        public State(double x,
+                     double y,
+                     double z,
+                     float yaw,
+                     float angle,
+                     float length,
+                     float targetU,
+                     float targetV,
+                     float impact,
+                     float scrape,
+                     int block,
+                     float potSpeed) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, 0);
         }
 
-        public State(double x, double y, double z, float yaw, float angle, float length,
-                     float targetU, float targetV, float impact, float scrape) {
+        public State(double x,
+                     double y,
+                     double z,
+                     float yaw,
+                     float angle,
+                     float length,
+                     float targetU,
+                     float targetV,
+                     float impact,
+                     float scrape) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, 0, 0);
         }
     }
 
     public static boolean valid(State s, boolean driver, double x, double y, double z, float yaw) {
-        if (!driver || !Double.isFinite(s.x) || !Double.isFinite(s.y) || !Double.isFinite(s.z)
-                || !Float.isFinite(s.yaw) || !Float.isFinite(s.angle) || !Float.isFinite(s.length)
-                || !Float.isFinite(s.targetU) || !Float.isFinite(s.targetV)
-                || !Float.isFinite(s.impact) || !Float.isFinite(s.scrape) || !Float.isFinite(s.potSpeed)
-                || !Float.isFinite(s.tilt)) return false;
+        if (!driver || !Double.isFinite(s.x) || !Double.isFinite(s.y) || !Double.isFinite(s.z) || !Float.isFinite(s.yaw)
+                || !Float.isFinite(s.angle) || !Float.isFinite(s.length) || !Float.isFinite(s.targetU)
+                || !Float.isFinite(s.targetV) || !Float.isFinite(s.impact) || !Float.isFinite(s.scrape)
+                || !Float.isFinite(s.potSpeed) || !Float.isFinite(s.tilt))
+            return false;
         double dx = s.x - x, dy = s.y - y, dz = s.z - z;
         double turn = Math.abs(Math.IEEEremainder(s.yaw - yaw, 360));
         PlaneBasis plane = new PlaneBasis(s.yaw);
         boolean inPlane = turn > 1e-4 || Math.abs(dx * plane.nx() + dz * plane.nz()) < .01;
-        return Math.abs(s.yaw) <= 180 && turn <= 105
-                && inPlane
-                && dx * dx + dy * dy + dz * dz <= MAX_STEP_DIST_SQ
-                && Math.abs(s.angle) <= (float) Math.PI
-                && s.length >= (float) PotPhysicsState.MIN && s.length <= (float) PotPhysicsState.MAX
+        return Math.abs(s.yaw) <= 180 && turn <= 105 && inPlane && dx * dx + dy * dy + dz * dz <= MAX_STEP_DIST_SQ
+                && Math.abs(s.angle) <= (float) Math.PI && s.length >= (float) PotPhysicsState.MIN
+                && s.length <= (float) PotPhysicsState.MAX
                 && Math.hypot(s.targetU, s.targetV - PotPhysicsState.CONTROL_CENTER_V) <= PotPhysicsState.CONTROL + 1e-6
-                && s.impact >= 0 && s.impact <= 160 && s.scrape >= 0 && s.scrape <= 160
-                && s.potSpeed >= 0 && s.potSpeed <= 160 && s.block >= 0
-                && Math.abs(s.tilt) <= (float) PotPhysicsState.MAX_TILT;
+                && s.impact >= 0 && s.impact <= 160 && s.scrape >= 0 && s.scrape <= 160 && s.potSpeed >= 0
+                && s.potSpeed <= 160 && s.block >= 0 && Math.abs(s.tilt) <= (float) PotPhysicsState.MAX_TILT;
     }
 
     // The lean reaches other viewers as the entity's pitch, which vanilla sends in 256ths of a turn, rounded

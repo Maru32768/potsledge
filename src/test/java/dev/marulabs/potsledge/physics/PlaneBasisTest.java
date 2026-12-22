@@ -1,10 +1,11 @@
 package dev.marulabs.potsledge.physics;
 
-import static org.junit.jupiter.api.Assertions.*;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.DoubleRange;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class PlaneBasisTest {
     @Property(tries = 100, seed = "473")
@@ -29,7 +30,8 @@ class PlaneBasisTest {
         assertTrue(s.vu * s.vu <= speed * speed + 1e-9);
     }
 
-    @Test void obliqueSlicingExcludesOffPlaneBlocksAndKeepsDiagonalSolids() {
+    @Test
+    void obliqueSlicingExcludesOffPlaneBlocksAndKeepsDiagonalSolids() {
         for (double yaw : new double[]{0, 37, 45, 90, 135, 180, -45, -135}) {
             var b = new PlaneBasis(yaw);
             assertNotNull(b.sliceAabb(-0.5, 0.5, -0.5, 0.5, 0, 1, .375, 3, 4, 0));
@@ -38,7 +40,8 @@ class PlaneBasisTest {
         }
     }
 
-    @Test void cardinalSnapAlignsObliqueAnglesTo0_90_180_270() {
+    @Test
+    void cardinalSnapAlignsObliqueAnglesTo0_90_180_270() {
         var s = new PotPhysicsState(0, 0, 0, 37);
         s.snapCardinal(1);
         assertEquals(90, s.plane.yawDeg(), 1e-9);

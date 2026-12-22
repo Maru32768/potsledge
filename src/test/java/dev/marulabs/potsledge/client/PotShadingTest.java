@@ -1,7 +1,5 @@
 package dev.marulabs.potsledge.client;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import dev.marulabs.potsledge.PotFinish;
 import dev.marulabs.potsledge.PotFinish.Material;
 import net.minecraft.SharedConstants;
@@ -11,8 +9,11 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 class PotShadingTest {
-    @BeforeAll static void startRegistries() {
+    @BeforeAll
+    static void startRegistries() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
@@ -21,7 +22,8 @@ class PotShadingTest {
         return new PotShading(new PotFinish(material, coats), new Vector3f(0, 0, 1), 0, 0);
     }
 
-    @Test void bareIronIconHasAVisibleLipAndADarkOpening() {
+    @Test
+    void bareIronIconHasAVisibleLipAndADarkOpening() {
         var icon = front(Material.NONE, 0);
         int lip = ARGB32.green(icon.color(0, 1, 0, 11));
         int belly = ARGB32.green(icon.color(0, 0, 1, 5));
@@ -30,7 +32,8 @@ class PotShadingTest {
         assertTrue(belly > inside);
     }
 
-    @Test void everyCoatOfGoldBrightensTheBelly() {
+    @Test
+    void everyCoatOfGoldBrightensTheBelly() {
         int previous = 0;
         for (int i = 1; i <= 50; i++) {
             int color = front(Material.GOLD, i).color(0, 0, 1, 5);
@@ -43,7 +46,8 @@ class PotShadingTest {
         assertTrue(ARGB32.green(previous) > ARGB32.blue(previous));
     }
 
-    @Test void aGoldHighlightChangesWithTheViewAndIsBrighterThanYellowDye() {
+    @Test
+    void aGoldHighlightChangesWithTheViewAndIsBrighterThanYellowDye() {
         var side = new PotShading(new PotFinish(Material.GOLD, 50), new Vector3f(1, 0, 0), 0, 0);
         int gold = front(Material.GOLD, 50).color(-.4f, .45f, .798f, 6);
         int yellow = front(Material.YELLOW, 50).color(-.4f, .45f, .798f, 6);
@@ -52,15 +56,18 @@ class PotShadingTest {
         assertTrue(ARGB32.blue(gold) > ARGB32.blue(turned) + 100);
     }
 
-    @Test void adjacentOuterBandsShareTheSameColorAtTheirCommonEdge() {
+    @Test
+    void adjacentOuterBandsShareTheSameColorAtTheirCommonEdge() {
         for (var material : Material.values()) {
-            if (material == Material.NONE) continue;
+            if (material == Material.NONE)
+                continue;
             var shading = front(material, 50);
             assertEquals(shading.color(0, 0, 1, 4), shading.color(0, 0, 1, 5), material.name());
         }
     }
 
-    @Test void gemstonesCatchTheSameBrightHighlightAsGoldAndKeepTheirOwnColorInShade() {
+    @Test
+    void gemstonesCatchTheSameBrightHighlightAsGoldAndKeepTheirOwnColorInShade() {
         var gold = front(Material.GOLD, 50);
         int highlight = gold.color(-.4f, .45f, .798f, 6);
         for (var gem : new Material[]{Material.DIAMOND, Material.EMERALD, Material.AMETHYST}) {

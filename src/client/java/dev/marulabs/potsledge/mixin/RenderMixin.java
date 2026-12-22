@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class RenderMixin {
     @Inject(method = "render", at = @At("HEAD"))
     private void stepFramePhysics(DeltaTracker tracker, boolean renderLevel, CallbackInfo ci) {
-        if (renderLevel) ClientPotController.onRenderFrame();
+        if (renderLevel)
+            ClientPotController.onRenderFrame();
     }
 }

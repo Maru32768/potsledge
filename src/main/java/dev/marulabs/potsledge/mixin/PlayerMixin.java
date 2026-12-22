@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class PlayerMixin {
     @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
     private void requireHold(CallbackInfoReturnable<Boolean> result) {
-        if (((Player) (Object) this).getVehicle() instanceof PotEntity) result.setReturnValue(false);
+        if (((Player) (Object) this).getVehicle() instanceof PotEntity)
+            result.setReturnValue(false);
     }
 }

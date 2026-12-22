@@ -2,6 +2,7 @@ package dev.marulabs.potsledge.client;
 
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.Surface;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,21 +14,18 @@ final class BlockSurfaceCatalog {
     static final double GRIP_SPEED_STEP = 0.5;
     static final int ROW_HEIGHT = 26;
 
-    record Entry(
-            String id,
-            String namespace,
-            String modName,
-            String displayName,
-            boolean vanillaSlippery,
-            boolean nearby,
-            boolean missing) {
+    record Entry(String id, String namespace, String modName, String displayName, boolean vanillaSlippery,
+            boolean nearby, boolean missing) {
         boolean isModded() {
             return !"minecraft".equals(namespace);
         }
     }
 
     enum Filter {
-        ALL, CONFIGURED, MODDED, NEARBY;
+        ALL,
+        CONFIGURED,
+        MODDED,
+        NEARBY;
 
         String key() {
             return "block_surfaces.filter." + name().toLowerCase(Locale.ROOT);
@@ -43,13 +41,13 @@ final class BlockSurfaceCatalog {
         }
     }
 
-    record Preset(String key, double friction, double gripSpeed) {}
+    record Preset(String key, double friction, double gripSpeed) {
+    }
 
-    static final List<Preset> PRESETS = List.of(
-            new Preset("block_surfaces.preset.blue_ice", 0.0, 0.5),
-            new Preset("block_surfaces.preset.ice", 0.005, 2.0),
-            new Preset("block_surfaces.preset.stone", 0.15, 6.0),
-            new Preset("block_surfaces.preset.high_friction", 1.5, 8.0));
+    static final List<Preset> PRESETS = List.of(new Preset("block_surfaces.preset.blue_ice", 0.0, 0.5),
+                                                new Preset("block_surfaces.preset.ice", 0.005, 2.0),
+                                                new Preset("block_surfaces.preset.stone", 0.15, 6.0),
+                                                new Preset("block_surfaces.preset.high_friction", 1.5, 8.0));
 
     record Rect(int x, int y, int width, int height) {
         int right() {
@@ -65,32 +63,23 @@ final class BlockSurfaceCatalog {
         }
     }
 
-    record Layout(
-            Rect searchBox,
-            Rect filterButton,
-            Rect listPanel,
-            Rect listViewport,
-            Rect scrollbar,
-            Rect detailPanel,
-            Rect detailIcon,
-            Rect frictionSlider,
-            Rect frictionInput,
-            List<Rect> presetButtons,
-            Rect gripSlider,
-            Rect gripInput,
-            Rect resetBlockButton,
-            Rect resetAllButton,
-            Rect copyJsonButton,
-            Rect doneButton) {}
+    record Layout(Rect searchBox, Rect filterButton, Rect listPanel, Rect listViewport, Rect scrollbar,
+            Rect detailPanel, Rect detailIcon, Rect frictionSlider, Rect frictionInput, List<Rect> presetButtons,
+            Rect gripSlider, Rect gripInput, Rect resetBlockButton, Rect resetAllButton, Rect copyJsonButton,
+            Rect doneButton) {
+    }
 
-    private BlockSurfaceCatalog() {}
+    private BlockSurfaceCatalog() {
+    }
 
     static List<Entry> filter(List<Entry> all, Filter filter, String query, Map<String, Surface> surfaces) {
         List<String> tokens = tokenize(query);
         var result = new ArrayList<Entry>();
         for (Entry entry : all) {
-            if (!matchesFilter(entry, filter, surfaces)) continue;
-            if (!matchesTokens(entry, tokens)) continue;
+            if (!matchesFilter(entry, filter, surfaces))
+                continue;
+            if (!matchesTokens(entry, tokens))
+                continue;
             result.add(entry);
         }
         return result;
@@ -106,24 +95,34 @@ final class BlockSurfaceCatalog {
     }
 
     private static List<String> tokenize(String query) {
-        if (query == null || query.isBlank()) return List.of();
-        String normalized = query.replace('\u3000', ' ').trim().toLowerCase(Locale.ROOT);
-        if (normalized.isEmpty()) return List.of();
+        if (query == null || query.isBlank())
+            return List.of();
+        String normalized = query.replace('\u3000', ' ')
+                                 .trim()
+                                 .toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty())
+            return List.of();
         String[] parts = normalized.split("\\s+", -1);
         var tokens = new ArrayList<String>(parts.length);
         for (String part : parts) {
-            if (!part.isEmpty()) tokens.add(part);
+            if (!part.isEmpty())
+                tokens.add(part);
         }
         return tokens;
     }
 
     private static boolean matchesTokens(Entry entry, List<String> tokens) {
-        if (tokens.isEmpty()) return true;
-        String idLower = entry.id().toLowerCase(Locale.ROOT);
-        String nameLower = entry.displayName().toLowerCase(Locale.ROOT);
-        String modLower = entry.modName() == null ? "" : entry.modName().toLowerCase(Locale.ROOT);
+        if (tokens.isEmpty())
+            return true;
+        String idLower = entry.id()
+                              .toLowerCase(Locale.ROOT);
+        String nameLower = entry.displayName()
+                                .toLowerCase(Locale.ROOT);
+        String modLower = entry.modName() == null ? "" : entry.modName()
+                                                              .toLowerCase(Locale.ROOT);
         for (String token : tokens) {
-            if (!idLower.contains(token) && !nameLower.contains(token) && !modLower.contains(token)) return false;
+            if (!idLower.contains(token) && !nameLower.contains(token) && !modLower.contains(token))
+                return false;
         }
         return true;
     }
@@ -166,9 +165,11 @@ final class BlockSurfaceCatalog {
     }
 
     static OptionalDouble parseNumber(String raw) {
-        if (raw == null) return OptionalDouble.empty();
+        if (raw == null)
+            return OptionalDouble.empty();
         String trimmed = toAsciiDigits(raw.trim());
-        if (trimmed.isEmpty()) return OptionalDouble.empty();
+        if (trimmed.isEmpty())
+            return OptionalDouble.empty();
         try {
             double value = Double.parseDouble(trimmed);
             return Double.isFinite(value) ? OptionalDouble.of(value) : OptionalDouble.empty();
@@ -181,10 +182,14 @@ final class BlockSurfaceCatalog {
         var sb = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c >= '０' && c <= '９') sb.append((char) ('0' + (c - '０')));
-            else if (c == '．') sb.append('.');
-            else if (c == '－') sb.append('-');
-            else sb.append(c);
+            if (c >= '０' && c <= '９')
+                sb.append((char) ('0' + (c - '０')));
+            else if (c == '．')
+                sb.append('.');
+            else if (c == '－')
+                sb.append('-');
+            else
+                sb.append(c);
         }
         return sb.toString();
     }
@@ -219,16 +224,11 @@ final class BlockSurfaceCatalog {
         var listPanel = new Rect(left, paneTop, listW, paneH);
         int scrollbarW = 6;
         int listPad = 4;
-        var listViewport = new Rect(
-                listPanel.x() + listPad,
-                listPanel.y() + listPad,
-                Math.max(40, listPanel.width() - listPad * 2 - scrollbarW - 3),
-                Math.max(20, listPanel.height() - listPad * 2));
-        var scrollbar = new Rect(
-                listViewport.right() + 3,
-                listViewport.y(),
-                scrollbarW,
-                listViewport.height());
+        var listViewport = new Rect(listPanel.x() + listPad,
+                                    listPanel.y() + listPad,
+                                    Math.max(40, listPanel.width() - listPad * 2 - scrollbarW - 3),
+                                    Math.max(20, listPanel.height() - listPad * 2));
+        var scrollbar = new Rect(listViewport.right() + 3, listViewport.y(), scrollbarW, listViewport.height());
 
         var detailPanel = new Rect(listPanel.right() + paneGap, paneTop, detailW, paneH);
         int pad = 6;
@@ -282,14 +282,21 @@ final class BlockSurfaceCatalog {
         var copyJsonButton = new Rect(footerStartX + btnW + btnGap, footerY, btnW, 20);
         var doneButton = new Rect(footerStartX + (btnW + btnGap) * 2, footerY, btnW, 20);
 
-        return new Layout(
-                searchBox, filterButton,
-                listPanel, listViewport, scrollbar,
-                detailPanel, detailIcon,
-                frictionSlider, frictionInput,
-                List.copyOf(presetButtons),
-                gripSlider, gripInput,
-                resetBlockButton,
-                resetAllButton, copyJsonButton, doneButton);
+        return new Layout(searchBox,
+                          filterButton,
+                          listPanel,
+                          listViewport,
+                          scrollbar,
+                          detailPanel,
+                          detailIcon,
+                          frictionSlider,
+                          frictionInput,
+                          List.copyOf(presetButtons),
+                          gripSlider,
+                          gripInput,
+                          resetBlockButton,
+                          resetAllButton,
+                          copyJsonButton,
+                          doneButton);
     }
 }

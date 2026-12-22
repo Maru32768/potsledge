@@ -5,6 +5,7 @@ import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -22,19 +23,22 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
+
 import static java.lang.Math.*;
 
 public final class StageClimber {
     private static final int SECONDS = 900;
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
     private static final Field[] FIELDS = Arrays.stream(PotPhysicsState.class.getDeclaredFields())
-            .filter(f -> !Modifier.isStatic(f.getModifiers())).toArray(Field[]::new);
+                                                .filter(f -> !Modifier.isStatic(f.getModifiers()))
+                                                .toArray(Field[]::new);
 
     private static PotPhysicsState copy(PotPhysicsState state) {
         var next = new PotPhysicsState(0, 0, 0, 0);
         try {
             for (var f : FIELDS) {
-                if (!f.getType().isPrimitive() && f.getType() != PlaneBasis.class)
+                if (!f.getType()
+                      .isPrimitive() && f.getType() != PlaneBasis.class)
                     throw new IllegalStateException("Need a copy strategy for " + f);
                 f.set(next, f.get(state));
             }
@@ -51,7 +55,8 @@ public final class StageClimber {
     // What the client does for a turn key: the plane goes to a yaw about the pot, and a head that the new
     // plane has a block for moves out of it.
     record Turn(int yaw) implements Move {
-        @Override public void play(PotPhysicsState s, CollisionWorld terrain) {
+        @Override
+        public void play(PotPhysicsState s, CollisionWorld terrain) {
             s.setPlaneYaw(yaw);
             HammerPhysics.fitToPlane(s, terrain);
         }
@@ -59,18 +64,25 @@ public final class StageClimber {
 
     record Stroke(int u, int v, int moving, int hold) implements Move {
         static Stroke draw(Random random) {
-            if (random.nextInt(5) == 0) return new Stroke(0, 0, 0, 4 + random.nextInt(12));
+            if (random.nextInt(5) == 0)
+                return new Stroke(0, 0, 0, 4 + random.nextInt(12));
             int counts = 200 * (1 + random.nextInt(4));
             double angle = (random.nextBoolean() ? random.nextInt(16) : -random.nextInt(9)) * PI / 8;
-            return new Stroke((int) round(counts * cos(angle)), (int) round(counts * sin(angle)),
-                    2 + random.nextInt(3), random.nextInt(7));
+            return new Stroke((int) round(counts * cos(angle)),
+                              (int) round(counts * sin(angle)),
+                              2 + random.nextInt(3),
+                              random.nextInt(7));
         }
 
-        @Override public void play(PotPhysicsState s, CollisionWorld terrain) {
+        @Override
+        public void play(PotPhysicsState s, CollisionWorld terrain) {
             int steps = moving * HammerPhysics.STEPS;
             for (int i = 0; i < steps + hold * HammerPhysics.STEPS; i++)
-                HammerPhysics.substep(s, terrain.slice(s), i < steps ? (double) u / steps : 0,
-                        i < steps ? (double) v / steps : 0, PhysicsParams.DEFAULT);
+                HammerPhysics.substep(s,
+                                      terrain.slice(s),
+                                      i < steps ? (double) u / steps : 0,
+                                      i < steps ? (double) v / steps : 0,
+                                      PhysicsParams.DEFAULT);
         }
     }
 
@@ -96,16 +108,18 @@ public final class StageClimber {
     }
 
     private boolean atGoal(PotPhysicsState s) {
-        return floor(s.x()) == goal[0] && floor(s.z()) == goal[2] && abs(s.v - ground - goal[1]) < .001
-                && s.load > 0 && hypot(s.vu, s.vv) < .05;
+        return floor(s.x()) == goal[0] && floor(s.z()) == goal[2] && abs(s.v - ground - goal[1]) < .001 && s.load > 0
+                && hypot(s.vu, s.vv) < .05;
     }
 
     private boolean staysAtGoal(PotPhysicsState s, CollisionWorld terrain) {
-        if (!atGoal(s)) return false;
+        if (!atGoal(s))
+            return false;
         var next = copy(s);
         for (int i = 0; i < SETTLE.hold * HammerPhysics.STEPS; i++) {
             HammerPhysics.substep(next, terrain.slice(next), 0, 0, PhysicsParams.DEFAULT);
-            if (!atGoal(next)) return false;
+            if (!atGoal(next))
+                return false;
         }
         return true;
     }
@@ -118,8 +132,11 @@ public final class StageClimber {
 
     private record Pose(int along, int y, int angle, int vx, int vy) {
         static Pose of(PotPhysicsState s) {
-            return new Pose((int) floor(s.plane.project(s.x(), s.z()) * 3), (int) round(s.v * 2), (int) round(s.angle * 4 / PI),
-                    (int) signum(rint(s.vu / 3)), (int) signum(rint(s.vv / 3)));
+            return new Pose((int) floor(s.plane.project(s.x(), s.z()) * 3),
+                            (int) round(s.v * 2),
+                            (int) round(s.angle * 4 / PI),
+                            (int) signum(rint(s.vu / 3)),
+                            (int) signum(rint(s.vv / 3)));
         }
     }
 
@@ -144,8 +161,10 @@ public final class StageClimber {
 
         void add(Node node) {
             int i = index.computeIfAbsent(Pose.of(node.state), k -> poses.size());
-            if (i == poses.size()) poses.add(node);
-            else if (node.depth <= poses.get(i).depth) poses.set(i, node);
+            if (i == poses.size())
+                poses.add(node);
+            else if (node.depth <= poses.get(i).depth)
+                poses.set(i, node);
         }
     }
 
@@ -163,7 +182,8 @@ public final class StageClimber {
             var bucket = new Bucket(trial, distance(cell));
             frontier.add(bucket);
             return bucket;
-        }).add(node);
+        })
+               .add(node);
     }
 
     private Node pick(Random random) {
@@ -173,7 +193,8 @@ public final class StageClimber {
         return bucket.poses.get(random.nextInt(bucket.poses.size()));
     }
 
-    record Result(boolean reached, List<Move> route, int trials) {}
+    record Result(boolean reached, List<Move> route, int trials) {
+    }
 
     // limit is the trials a leg may take, and SECONDS is for all of them.
     Result search(CollisionWorld terrain, int limit) throws Exception {
@@ -190,13 +211,17 @@ public final class StageClimber {
         try (var pool = Executors.newFixedThreadPool(threads)) {
             for (int leg = 0; leg < turns.size(); leg++) {
                 var end = turns.get(leg);
-                goal = new int[] {end.x(), end.y(), end.z()};
+                goal = new int[]{end.x(), end.y(), end.z()};
                 var found = leg(from, random, worlds, pool, limit, begin);
                 report(found, leg);
                 tried += found.trials;
-                for (var node : path(found.last).reversed()) if (node.stroke != null) route.add(node.stroke);
-                if (!found.reached) return new Result(false, route, tried);
-                if (leg == turns.size() - 1) break;
+                for (var node : path(found.last).reversed())
+                    if (node.stroke != null)
+                        route.add(node.stroke);
+                if (!found.reached)
+                    return new Result(false, route, tried);
+                if (leg == turns.size() - 1)
+                    break;
                 var turn = new Turn(end.yaw());
                 from = copy(found.last.state);
                 turn.play(from, worlds.get());
@@ -207,10 +232,15 @@ public final class StageClimber {
     }
 
     // last came to rest at the leg's end, or is the best foothold when the trials or the time ran out.
-    private record Found(Node last, boolean reached, int trials) {}
+    private record Found(Node last, boolean reached, int trials) {
+    }
 
-    private Found leg(PotPhysicsState from, Random random, ThreadLocal<CollisionWorld> worlds,
-                      ExecutorService pool, int limit, long begin) throws Exception {
+    private Found leg(PotPhysicsState from,
+                      Random random,
+                      ThreadLocal<CollisionWorld> worlds,
+                      ExecutorService pool,
+                      int limit,
+                      long begin) throws Exception {
         archive.clear();
         frontier.clear();
         var best = new Node(from, null, null, 0);
@@ -229,10 +259,12 @@ public final class StageClimber {
                 save(node, ++tried);
                 if (atGoal(node.state)) {
                     var rested = node.extend(SETTLE, worlds.get());
-                    if (staysAtGoal(rested.state, worlds.get())) return new Found(rested, true, tried);
+                    if (staysAtGoal(rested.state, worlds.get()))
+                        return new Found(rested, true, tried);
                 }
-                if (node.state.load > 0 && (best.state.load == 0 ||
-                        distance(Cell.of(node.state)) < distance(Cell.of(best.state)))) best = node;
+                if (node.state.load > 0
+                        && (best.state.load == 0 || distance(Cell.of(node.state)) < distance(Cell.of(best.state))))
+                    best = node;
             }
         }
         return new Found(best, false, tried);
@@ -240,7 +272,8 @@ public final class StageClimber {
 
     private static List<Node> path(Node last) {
         var path = new ArrayList<Node>();
-        for (Node node = last; node != null; node = node.parent) path.add(node);
+        for (Node node = last; node != null; node = node.parent)
+            path.add(node);
         return path;
     }
 
@@ -253,16 +286,29 @@ public final class StageClimber {
         int previous = 0, most = 0;
         String hardest = "";
         System.out.printf("Leg %d to (%d, %d, %d). Trials between first visits to route cells (x, z, height), ending at rest for a finished leg:%n",
-                leg + 1, goal[0], goal[2], goal[1]);
+                          leg + 1,
+                          goal[0],
+                          goal[2],
+                          goal[1]);
         for (var node : path.reversed()) {
             var s = node.state;
             double span = hypot(hypot(s.x() - from.x(), s.z() - from.z()), s.v - from.v);
-            if (node != last && span < 5) continue;
-            if (!reached && span < .5) continue;
+            if (node != last && span < 5)
+                continue;
+            if (!reached && span < .5)
+                continue;
             int first = node == last && reached ? tried : archive.get(Cell.of(s)).first;
-            if (first <= previous) continue;
-            String stretch = String.format(Locale.ROOT, "(%6.2f, %5.2f, %5.2f) -> (%6.2f, %5.2f, %5.2f) %7d",
-                    from.x(), from.z(), from.v - ground, s.x(), s.z(), s.v - ground, first - previous);
+            if (first <= previous)
+                continue;
+            String stretch = String.format(Locale.ROOT,
+                                           "(%6.2f, %5.2f, %5.2f) -> (%6.2f, %5.2f, %5.2f) %7d",
+                                           from.x(),
+                                           from.z(),
+                                           from.v - ground,
+                                           s.x(),
+                                           s.z(),
+                                           s.v - ground,
+                                           first - previous);
             System.out.printf("  %s%n", stretch);
             if (first - previous > most) {
                 most = first - previous;
@@ -271,42 +317,78 @@ public final class StageClimber {
             previous = first;
             from = s;
         }
-        if (most > 0) System.out.println("Most trials: " + hardest);
+        if (most > 0)
+            System.out.println("Most trials: " + hardest);
         if (!reached) {
             System.out.printf("%d trials since the last milestone%n", tried - previous);
-            var highest = archive.keySet().stream().filter(c -> !c.airborne).mapToInt(Cell::y).max();
+            var highest = archive.keySet()
+                                 .stream()
+                                 .filter(c -> !c.airborne)
+                                 .mapToInt(Cell::y)
+                                 .max();
             highest.ifPresent(y -> {
-                var columns = archive.keySet().stream().filter(c -> !c.airborne && c.y == y).toList();
-                System.out.printf("Highest supported cells at height %d, x from %d to %d, z from %d to %d%n", y - ground,
-                        columns.stream().mapToInt(Cell::x).min().orElse(0), columns.stream().mapToInt(Cell::x).max().orElse(0),
-                        columns.stream().mapToInt(Cell::z).min().orElse(0), columns.stream().mapToInt(Cell::z).max().orElse(0));
+                var columns = archive.keySet()
+                                     .stream()
+                                     .filter(c -> !c.airborne && c.y == y)
+                                     .toList();
+                System.out.printf("Highest supported cells at height %d, x from %d to %d, z from %d to %d%n",
+                                  y - ground,
+                                  columns.stream()
+                                         .mapToInt(Cell::x)
+                                         .min()
+                                         .orElse(0),
+                                  columns.stream()
+                                         .mapToInt(Cell::x)
+                                         .max()
+                                         .orElse(0),
+                                  columns.stream()
+                                         .mapToInt(Cell::z)
+                                         .min()
+                                         .orElse(0),
+                                  columns.stream()
+                                         .mapToInt(Cell::z)
+                                         .max()
+                                         .orElse(0));
             });
         }
-        System.out.printf(Locale.ROOT, "%s at (%.2f, %.2f, %.2f) after %d trials%n", reached ? "Reached the leg's end"
-                : "Leg's end not reached. Best foothold", last.state.x(), last.state.z(), last.state.v - ground, tried);
+        System.out.printf(Locale.ROOT,
+                          "%s at (%.2f, %.2f, %.2f) after %d trials%n",
+                          reached ? "Reached the leg's end" : "Leg's end not reached. Best foothold",
+                          last.state.x(),
+                          last.state.z(),
+                          last.state.v - ground,
+                          tried);
     }
 
     void prove(List<Move> route, Path file, CollisionWorld terrain) throws IOException {
         var lines = new ArrayList<String>();
         lines.add("# countsRight countsUp movingTicks idleTicks (20 ticks/s, counts spread evenly), or turn <the plane's yaw>");
-        for (var move : route) lines.add(move instanceof Stroke m ? m.u + " " + m.v + " " + m.moving + " " + m.hold
-                : "turn " + ((Turn) move).yaw);
+        for (var move : route)
+            lines.add(move instanceof Stroke m ? m.u + " " + m.v + " " + m.moving + " " + m.hold
+                    : "turn " + ((Turn) move).yaw);
         Files.write(file, lines);
         var s = start.get();
         var ends = turns.iterator();
         var end = ends.next();
         for (String line : Files.readAllLines(file)) {
-            if (line.startsWith("#")) continue;
+            if (line.startsWith("#"))
+                continue;
             String[] word = line.split(" ", -1);
-            goal = new int[] {end.x(), end.y(), end.z()};
+            goal = new int[]{end.x(), end.y(), end.z()};
             if (word[0].equals("turn")) {
-                if (!staysAtGoal(s, terrain)) throw new IllegalStateException("Replay turned away from the leg's end: " + file);
+                if (!staysAtGoal(s, terrain))
+                    throw new IllegalStateException("Replay turned away from the leg's end: " + file);
                 new Turn(Integer.parseInt(word[1])).play(s, terrain);
                 end = ends.next();
-            } else new Stroke(Integer.parseInt(word[0]), Integer.parseInt(word[1]), Integer.parseInt(word[2]), Integer.parseInt(word[3])).play(s, terrain);
+            } else
+                new Stroke(Integer.parseInt(word[0]),
+                           Integer.parseInt(word[1]),
+                           Integer.parseInt(word[2]),
+                           Integer.parseInt(word[3])).play(s, terrain);
         }
-        goal = new int[] {end.x(), end.y(), end.z()};
-        if (ends.hasNext() || !staysAtGoal(s, terrain)) throw new IllegalStateException("Replay missed the goal: " + file);
+        goal = new int[]{end.x(), end.y(), end.z()};
+        if (ends.hasNext() || !staysAtGoal(s, terrain))
+            throw new IllegalStateException("Replay missed the goal: " + file);
         System.out.println("Replay passed: " + file);
     }
 
@@ -321,17 +403,40 @@ public final class StageClimber {
         Supplier<PotPhysicsState> start = terrain::start;
         if (first > 0) {
             // As if the pot had come to rest in the middle of that turn's block and turned.
-            var turn = stage.turns().get(first - 1);
+            var turn = stage.turns()
+                            .get(first - 1);
             start = () -> new PotPhysicsState(turn.x() + .5, Stage.GROUND + turn.y(), turn.z() + .5, turn.yaw());
             System.out.printf("From turn %d, at rest at (%d, %d, %d)%n", first, turn.x(), turn.z(), turn.y());
         }
-        var climber = new StageClimber(start, stage.turns().subList(first, stage.turns().size()),
-                new int[] {stage.goal().x(), stage.goal().y(), Stage.LANE / 2}, Stage.GROUND, seed);
+        var climber = new StageClimber(start,
+                                       stage.turns()
+                                            .subList(first,
+                                                     stage.turns()
+                                                          .size()),
+                                       new int[]{stage.goal()
+                                                      .x(), stage.goal()
+                                                                 .y(), Stage.LANE / 2},
+                                       Stage.GROUND,
+                                       seed);
         long begin = System.nanoTime();
-        var result = climber.search(terrain::again, min(16, Runtime.getRuntime().availableProcessors()), limit);
-        var strokes = result.route.stream().filter(m -> m instanceof Stroke).map(m -> (Stroke) m).toList();
-        System.out.printf(Locale.ROOT, "Search %.2f s, play %.2f s, %d strokes%n", (System.nanoTime() - begin) * 1e-9,
-                strokes.stream().mapToInt(m -> m.moving + m.hold).sum() * .05, strokes.stream().filter(m -> m.moving > 0).count());
+        var result = climber.search(terrain::again,
+                                    min(16,
+                                        Runtime.getRuntime()
+                                               .availableProcessors()),
+                                    limit);
+        var strokes = result.route.stream()
+                                  .filter(m -> m instanceof Stroke)
+                                  .map(m -> (Stroke) m)
+                                  .toList();
+        System.out.printf(Locale.ROOT,
+                          "Search %.2f s, play %.2f s, %d strokes%n",
+                          (System.nanoTime() - begin) * 1e-9,
+                          strokes.stream()
+                                 .mapToInt(m -> m.moving + m.hold)
+                                 .sum() * .05,
+                          strokes.stream()
+                                 .filter(m -> m.moving > 0)
+                                 .count());
         Path file = root.resolve("build/climb.txt");
         if (!result.reached) {
             Files.deleteIfExists(file);

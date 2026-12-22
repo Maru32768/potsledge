@@ -1,12 +1,9 @@
 package dev.marulabs.potsledge;
 
-import org.jetbrains.annotations.Nullable;
-
 import dev.marulabs.potsledge.physics.PacketValidation;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.PotSyncQueue;
-import java.util.function.Consumer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -35,10 +32,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 public final class PotEntity extends Entity {
-    public static Consumer<PotEntity> clientDriverTick = pot -> {};
-    public static DriverSound driverSound = (x, y, z, sound, volume, pitch) -> {};
+    public static Consumer<PotEntity> clientDriverTick = pot -> {
+    };
+    public static DriverSound driverSound = (x, y, z, sound, volume, pitch) -> {
+    };
     // The weakest blows, in blocks per second, that make a sound, and the fewest ticks between two of a kind.
     public static final float STRIKE = 4, SCRAPE = 5, LANDING = 5;
     public static final int STRIKE_GAP = 1, SCRAPE_GAP = 4, LANDING_GAP = 2;
@@ -49,8 +51,10 @@ public final class PotEntity extends Entity {
     private static final EntityDataAccessor<Float> LENGTH = field();
     private static final EntityDataAccessor<Float> TARGET_U = field();
     private static final EntityDataAccessor<Float> TARGET_V = field();
-    private static final EntityDataAccessor<Integer> SHAKE = SynchedEntityData.defineId(PotEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> GENERATION = SynchedEntityData.defineId(PotEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> SHAKE = SynchedEntityData.defineId(PotEntity.class,
+                                                                                        EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> GENERATION = SynchedEntityData.defineId(PotEntity.class,
+                                                                                             EntityDataSerializers.INT);
 
     @FunctionalInterface
     public interface DriverSound {
@@ -65,32 +69,60 @@ public final class PotEntity extends Entity {
     private @Nullable State prediction;
     private PotFinish finish = PotFinish.BARE;
 
-    public PotEntity(EntityType<? extends PotEntity> type, Level level) { super(type, level); }
+    public PotEntity(EntityType<? extends PotEntity> type, Level level) {
+        super(type, level);
+    }
 
     private static EntityDataAccessor<Float> field() {
         return SynchedEntityData.defineId(PotEntity.class, EntityDataSerializers.FLOAT);
     }
 
-    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(YAW, 0f).define(ANGLE, 0f).define(LENGTH, 1f)
-                .define(TARGET_U, 1f).define(TARGET_V, 0f).define(SHAKE, 0).define(GENERATION, 0);
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(YAW, 0f)
+               .define(ANGLE, 0f)
+               .define(LENGTH, 1f)
+               .define(TARGET_U, 1f)
+               .define(TARGET_V, 0f)
+               .define(SHAKE, 0)
+               .define(GENERATION, 0);
     }
 
-    public void setPlane(float yaw) { entityData.set(YAW, yaw); }
-    public float planeYaw() { return prediction == null ? entityData.get(YAW) : prediction.yaw(); }
-    public float angle() { return prediction == null ? entityData.get(ANGLE) : prediction.angle(); }
-    public float length() { return prediction == null ? entityData.get(LENGTH) : prediction.length(); }
+    public void setPlane(float yaw) {
+        entityData.set(YAW, yaw);
+    }
+
+    public float planeYaw() {
+        return prediction == null ? entityData.get(YAW) : prediction.yaw();
+    }
+
+    public float angle() {
+        return prediction == null ? entityData.get(ANGLE) : prediction.angle();
+    }
+
+    public float length() {
+        return prediction == null ? entityData.get(LENGTH) : prediction.length();
+    }
+
     // The lean rides on the entity's own pitch: every copy of the mod already receives that, and an older
     // one ignores it, where a new synced field would break its connection.
-    public float tilt() { return prediction == null ? PacketValidation.tiltOf(getXRot()) : prediction.tilt(); }
+    public float tilt() {
+        return prediction == null ? PacketValidation.tiltOf(getXRot()) : prediction.tilt();
+    }
 
     // The hammer's pivot above a pot standing at base, which a leaning pot carries to one side.
     public Vec3 shoulder(Vec3 base, float tilt) {
         double side = PotPhysicsState.SHOULDER * Math.sin(tilt), yaw = Math.toRadians(planeYaw());
         return base.add(side * Math.cos(yaw), PotPhysicsState.SHOULDER, side * Math.sin(yaw));
     }
-    public int shake() { return entityData.get(SHAKE); }
-    public int generation() { return entityData.get(GENERATION); }
+
+    public int shake() {
+        return entityData.get(SHAKE);
+    }
+
+    public int generation() {
+        return entityData.get(GENERATION);
+    }
 
     public void snapRenderPose() {
         previousAngle = renderAngle = angle();
@@ -102,56 +134,99 @@ public final class PotEntity extends Entity {
         return previousAngle + partial * (float) Math.IEEEremainder(renderAngle - previousAngle, Math.PI * 2);
     }
 
-    public float length(float partial) { return Mth.lerp(partial, previousLength, renderLength); }
-    public float tilt(float partial) { return Mth.lerp(partial, previousTilt, renderTilt); }
-
-    public State snapshot() {
-        float clampedLen = Mth.clamp(length(), (float) dev.marulabs.potsledge.physics.PotPhysicsState.MIN,
-                (float) dev.marulabs.potsledge.physics.PotPhysicsState.MAX);
-        float clampedAng = Mth.clamp(angle(), -(float) Math.PI, (float) Math.PI);
-        return new State(getX(), getY(), getZ(), planeYaw(), clampedAng, clampedLen,
-                entityData.get(TARGET_U), entityData.get(TARGET_V), 0, 0, 0, 0, tilt());
+    public float length(float partial) {
+        return Mth.lerp(partial, previousLength, renderLength);
     }
 
-    void setFinish(PotFinish finish) { this.finish = finish; }
-    public PotFinish finish() { return finish; }
+    public float tilt(float partial) {
+        return Mth.lerp(partial, previousTilt, renderTilt);
+    }
+
+    public State snapshot() {
+        float clampedLen = Mth.clamp(length(),
+                                     (float) dev.marulabs.potsledge.physics.PotPhysicsState.MIN,
+                                     (float) dev.marulabs.potsledge.physics.PotPhysicsState.MAX);
+        float clampedAng = Mth.clamp(angle(), -(float) Math.PI, (float) Math.PI);
+        return new State(getX(),
+                         getY(),
+                         getZ(),
+                         planeYaw(),
+                         clampedAng,
+                         clampedLen,
+                         entityData.get(TARGET_U),
+                         entityData.get(TARGET_V),
+                         0,
+                         0,
+                         0,
+                         0,
+                         tilt());
+    }
+
+    void setFinish(PotFinish finish) {
+        this.finish = finish;
+    }
+
+    public PotFinish finish() {
+        return finish;
+    }
 
     // The finish never changes while placed. Older clients already ignore the spawn packet's data field.
-    @Override public ClientboundAddEntityPacket getAddEntityPacket(ServerEntity tracker) {
+    @Override
+    public ClientboundAddEntityPacket getAddEntityPacket(ServerEntity tracker) {
         return new ClientboundAddEntityPacket(this, tracker, finish.packed());
     }
 
-    @Override public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
         super.recreateFromPacket(packet);
         finish = PotFinish.unpack(packet.getData());
     }
 
-    @Override public ItemStack getPickResult() {
+    @Override
+    public ItemStack getPickResult() {
         return finish.applyTo(new ItemStack(PotSledge.POT_ITEM));
     }
 
-    @Override protected void addAdditionalSaveData(CompoundTag tag) {
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putFloat("PlaneYaw", planeYaw());
         finish.write(tag);
     }
-    @Override protected void readAdditionalSaveData(CompoundTag tag) {
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
         finish = PotFinish.read(tag);
         setPlane((float) dev.marulabs.potsledge.physics.PotPhysicsState.normalizeYaw(tag.getFloat("PlaneYaw")));
         // A pot saved while someone rode it leaning would otherwise stand empty at that lean.
         setXRot(0);
     }
 
-    @Override public boolean isPickable() { return !isRemoved(); }
-    @Override public boolean canBeCollidedWith() { return !isRemoved(); }
-    @Override protected boolean canAddPassenger(Entity passenger) { return !isVehicle() && passenger instanceof Player; }
+    @Override
+    public boolean isPickable() {
+        return !isRemoved();
+    }
 
-    @Override public InteractionResult interact(Player player, InteractionHand hand) {
-        if (isVehicle() || player.isSecondaryUseActive()) return InteractionResult.PASS;
-        if (!level().isClientSide && !player.startRiding(this)) return InteractionResult.FAIL;
+    @Override
+    public boolean canBeCollidedWith() {
+        return !isRemoved();
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return !isVehicle() && passenger instanceof Player;
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (isVehicle() || player.isSecondaryUseActive())
+            return InteractionResult.PASS;
+        if (!level().isClientSide && !player.startRiding(this))
+            return InteractionResult.FAIL;
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
-    @Override protected void removePassenger(Entity passenger) {
+    @Override
+    protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
         prediction = null;
         if (!level().isClientSide) {
@@ -161,7 +236,8 @@ public final class PotEntity extends Entity {
         }
     }
 
-    @Override protected void positionRider(Entity passenger, MoveFunction move) {
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction move) {
         move.accept(passenger, getX(), getY() + SEAT_Y, getZ());
         // Facing the plane's normal turns the rider towards the side camera.
         float yaw = planeYaw();
@@ -172,14 +248,18 @@ public final class PotEntity extends Entity {
         passenger.fallDistance = 0;
     }
 
-    @Override public boolean hurt(DamageSource source, float amount) {
-        if (isVehicle() || isInvulnerableTo(source) || isRemoved()) return false;
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (isVehicle() || isInvulnerableTo(source) || isRemoved())
+            return false;
         if (!level().isClientSide) {
             boolean creative = source.getEntity() instanceof Player p && p.getAbilities().instabuild;
             if (shake() > 0 || creative || amount >= 6) {
-                if (!creative) spawnAtLocation(getPickResult());
+                if (!creative)
+                    spawnAtLocation(getPickResult());
                 discard();
-            } else entityData.set(SHAKE, 20);
+            } else
+                entityData.set(SHAKE, 20);
         }
         return true;
     }
@@ -188,7 +268,8 @@ public final class PotEntity extends Entity {
         return getFirstPassenger() instanceof Player player && player.isLocalPlayer();
     }
 
-    @Override public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
         if (!localDriver()) {
             destination = new Vec3(x, y, z);
             lerpSteps = Math.max(1, steps);
@@ -216,7 +297,8 @@ public final class PotEntity extends Entity {
         }
     }
 
-    @Override public void tick() {
+    @Override
+    public void tick() {
         super.tick();
         if (level().isClientSide) {
             if (localDriver()) {
@@ -226,19 +308,23 @@ public final class PotEntity extends Entity {
             previousAngle = renderAngle;
             previousLength = renderLength;
             previousTilt = renderTilt;
-            if (lerpSteps > 0) setPos(position().lerp(destination, 1.0 / lerpSteps--));
+            if (lerpSteps > 0)
+                setPos(position().lerp(destination, 1.0 / lerpSteps--));
             renderAngle = angle();
             renderLength = length();
             renderTilt = tilt();
-            if (tickCount <= 1) snapRenderPose();
+            if (tickCount <= 1)
+                snapRenderPose();
             return;
         }
-        if (shake() > 0) entityData.set(SHAKE, shake() - 1);
+        if (shake() > 0)
+            entityData.set(SHAKE, shake() - 1);
         if (getFirstPassenger() instanceof ServerPlayer player) {
             setDeltaMovement(Vec3.ZERO);
             syncQueue.drainTick(next -> simulate(player, next), gen -> sendCorrection(player, gen));
         } else {
-            if (!isNoGravity()) setDeltaMovement(getDeltaMovement().add(0, -.04, 0));
+            if (!isNoGravity())
+                setDeltaMovement(getDeltaMovement().add(0, -.04, 0));
             move(MoverType.SELF, getDeltaMovement());
             setDeltaMovement(getDeltaMovement().multiply(.9, onGround() ? 0 : .98, .9));
         }
@@ -251,15 +337,24 @@ public final class PotEntity extends Entity {
 
     private void sendCorrection(ServerPlayer player, int gen) {
         entityData.set(GENERATION, gen);
-        ServerPlayNetworking.send(player, new PotCorrection(new PotStateSyncC2SPayload(getId(), gen, snapshot(),
-                PotStateSyncC2SPayload.Layout.PLAIN)));
+        ServerPlayNetworking.send(player,
+                                  new PotCorrection(new PotStateSyncC2SPayload(getId(),
+                                                                               gen,
+                                                                               snapshot(),
+                                                                               PotStateSyncC2SPayload.Layout.PLAIN)));
     }
 
     private boolean simulate(ServerPlayer player, State state) {
         if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
-                || !clearPath(state)) return false;
-        var origin = state.strike() != null && state.strike().matchesPose(planeYaw(), state)
-                ? HammerStrike.origin(position(), tilt(), state, player.getEyeHeight()) : null;
+                || !clearPath(state))
+            return false;
+        var origin = state.strike() != null && state.strike()
+                                                    .matchesPose(planeYaw(), state)
+                                                            ? HammerStrike.origin(position(),
+                                                                                  tilt(),
+                                                                                  state,
+                                                                                  player.getEyeHeight())
+                                                            : null;
         setPos(state.x(), state.y(), state.z());
         setPlane(state.yaw());
         entityData.set(ANGLE, state.angle());
@@ -274,10 +369,13 @@ public final class PotEntity extends Entity {
     private boolean clearPath(State state) {
         Vec3 start = position();
         Vec3 end = new Vec3(state.x(), state.y(), state.z());
-        if (bodyBlocked(getBoundingBox().move(end.subtract(start)), .025)) return false;
-        if (segmentClear(start, end)) return true;
+        if (bodyBlocked(getBoundingBox().move(end.subtract(start)), .025))
+            return false;
+        if (segmentClear(start, end))
+            return true;
         Vec3 midVerticalFirst = new Vec3(start.x, end.y, start.z);
-        if (segmentClear(start, midVerticalFirst) && segmentClear(midVerticalFirst, end)) return true;
+        if (segmentClear(start, midVerticalFirst) && segmentClear(midVerticalFirst, end))
+            return true;
         Vec3 midHorizontalFirst = new Vec3(end.x, start.y, end.z);
         return segmentClear(start, midHorizontalFirst) && segmentClear(midHorizontalFirst, end);
     }
@@ -288,7 +386,8 @@ public final class PotEntity extends Entity {
         int steps = Math.max(1, (int) Math.ceil(delta.length() / .45));
         var fromBox = getBoundingBox().move(baseShift);
         for (int i = 1; i <= steps; i++) {
-            if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12)) return false;
+            if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12))
+                return false;
         }
         return true;
     }
@@ -297,14 +396,21 @@ public final class PotEntity extends Entity {
     boolean bodyBlocked(AABB pot, double inset) {
         double half = PotPhysicsState.TORSO_WIDTH * .5 / Math.sqrt(2);
         double cx = (pot.minX + pot.maxX) * .5, cz = (pot.minZ + pot.maxZ) * .5;
-        var torso = new AABB(cx - half, pot.minY + PotPhysicsState.HEIGHT, cz - half,
-                cx + half, pot.minY + PotPhysicsState.TORSO_TOP, cz + half);
+        var torso = new AABB(cx - half,
+                             pot.minY + PotPhysicsState.HEIGHT,
+                             cz - half,
+                             cx + half,
+                             pot.minY + PotPhysicsState.TORSO_TOP,
+                             cz + half);
         return boxBlocked(pot.deflate(inset)) || boxBlocked(torso.deflate(inset));
     }
 
     private boolean boxBlocked(AABB box) {
-        return !level().getWorldBorder().isWithinBounds(box)
-                || level().getBlockCollisions(this, box).iterator().hasNext();
+        return !level().getWorldBorder()
+                       .isWithinBounds(box)
+                || level().getBlockCollisions(this, box)
+                          .iterator()
+                          .hasNext();
     }
 
     private void effects(ServerPlayer driver, State state, @Nullable HammerStrike.Origin origin) {
@@ -312,12 +418,18 @@ public final class PotEntity extends Entity {
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
             if (state.impact() >= STRIKE) {
                 lastStrike = tickCount;
-                if (origin != null) HammerStrike.apply(this, driver, state, origin);
-            } else lastScrape = tickCount;
+                if (origin != null)
+                    HammerStrike.apply(this, driver, state, origin);
+            } else
+                lastScrape = tickCount;
             double reach = PotPhysicsState.SHOULDER * Math.sin(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
-            headEffect(driver, getX() + reach * Math.cos(yaw), getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle()),
-                    getZ() + reach * Math.sin(yaw), state.impact(), state.block());
+            headEffect(driver,
+                       getX() + reach * Math.cos(yaw),
+                       getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle()),
+                       getZ() + reach * Math.sin(yaw),
+                       state.impact(),
+                       state.block());
         }
         if (state.potSpeed() >= LANDING && tickCount - lastLanding >= LANDING_GAP) {
             lastLanding = tickCount;
@@ -329,38 +441,63 @@ public final class PotEntity extends Entity {
     // client plays them itself the moment its own physics reports the blow. Below STRIKE it is a scrape.
     public void headEffect(Player driver, double x, double y, double z, float impact, int block) {
         boolean strike = impact >= STRIKE;
-        var sound = Block.stateById(block).getSoundType();
+        var sound = Block.stateById(block)
+                         .getSoundType();
         float volume = (sound.getVolume() + 1) * (strike ? Math.min(impact / 40, 1) * .5f : .125f);
-        sound(driver, x, y, z, strike ? sound.getBreakSound() : sound.getHitSound(), volume,
-                sound.getPitch() * (strike ? .8f : .5f));
+        sound(driver,
+              x,
+              y,
+              z,
+              strike ? sound.getBreakSound() : sound.getHitSound(),
+              volume,
+              sound.getPitch() * (strike ? .8f : .5f));
         particles(driver, ParticleTypes.ELECTRIC_SPARK, x, y, z, strike ? 6 : 2, .08, .03);
     }
 
     // (x, y, z) is the bottom of the pot; the water leaves through its mouth.
     public void landingEffect(Player driver, double x, double y, double z, float speed) {
         y += PotPhysicsState.HEIGHT;
-        sound(driver, x, y, z, SoundEvents.DECORATED_POT_HIT, Mth.clamp(speed / 15, .2f, 1), .9f + random.nextFloat() * .2f);
+        sound(driver,
+              x,
+              y,
+              z,
+              SoundEvents.DECORATED_POT_HIT,
+              Mth.clamp(speed / 15, .2f, 1),
+              .9f + random.nextFloat() * .2f);
         particles(driver, ParticleTypes.SPLASH, x, y, z, Mth.clamp(Math.round(speed * 1.5f), 4, 40), .15, .1);
     }
 
     private void sound(Player driver, double x, double y, double z, SoundEvent sound, float volume, float pitch) {
-        if (level().isClientSide) driverSound.play(x, y, z, sound, volume, pitch);
-        else level().playSound(driver, x, y, z, sound, SoundSource.PLAYERS, volume, pitch);
+        if (level().isClientSide)
+            driverSound.play(x, y, z, sound, volume, pitch);
+        else
+            level().playSound(driver, x, y, z, sound, SoundSource.PLAYERS, volume, pitch);
     }
 
     // Spreads them as the server's particle packet does, so both sides look alike.
-    private void particles(Player driver, ParticleOptions type, double x, double y, double z,
-                           int count, double spread, double speed) {
+    private void particles(Player driver,
+                           ParticleOptions type,
+                           double x,
+                           double y,
+                           double z,
+                           int count,
+                           double spread,
+                           double speed) {
         if (level() instanceof ServerLevel server) {
             for (ServerPlayer viewer : server.players()) {
-                if (viewer != driver) server.sendParticles(viewer, type, false, x, y, z, count, spread, spread, spread, speed);
+                if (viewer != driver)
+                    server.sendParticles(viewer, type, false, x, y, z, count, spread, spread, spread, speed);
             }
             return;
         }
         for (int i = 0; i < count; i++) {
-            level().addParticle(type, x + random.nextGaussian() * spread, y + random.nextGaussian() * spread,
-                    z + random.nextGaussian() * spread, random.nextGaussian() * speed, random.nextGaussian() * speed,
-                    random.nextGaussian() * speed);
+            level().addParticle(type,
+                                x + random.nextGaussian() * spread,
+                                y + random.nextGaussian() * spread,
+                                z + random.nextGaussian() * spread,
+                                random.nextGaussian() * speed,
+                                random.nextGaussian() * speed,
+                                random.nextGaussian() * speed);
         }
     }
 }

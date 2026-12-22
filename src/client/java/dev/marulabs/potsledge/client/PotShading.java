@@ -17,8 +17,12 @@ final class PotShading {
         surface = finish.material().surface;
         pigment = finish.material().rgb;
         float turn = (float) Math.toRadians(yaw);
-        view = new Vector3f(eye).rotateY(turn).rotateZ(tilt);
-        highlight = new Vector3f(-.62f, .72f, .31f).add(eye).normalize().rotateY(turn).rotateZ(tilt);
+        view = new Vector3f(eye).rotateY(turn)
+                                .rotateZ(tilt);
+        highlight = new Vector3f(-.62f, .72f, .31f).add(eye)
+                                                   .normalize()
+                                                   .rotateY(turn)
+                                                   .rotateZ(tilt);
     }
 
     int color(float nx, float ny, float nz, int band) {
@@ -31,7 +35,8 @@ final class PotShading {
         boolean inside = band >= FIRST_INNER_BAND;
         if (coverage == 0) {
             // At inventory scale the dark iron texture loses the edge of the opening.
-            if (inside) return 0xff101118;
+            if (inside)
+                return 0xff101118;
             float up = Math.max(0, ny);
             float light = .14f + .2f * ny + .36f * up * up + .1f * rim + .52f * gloss * gloss;
             return ARGB32.lerp(Math.clamp(light, 0, 1), 0xff0d0e14, 0xffb5c1d8);
@@ -48,8 +53,10 @@ final class PotShading {
             base *= .38f;
             shine *= .24f;
         }
-        int color = ARGB32.color(255, channel(ARGB32.red(pigment), base, shine),
-                channel(ARGB32.green(pigment), base, shine), channel(ARGB32.blue(pigment), base, shine));
+        int color = ARGB32.color(255,
+                                 channel(ARGB32.red(pigment), base, shine),
+                                 channel(ARGB32.green(pigment), base, shine),
+                                 channel(ARGB32.blue(pigment), base, shine));
         int iron = ARGB32.lerp(Math.min(1, .35f + .35f * ny + .3f * gloss), 0xff101118, 0xff454958);
         return ARGB32.lerp(coverage, iron, color);
     }

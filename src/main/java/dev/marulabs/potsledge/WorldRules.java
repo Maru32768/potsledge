@@ -3,10 +3,6 @@ package dev.marulabs.potsledge;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.marulabs.potsledge.physics.PhysicsRules;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
@@ -21,6 +17,11 @@ import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
 // The running world's PhysicsRules. They live in the world's own folder, so a copied world keeps them, and
 // every player's client gets them, since the clients run the physics.
 public final class WorldRules {
@@ -30,27 +31,35 @@ public final class WorldRules {
     private static final int EDIT_LEVEL = 2;
     private static PhysicsRules rules = PhysicsRules.DEFAULT;
 
-    private WorldRules() {}
+    private WorldRules() {
+    }
 
     // Holds the rules that a world without a file of its own starts from, and the client's own settings (PhysicsRules.OWN).
     public static Path configFile() {
-        return FabricLoader.getInstance().getConfigDir().resolve(FILE);
+        return FabricLoader.getInstance()
+                           .getConfigDir()
+                           .resolve(FILE);
     }
 
     private static Path worldFile(MinecraftServer server) {
-        return server.getWorldPath(LevelResource.ROOT).resolve(FILE);
+        return server.getWorldPath(LevelResource.ROOT)
+                     .resolve(FILE);
     }
 
     static void register() {
-        PayloadTypeRegistry.playS2C().register(PhysicsRulesS2CPayload.TYPE, PhysicsRulesS2CPayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(PhysicsRulesPatchC2SPayload.TYPE, PhysicsRulesPatchC2SPayload.CODEC);
+        PayloadTypeRegistry.playS2C()
+                           .register(PhysicsRulesS2CPayload.TYPE, PhysicsRulesS2CPayload.CODEC);
+        PayloadTypeRegistry.playC2S()
+                           .register(PhysicsRulesPatchC2SPayload.TYPE, PhysicsRulesPatchC2SPayload.CODEC);
         ServerLifecycleEvents.SERVER_STARTING.register(server -> load(worldFile(server), configFile()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player, 0));
         ServerPlayNetworking.registerGlobalReceiver(PhysicsRulesPatchC2SPayload.TYPE, (packet, context) -> {
             var player = context.player();
             if (canEdit(player) && patch(packet.patch(), worldFile(player.server)))
-                PlayerLookup.all(player.server).forEach(each -> send(each, each == player ? packet.id() : 0));
-            else send(player, packet.id());
+                PlayerLookup.all(player.server)
+                            .forEach(each -> send(each, each == player ? packet.id() : 0));
+            else
+                send(player, packet.id());
         });
     }
 
@@ -86,17 +95,24 @@ public final class WorldRules {
     static boolean patch(String raw, Path world) {
         PhysicsRules next;
         try {
-            var patch = JsonParser.parseString(raw).getAsJsonObject();
+            var patch = JsonParser.parseString(raw)
+                                  .getAsJsonObject();
             // A name that is no block's would stay in the file and in every player's copy for good.
             if (patch.get(PhysicsRules.SURFACES) instanceof JsonObject rows)
-                rows.entrySet().removeIf(row -> !rules.surfaces().containsKey(row.getKey()) && !isBlock(row.getKey()));
+                rows.entrySet()
+                    .removeIf(row -> !rules.surfaces()
+                                           .containsKey(row.getKey())
+                            && !isBlock(row.getKey()));
             next = rules.patched(patch);
         } catch (RuntimeException e) {
             LOGGER.warn("Ignored a malformed settings patch: {}", e.toString());
             return false;
         }
-        if (next.equals(rules)) return false;
-        if (next.toTree().toString().length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
+        if (next.equals(rules))
+            return false;
+        if (next.toTree()
+                .toString()
+                .length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
             LOGGER.warn("Ignored a settings patch that makes them too long to send");
             return false;
         }
@@ -131,10 +147,14 @@ public final class WorldRules {
 
     private static void send(ServerPlayer player, int answered) {
         // An older copy of the mod does not know the packet and plays by its own config file.
-        if (!ServerPlayNetworking.canSend(player, PhysicsRulesS2CPayload.TYPE)) return;
-        String json = rules.toTree().toString();
+        if (!ServerPlayNetworking.canSend(player, PhysicsRulesS2CPayload.TYPE))
+            return;
+        String json = rules.toTree()
+                           .toString();
         if (json.length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
-            LOGGER.error("The settings are too long to send to {}: {} characters", player.getScoreboardName(), json.length());
+            LOGGER.error("The settings are too long to send to {}: {} characters",
+                         player.getScoreboardName(),
+                         json.length());
             return;
         }
         ServerPlayNetworking.send(player, new PhysicsRulesS2CPayload(answered, canEdit(player), json));
