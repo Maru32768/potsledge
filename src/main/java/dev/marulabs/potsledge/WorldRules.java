@@ -32,7 +32,7 @@ public final class WorldRules {
 
     private WorldRules() {}
 
-    // Holds the rules that a world without a file of its own starts from, and the client's mouse sensitivity.
+    // Holds the rules that a world without a file of its own starts from, and the client's own settings (PhysicsRules.OWN).
     public static Path configFile() {
         return FabricLoader.getInstance().getConfigDir().resolve(FILE);
     }

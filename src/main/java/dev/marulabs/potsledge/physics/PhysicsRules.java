@@ -8,13 +8,15 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.lang.reflect.RecordComponent;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 // How a world plays. The server owns it; the world's file, the config file and the packets all hold it as the
-// same JSON. params.mouseSensitivity() is each player's own, so it is neither read nor written here.
+// same JSON. The params in OWN are each player's own, so they are neither read nor written here.
 public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) {
     public static final PhysicsRules DEFAULT = new PhysicsRules(PhysicsParams.DEFAULT, Surface.DEFAULTS);
-    public static final String SENSITIVITY = "mouseSensitivity", SURFACES = "blockSurfaces", VERSION = "schemaVersion";
+    public static final Set<String> OWN = Set.of("mouseSensitivity", "soundVolume");
+    public static final String SURFACES = "blockSurfaces", VERSION = "schemaVersion";
     public static final int SCHEMA_VERSION = 9;
     // The schema version from which each parameter has meant what it means now. JSON older than that loses
     // only that parameter to its default; one not listed has kept its meaning since OLDEST_MEANING.
@@ -56,7 +58,7 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
 
     public JsonObject toTree() {
         var tree = GSON.toJsonTree(params).getAsJsonObject();
-        tree.remove(SENSITIVITY);
+        OWN.forEach(tree::remove);
         tree.add(SURFACES, GSON.toJsonTree(new TreeMap<>(surfaces)));
         tree.addProperty(VERSION, SCHEMA_VERSION);
         return tree;
@@ -74,7 +76,7 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
         for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
             String name = component.getName();
             var value = tree.get(name);
-            if (name.equals(SENSITIVITY) || version < MEANING_SINCE.getOrDefault(name, OLDEST_MEANING)) continue;
+            if (OWN.contains(name) || version < MEANING_SINCE.getOrDefault(name, OLDEST_MEANING)) continue;
             if (value instanceof JsonNull) base = base.with(name, PhysicsParams.DEFAULT.get(name));
             else if (isNumber(value)) base = base.with(name, value.getAsDouble());
         }

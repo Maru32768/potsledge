@@ -22,6 +22,8 @@
   "screen.potsledge.param.default": "既定: %s",
   "screen.potsledge.param.mouseSensitivity": "マウス感度",
   "screen.potsledge.param.mouseSensitivity.tooltip": "ハンマー操作のマウス感度",
+  "screen.potsledge.param.soundVolume": "効果音の音量",
+  "screen.potsledge.param.soundVolume.tooltip": "自分のハンマーと壺が地形に当たる音の大きさ",
   "screen.potsledge.param.stoneFriction": "地形の摩擦の基準",
   "screen.potsledge.param.stoneFriction.tooltip": "ブロック摩擦画面で個別設定していないブロック(氷系を除く)は、材質ごとの既定値がこの値に比例して変わる",
   "screen.potsledge.param.potGrip": "壺の底の摩擦倍率",

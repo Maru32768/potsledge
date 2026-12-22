@@ -18,9 +18,10 @@ import net.minecraft.util.Mth;
 public final class PhysicsTuningScreen extends Screen {
     private record Spec(String name, double min, double max, double step, String format) {}
 
-    // The first is this player's own; the rest are the world's.
+    // The first row is this player's own (PhysicsRules.OWN); the rest are the world's.
     private static final List<Spec> SPECS = List.of(
             new Spec("mouseSensitivity", .1, 5, .05, "%.2f"),
+            new Spec("soundVolume", 0, 100, 1, "%.0f%%"),
             new Spec("stoneFriction", 0, 2, .005, "%.3f"),
             new Spec("potGrip", 0, 20, .01, "%.2f"),
             new Spec("headGrip", 0, 20, .5, "%.1f"),
@@ -87,16 +88,16 @@ public final class PhysicsTuningScreen extends Screen {
         int leftX = width / 2 - colW - 4;
         int rightX = width / 2 + 4;
         int worldTop = LABEL_H + ROW_PITCH + LABEL_H;
-        int contentH = worldTop + SPECS.size() / 2 * ROW_PITCH;
+        int contentH = worldTop + (SPECS.size() - 1) / 2 * ROW_PITCH;
         int viewH = Math.max(40, height - HEADER_H - FOOTER_H);
         maxScroll = Math.max(0, contentH - viewH + 6);
         scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
 
         for (int i = 0; i < SPECS.size(); i++) {
             Spec spec = SPECS.get(i);
-            int x = (i % 2 == 0 && i > 0) ? rightX : leftX;
-            int y = HEADER_H + (i == 0 ? LABEL_H : worldTop + (i - 1) / 2 * ROW_PITCH);
-            ParamSlider slider = new ParamSlider(x, y, i == 0 ? rightX + colW - leftX : colW, 19, spec);
+            int x = i % 2 == 0 ? leftX : rightX;
+            int y = HEADER_H + (i < 2 ? LABEL_H : worldTop + (i / 2 - 1) * ROW_PITCH);
+            ParamSlider slider = new ParamSlider(x, y, colW, 19, spec);
             sliders.add(addRenderableWidget(slider));
             baseYs.add(y);
         }
@@ -236,7 +237,7 @@ public final class PhysicsTuningScreen extends Screen {
 
         void syncFromStore() {
             this.value = toRatio(spec, PhysicsConfigStore.current().get(spec.name));
-            this.active = spec.name.equals(PhysicsRules.SENSITIVITY) || PhysicsConfigStore.canEdit();
+            this.active = PhysicsRules.OWN.contains(spec.name) || PhysicsConfigStore.canEdit();
             updateMessage();
         }
 

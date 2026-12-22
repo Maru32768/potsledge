@@ -115,6 +115,24 @@ class PhysicsConfigStoreTest {
         assertEquals(List.of("{\"schemaVersion\":9,\"blockSurfaces\":null}"), sent);
     }
 
+    @Test void theSoundVolumeIsThePlayersOwnAndIsSaved() {
+        assertEquals(100, PhysicsConfigStore.current().soundVolume());
+        PhysicsConfigStore.readConfig("{\"schemaVersion\":9,\"mouseSensitivity\":3,\"soundVolume\":400}");
+        PhysicsConfigStore.receive(0, false, rules(10));
+        assertEquals(100, PhysicsConfigStore.current().soundVolume());
+
+        PhysicsConfigStore.update("soundVolume", 40);
+        PhysicsConfigStore.receive(0, false, "{\"schemaVersion\":9,\"soundVolume\":70}");
+        assertEquals(40, PhysicsConfigStore.current().soundVolume());
+        assertEquals(3, PhysicsConfigStore.current().mouseSensitivity());
+        assertFalse(PhysicsConfigStore.toJson().contains("soundVolume"));
+
+        PhysicsConfigStore.readConfig(PhysicsConfigStore.configJson());
+        PhysicsConfigStore.leave();
+        assertEquals(40, PhysicsConfigStore.current().soundVolume());
+        assertEquals(3, PhysicsConfigStore.current().mouseSensitivity());
+    }
+
     @Test void savingTheSensitivityKeepsTheRulesThatNewWorldsStartFrom() {
         String file = "{\"schemaVersion\":%d,\"mouseSensitivity\":3,\"gravity\":40,"
                 + "\"blockSurfaces\":{\"mymod:rubber\":{\"friction\":1.6,\"gripSpeed\":10}}}";

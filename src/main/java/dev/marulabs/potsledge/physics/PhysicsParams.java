@@ -6,6 +6,7 @@ import java.lang.reflect.RecordComponent;
 // Masses are in units of the hammer's mass, so forces are in hammer masses x blocks/s^2.
 public record PhysicsParams(
         double mouseSensitivity,
+        double soundVolume,
         double stoneFriction,
         double potGrip,
         double headGrip,
@@ -35,12 +36,12 @@ public record PhysicsParams(
 ) {
     // potGrip holds the pot at friction .8 on default ground, where the head works from .175.
     public static final PhysicsParams DEFAULT = new PhysicsParams(
-            1.95, .175, .8 / .175, 6, .1, 6.5, 22, .22, 7, .6, 1400, 75, .5, 270, 40, 1.75, 700, 1.2, 10, 15500, 7.2, 1.1,
+            1.95, 100, .175, .8 / .175, 6, .1, 6.5, 22, .22, 7, .6, 1400, 75, .5, 270, 40, 1.75, 700, 1.2, 10, 15500, 7.2, 1.1,
             1, 1, 8.5, .5, 7.5);
 
     // {min, max} per component, in declaration order.
     private static final double[][] RANGES = {
-            {.1, 5}, {0, 2}, {0, 20}, {0, 20}, {0, 20}, {.5, 40}, {5, 60}, {0, 2}, {2, 20}, {.5, 1}, {100, 3600},
+            {.1, 5}, {0, 100}, {0, 2}, {0, 20}, {0, 20}, {0, 20}, {.5, 40}, {5, 60}, {0, 2}, {2, 20}, {.5, 1}, {100, 3600},
             {1, 200}, {.01, 2}, {0, 3000}, {5, 200}, {.3, 4}, {0, 3000}, {0, 10}, {.1, 30}, {1000, 40000}, {0, 100}, {.1, 10},
             {0, 1}, {0, 1}, {1, CameraLag.FIXED}, {.1, 20}, {1, 60}};
 

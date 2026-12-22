@@ -93,7 +93,8 @@ public final class ClientPotController implements ClientModInitializer {
         PotEntity.clientDriverTick = ClientPotController::tickPot;
         // The camera zooms out past the distance a sound fades to nothing, so the driver's own blows do not fade.
         PotEntity.driverSound = (x, y, z, sound, volume, pitch) -> Minecraft.getInstance().getSoundManager().play(
-                new SimpleSoundInstance(sound.getLocation(), SoundSource.PLAYERS, volume, pitch,
+                new SimpleSoundInstance(sound.getLocation(), SoundSource.PLAYERS,
+                        volume * (float) PhysicsConfigStore.current().soundVolume() / 100, pitch,
                         SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, x, y, z, false));
         EntityRendererRegistry.register(PotSledge.POT, PotEntityRenderer::new);
         ClientTickEvents.END_CLIENT_TICK.register(ClientPotController::syncMountedState);

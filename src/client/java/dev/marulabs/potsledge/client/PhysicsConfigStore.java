@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
 
-// The settings this client plays by: its own mouse sensitivity, and the rules of the server it is on. An
+// The settings this client plays by: its own (PhysicsRules.OWN), and the rules of the server it is on. An
 // edit to the rules takes effect here at once and goes to the server with the next save(); the server's
 // answer to it then stands, whether it took the edit or not.
 public final class PhysicsConfigStore {
@@ -24,8 +24,9 @@ public final class PhysicsConfigStore {
     // The config file.
     private static JsonObject configTree = blank();
     private static PhysicsRules configRules = PhysicsRules.DEFAULT;
-    private static double sensitivity = PhysicsParams.DEFAULT.mouseSensitivity();
-    private static boolean sensitivityChanged;
+    // Only the params in PhysicsRules.OWN count.
+    private static PhysicsParams own = PhysicsParams.DEFAULT;
+    private static boolean ownChanged;
 
     // The server's last word.
     private static PhysicsRules serverRules = configRules;
@@ -81,21 +82,17 @@ public final class PhysicsConfigStore {
     static void readConfig(String raw) {
         var tree = JsonParser.parseString(raw).getAsJsonObject();
         configRules = PhysicsRules.parse(tree);
-        var own = tree.get(PhysicsRules.SENSITIVITY);
-        sensitivity = clampSensitivity(PhysicsRules.isNumber(own)
-                ? own.getAsDouble() : PhysicsParams.DEFAULT.mouseSensitivity());
-        sensitivityChanged = false;
+        own = PhysicsParams.DEFAULT;
+        for (String name : PhysicsRules.OWN)
+            if (PhysicsRules.isNumber(tree.get(name))) own = own.with(name, tree.get(name).getAsDouble()).sanitized();
+        ownChanged = false;
         configTree = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? configRules.toTree() : tree;
     }
 
     // The rest of the file is what a world without settings of its own starts from, so it stays as it was.
     static String configJson() {
-        configTree.addProperty(PhysicsRules.SENSITIVITY, sensitivity);
+        for (String name : PhysicsRules.OWN) configTree.addProperty(name, own.get(name));
         return PhysicsRules.pretty(configTree);
-    }
-
-    private static double clampSensitivity(double value) {
-        return PhysicsParams.DEFAULT.with(PhysicsRules.SENSITIVITY, value).sanitized().mouseSensitivity();
     }
 
     static void receive(int answered, boolean allowed, String rules) {
@@ -132,13 +129,15 @@ public final class PhysicsConfigStore {
         var rules = serverRules;
         for (var patch : unanswered.values()) rules = rules.patched(patch);
         rules = rules.patched(unsent);
-        shown = new PhysicsRules(rules.params().with(PhysicsRules.SENSITIVITY, sensitivity), rules.surfaces());
+        var params = rules.params();
+        for (String name : PhysicsRules.OWN) params = params.with(name, own.get(name));
+        shown = new PhysicsRules(params, rules.surfaces());
     }
 
     public static void update(String name, double value) {
-        if (name.equals(PhysicsRules.SENSITIVITY)) {
-            sensitivity = clampSensitivity(value);
-            sensitivityChanged = true;
+        if (PhysicsRules.OWN.contains(name)) {
+            own = own.with(name, value).sanitized();
+            ownChanged = true;
         } else if (canEdit) {
             unsent.addProperty(name, value);
         }
@@ -179,8 +178,8 @@ public final class PhysicsConfigStore {
     }
 
     public static void save() {
-        if (sensitivityChanged) {
-            sensitivityChanged = false;
+        if (ownChanged) {
+            ownChanged = false;
             try {
                 var file = WorldRules.configFile();
                 Files.createDirectories(file.getParent());

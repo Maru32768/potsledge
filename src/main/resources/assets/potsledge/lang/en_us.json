@@ -22,6 +22,8 @@
   "screen.potsledge.param.default": "Default: %s",
   "screen.potsledge.param.mouseSensitivity": "Mouse Sensitivity",
   "screen.potsledge.param.mouseSensitivity.tooltip": "How far the hammer moves with the mouse",
+  "screen.potsledge.param.soundVolume": "Sound Volume",
+  "screen.potsledge.param.soundVolume.tooltip": "How loud your own hammer and pot sound against the terrain",
   "screen.potsledge.param.stoneFriction": "Base Terrain Friction",
   "screen.potsledge.param.stoneFriction.tooltip": "Blocks without a value of their own on the block friction screen (ice aside) take their material's default in proportion to this",
   "screen.potsledge.param.potGrip": "Pot Friction Multiplier",

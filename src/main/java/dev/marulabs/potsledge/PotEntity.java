@@ -298,7 +298,7 @@ public final class PotEntity extends Entity {
     public void headEffect(Player driver, double x, double y, double z, float impact, int block) {
         boolean strike = impact >= STRIKE;
         var sound = Block.stateById(block).getSoundType();
-        float volume = (sound.getVolume() + 1) * (strike ? Mth.clamp(impact / 16, .25f, 1) * .5f : .125f);
+        float volume = (sound.getVolume() + 1) * (strike ? Math.min(impact / 40, 1) * .5f : .125f);
         sound(driver, x, y, z, strike ? sound.getBreakSound() : sound.getHitSound(), volume,
                 sound.getPitch() * (strike ? .8f : .5f));
         particles(driver, ParticleTypes.ELECTRIC_SPARK, x, y, z, strike ? 6 : 2, .08, .03);
