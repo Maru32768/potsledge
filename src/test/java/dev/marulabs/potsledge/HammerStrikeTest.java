@@ -147,13 +147,22 @@ class HammerStrikeTest {
     }
 
     @Test void woodenButtonRequiresItsOwnOutlineAndSupportFace() {
+        checkButtonFaces(Blocks.OAK_BUTTON);
+    }
+
+    @Test void stoneButtonsRequireTheirOwnOutlineAndSupportFace() {
+        checkButtonFaces(Blocks.STONE_BUTTON);
+        checkButtonFaces(Blocks.POLISHED_BLACKSTONE_BUTTON);
+    }
+
+    private void checkButtonFaces(Block block) {
         for (var face : Direction.values()) {
             var attachment = switch (face) {
                 case UP -> AttachFace.FLOOR;
                 case DOWN -> AttachFace.CEILING;
                 default -> AttachFace.WALL;
             };
-            var button = Blocks.OAK_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, attachment);
+            var button = block.defaultBlockState().setValue(ButtonBlock.FACE, attachment);
             if (attachment == AttachFace.WALL) button = button.setValue(ButtonBlock.FACING, face);
             var outline = button.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).bounds();
             var support = Blocks.STONE.defaultBlockState();

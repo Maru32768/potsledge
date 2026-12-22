@@ -128,7 +128,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         BlockPos adjacent = pos.relative(face);
         if (level.isLoaded(adjacent)) {
             var state = level.getBlockState(adjacent);
-            if (state.is(BlockTags.WOODEN_BUTTONS) && state.getBlock() instanceof ButtonBlock button
+            if (state.is(BlockTags.BUTTONS) && state.getBlock() instanceof ButtonBlock button
                     && touchesButton(state, head, state.getShape(level, adjacent).bounds().move(adjacent))) {
                 if (allowed(driver, level, origin, adjacent) && !state.getValue(ButtonBlock.POWERED))
                     button.press(state, level, adjacent, null);
