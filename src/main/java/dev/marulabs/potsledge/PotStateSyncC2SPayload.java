@@ -32,7 +32,7 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state, 
         float potSpeed = effects ? b.readFloat() : 0;
         float tilt = layout.compareTo(Layout.TILT) >= 0 ? b.readFloat() : 0;
         Strike strike = layout.compareTo(Layout.STRIKE) >= 0 && b.readBoolean()
-                ? new Strike(b.readDouble(), b.readDouble(), b.readDouble(), b.readUnsignedByte()) : null;
+                ? new Strike(b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readUnsignedByte()) : null;
         return new PotStateSyncC2SPayload(entityId, generation,
                 new State(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, tilt, strike), layout);
     }
@@ -48,7 +48,8 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state, 
             Strike strike = state.strike();
             b.writeBoolean(strike != null);
             if (strike != null)
-                b.writeDouble(strike.x()).writeDouble(strike.y()).writeDouble(strike.z()).writeByte(strike.step());
+                b.writeDouble(strike.x()).writeDouble(strike.y()).writeDouble(strike.z())
+                        .writeFloat(strike.yaw()).writeByte(strike.step());
         }
     }
 

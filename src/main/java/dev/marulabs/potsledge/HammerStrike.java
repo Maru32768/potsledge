@@ -26,11 +26,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 record HammerStrike(BlockPos pos, BlockState block, Direction face) {
     static void apply(PotEntity pot, ServerPlayer driver, State state, Vec3 previousShoulder) {
         Strike strike = state.strike();
-        if (strike == null || driver.isSpectator()) return;
+        if (previousShoulder == null || driver.isSpectator()) return;
         // A fast fall can carry the shoulder well past the hit before the end of the sync interval.
         Vec3 shoulder = previousShoulder.lerp(pot.shoulder(pot.position(), state.tilt()),
                 (double) strike.step() / HammerPhysics.STEPS);
-        var plane = new PlaneBasis(state.yaw());
+        var plane = new PlaneBasis(strike.yaw());
         if (!reachable(shoulder, plane, strike)) return;
         Vec3 head = new Vec3(strike.x(), strike.y(), strike.z());
         ServerLevel level = driver.serverLevel();

@@ -255,7 +255,8 @@ public final class PotEntity extends Entity {
     private boolean simulate(ServerPlayer player, State state) {
         if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
                 || !clearPath(state)) return false;
-        Vec3 previousShoulder = state.strike() == null ? null : shoulder(position(), tilt());
+        Vec3 previousShoulder = state.strike() != null && state.strike().matchesPose(planeYaw(), state)
+                ? shoulder(position(), tilt()) : null;
         setPos(state.x(), state.y(), state.z());
         setPlane(state.yaw());
         entityData.set(ANGLE, state.angle());

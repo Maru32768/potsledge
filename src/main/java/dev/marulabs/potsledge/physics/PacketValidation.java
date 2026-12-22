@@ -4,11 +4,25 @@ public final class PacketValidation {
     public static final double MAX_STEP_DIST = HammerPhysics.MAX_POT_SPEED * .05 + .2;
     private static final double MAX_STEP_DIST_SQ = MAX_STEP_DIST * MAX_STEP_DIST;
 
-    public record Strike(double x, double y, double z, int step) {
+    public record Strike(double x, double y, double z, float yaw, int step) {
         public static Strike at(PotPhysicsState state, int step) {
             double reach = state.shoulderU() + state.headRelU();
             return new Strike(state.x() + reach * state.plane.ux(), state.headV(),
-                    state.z() + reach * state.plane.uz(), step);
+                    state.z() + reach * state.plane.uz(), (float) state.plane.yawDeg(), step);
+        }
+
+        public boolean matchesPose(float previousYaw, State end) {
+            if (step < 1 || step > HammerPhysics.STEPS || !Float.isFinite(yaw) || Math.abs(yaw) > 180) return false;
+            if (step < HammerPhysics.STEPS) {
+                // A cardinal snap can fall on either side of the blow. Smooth turning covers at most 6° per tick.
+                return Math.abs(Math.IEEEremainder(yaw - previousYaw, 360)) <= 6.01
+                        || Math.abs(Math.IEEEremainder(yaw - end.yaw, 360)) <= 6.01;
+            }
+            var plane = new PlaneBasis(yaw);
+            double side = PotPhysicsState.SHOULDER * Math.sin(end.tilt) + end.length * Math.cos(end.angle);
+            double height = PotPhysicsState.SHOULDER + end.length * Math.sin(end.angle);
+            return yaw == end.yaw && Math.abs(x - end.x - side * plane.ux()) < .025
+                    && Math.abs(z - end.z - side * plane.uz()) < .025 && Math.abs(y - end.y - height) < .025;
         }
     }
 

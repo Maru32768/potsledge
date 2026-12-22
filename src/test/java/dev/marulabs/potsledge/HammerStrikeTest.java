@@ -34,12 +34,12 @@ class HammerStrikeTest {
     }
 
     @Test void onlyTheNewLayoutCanDeliverAStrike() {
-        var strike = new Strike(1.86, 1.5, .5, 4);
+        var strike = new Strike(1.86, 1.5, .5, 5, 4);
         var state = new State(.5, 0, .5, 0, 0, 1, 1, 0, 15, 0, 42, 7, .2f, strike);
         assertNull(roundTrip(Layout.PLAIN, state, 54).strike());
         assertNull(roundTrip(Layout.EFFECTS, state, 59).strike());
         assertNull(roundTrip(Layout.TILT, state, 63).strike());
-        assertEquals(state, roundTrip(Layout.STRIKE, state, 89));
+        assertEquals(state, roundTrip(Layout.STRIKE, state, 93));
         var idle = new State(.5, 0, .5, 0, 0, 1, 1, 0, 0, 0);
         assertEquals(idle, roundTrip(Layout.STRIKE, idle, 64));
     }
@@ -84,7 +84,32 @@ class HammerStrikeTest {
     }
 
     private boolean reachable(double x, double y, double z, int step) {
-        return HammerStrike.reachable(Vec3.ZERO, EAST, new Strike(x, y, z, step));
+        return HammerStrike.reachable(Vec3.ZERO, EAST, new Strike(x, y, z, 0, step));
+    }
+
+    @Test void turningAfterAStrikePreservesThePlaneThatHitTheBlock() {
+        var pose = new PotPhysicsState(0, 0, 0, 0);
+        pose.length = 2;
+        Strike hit = Strike.at(pose, 1);
+        pose.rotateDegrees(5.625);
+        var end = new State(0, 0, 0, (float) pose.plane.yawDeg(), 0, 2, 2, 0, 10, 0);
+        Vec3 pivot = new Vec3(0, PotPhysicsState.SHOULDER, 0);
+        assertTrue(hit.matchesPose(0, end));
+        assertTrue(HammerStrike.reachable(pivot, new PlaneBasis(hit.yaw()), hit));
+        assertFalse(HammerStrike.reachable(pivot, pose.plane, hit));
+        assertFalse(new Strike(2, 1.06, 0, 90, 1).matchesPose(0, end));
+        assertFalse(new Strike(2, 1.06, 0, Float.NaN, 1).matchesPose(0, end));
+    }
+
+    @Test void lastStepMustAgreeWithTheSyncedHead() {
+        var pose = new PotPhysicsState(4, 2, -1, -65);
+        pose.tilt = .5;
+        pose.angle = .3;
+        pose.length = 1.7;
+        var end = new State(4, 2, -1, -65, .3f, 1.7f, 0, 0, 10, 0, 1, 0, .5f);
+        assertTrue(Strike.at(pose, HammerPhysics.STEPS).matchesPose(-65, end));
+        pose.angle -= Math.PI;
+        assertFalse(Strike.at(pose, HammerPhysics.STEPS).matchesPose(-65, end));
     }
 
     @Test void headMustTouchTheSurfaceInThePhysicsPlane() {
