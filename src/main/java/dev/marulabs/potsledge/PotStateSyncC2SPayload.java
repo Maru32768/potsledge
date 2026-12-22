@@ -1,9 +1,11 @@
 package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.physics.PacketValidation.State;
+import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 
 public record PotStateSyncC2SPayload(int entityId, int generation, State state, Layout layout)
         implements CustomPacketPayload {
@@ -11,13 +13,13 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state, 
     // reads, so the two sides stay connected whichever is older: a client sends the newest layout the server
     // registered, and corrections are always PLAIN.
     public enum Layout {
-        PLAIN("state"), EFFECTS("state_effects"), TILT("state_tilt");
+        PLAIN("state"), EFFECTS("state_effects"), TILT("state_tilt"), STRIKE("state_strike");
 
         public final Type<PotStateSyncC2SPayload> type;
         public final StreamCodec<RegistryFriendlyByteBuf, PotStateSyncC2SPayload> codec =
                 StreamCodec.of((b, payload) -> payload.write(b, this), b -> read(b, this));
 
-        Layout(String id) { type = new Type<>(PotSledge.id(id)); }
+        Layout(String id) { type = new Type<>(ResourceLocation.fromNamespaceAndPath(PotSledge.NAMESPACE, id)); }
     }
 
     private static PotStateSyncC2SPayload read(RegistryFriendlyByteBuf b, Layout layout) {
@@ -29,8 +31,10 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state, 
         int block = effects ? b.readVarInt() : 0;
         float potSpeed = effects ? b.readFloat() : 0;
         float tilt = layout.compareTo(Layout.TILT) >= 0 ? b.readFloat() : 0;
+        Strike strike = layout.compareTo(Layout.STRIKE) >= 0 && b.readBoolean()
+                ? new Strike(b.readDouble(), b.readDouble(), b.readDouble(), b.readUnsignedByte()) : null;
         return new PotStateSyncC2SPayload(entityId, generation,
-                new State(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, tilt), layout);
+                new State(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, tilt, strike), layout);
     }
 
     private void write(RegistryFriendlyByteBuf b, Layout layout) {
@@ -40,6 +44,12 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state, 
         b.writeFloat(state.targetU()).writeFloat(state.targetV()).writeFloat(state.impact()).writeFloat(state.scrape());
         if (layout.compareTo(Layout.EFFECTS) >= 0) b.writeVarInt(state.block()).writeFloat(state.potSpeed());
         if (layout.compareTo(Layout.TILT) >= 0) b.writeFloat(state.tilt());
+        if (layout.compareTo(Layout.STRIKE) >= 0) {
+            Strike strike = state.strike();
+            b.writeBoolean(strike != null);
+            if (strike != null)
+                b.writeDouble(strike.x()).writeDouble(strike.y()).writeDouble(strike.z()).writeByte(strike.step());
+        }
     }
 
     @Override public Type<PotStateSyncC2SPayload> type() { return layout.type; }

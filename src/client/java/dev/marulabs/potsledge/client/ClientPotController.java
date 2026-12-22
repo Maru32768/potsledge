@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.marulabs.potsledge.*;
 import dev.marulabs.potsledge.physics.*;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
+import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -66,6 +67,7 @@ public final class ClientPotController implements ClientModInitializer {
     private static double pendingMouseU, pendingMouseV;
     private static int substepsSinceSync;
     private static float syncImpact, syncScrape, syncPot;
+    private static Strike syncStrike;
     private static int syncStrikeBlock, syncScrapeBlock;
     // Substeps since the driver's own client last played each kind of blow.
     private static int sinceStrike, sinceScrape, sinceLanding;
@@ -126,16 +128,16 @@ public final class ClientPotController implements ClientModInitializer {
         return mounted() != null && Minecraft.getInstance().screen == null;
     }
 
-    private static State capturePose(float impact, float scrape, int block, float potSpeed) {
+    private static State capturePose(float impact, float scrape, int block, float potSpeed, Strike strike) {
         float clampedAngle = Mth.clamp((float) state.angle, -(float) Math.PI, (float) Math.PI);
         return new State(state.x(), state.v, state.z(), (float) state.plane.yawDeg(),
                 clampedAngle, state.clampedLength(), (float) state.targetU, (float) state.targetV,
                 Mth.clamp(impact, 0f, 160f), Mth.clamp(scrape, 0f, 160f), block, Mth.clamp(potSpeed, 0f, 160f),
-                (float) state.tilt);
+                (float) state.tilt, strike);
     }
 
     private static State capturePose() {
-        return capturePose(0, 0, 0, 0);
+        return capturePose(0, 0, 0, 0, null);
     }
 
     private static State interpolatePose(State a, State b, float alpha) {
@@ -182,6 +184,7 @@ public final class ClientPotController implements ClientModInitializer {
         pendingMouseU = pendingMouseV = 0;
         substepsSinceSync = 0;
         syncImpact = syncScrape = syncPot = 0;
+        syncStrike = null;
         syncStrikeBlock = syncScrapeBlock = 0;
         lastFrameTime = Blaze3D.getTime();
         prevSubstepPose = currSubstepPose = capturePose();
@@ -374,6 +377,7 @@ public final class ClientPotController implements ClientModInitializer {
             if (hit.speed() > syncImpact) {
                 syncImpact = hit.speed();
                 syncStrikeBlock = hit.strikeBlock();
+                if (syncImpact >= PotEntity.STRIKE) syncStrike = Strike.at(state, substepsSinceSync + 1);
             }
             if (hit.scrape() > syncScrape) {
                 syncScrape = hit.scrape();
@@ -389,9 +393,10 @@ public final class ClientPotController implements ClientModInitializer {
                     if (ClientPlayNetworking.canSend(newer.type)) layout = newer;
                 }
                 ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(), generation,
-                        capturePose(syncImpact, syncScrape, block, syncPot), layout));
+                        capturePose(syncImpact, syncScrape, block, syncPot, syncStrike), layout));
                 substepsSinceSync = 0;
                 syncImpact = syncScrape = syncPot = 0;
+                syncStrike = null;
                 syncStrikeBlock = syncScrapeBlock = 0;
             }
         }
@@ -439,9 +444,9 @@ public final class ClientPotController implements ClientModInitializer {
                 && sinceScrape >= PotEntity.SCRAPE_GAP * HammerPhysics.STEPS) {
             if (strike) sinceStrike = 0;
             else sinceScrape = 0;
-            double reach = state.shoulderU() + state.headRelU();
-            pot.headEffect(mc.player, state.x() + reach * state.plane.ux(), state.headV(),
-                    state.z() + reach * state.plane.uz(), strike ? hit.speed() : 0, strike ? hit.strikeBlock() : hit.scrapeBlock());
+            Strike head = Strike.at(state, substepsSinceSync + 1);
+            pot.headEffect(mc.player, head.x(), head.y(), head.z(), strike ? hit.speed() : 0,
+                    strike ? hit.strikeBlock() : hit.scrapeBlock());
         }
         if (hit.potSpeed() >= PotEntity.LANDING && sinceLanding >= PotEntity.LANDING_GAP * HammerPhysics.STEPS) {
             sinceLanding = 0;

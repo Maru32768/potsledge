@@ -4,11 +4,24 @@ public final class PacketValidation {
     public static final double MAX_STEP_DIST = HammerPhysics.MAX_POT_SPEED * .05 + .2;
     private static final double MAX_STEP_DIST_SQ = MAX_STEP_DIST * MAX_STEP_DIST;
 
+    public record Strike(double x, double y, double z, int step) {
+        public static Strike at(PotPhysicsState state, int step) {
+            double reach = state.shoulderU() + state.headRelU();
+            return new Strike(state.x() + reach * state.plane.ux(), state.headV(),
+                    state.z() + reach * state.plane.uz(), step);
+        }
+    }
+
     // impact, scrape, block and potSpeed are the loudest of the synced substeps' HammerPhysics.Impact; tilt is
     // PotPhysicsState.tilt.
     public record State(double x, double y, double z, float yaw, float angle, float length,
                         float targetU, float targetV, float impact, float scrape, int block, float potSpeed,
-                        float tilt) {
+                        float tilt, Strike strike) {
+        public State(double x, double y, double z, float yaw, float angle, float length,
+                     float targetU, float targetV, float impact, float scrape, int block, float potSpeed, float tilt) {
+            this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, tilt, null);
+        }
+
         public State(double x, double y, double z, float yaw, float angle, float length,
                      float targetU, float targetV, float impact, float scrape, int block, float potSpeed) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, 0);

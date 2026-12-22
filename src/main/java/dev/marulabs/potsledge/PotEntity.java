@@ -255,6 +255,7 @@ public final class PotEntity extends Entity {
     private boolean simulate(ServerPlayer player, State state) {
         if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
                 || !clearPath(state)) return false;
+        Vec3 previousShoulder = state.strike() == null ? null : shoulder(position(), tilt());
         setPos(state.x(), state.y(), state.z());
         setPlane(state.yaw());
         entityData.set(ANGLE, state.angle());
@@ -262,7 +263,7 @@ public final class PotEntity extends Entity {
         entityData.set(TARGET_U, state.targetU());
         entityData.set(TARGET_V, state.targetV());
         setXRot(PacketValidation.pitchOf(state.tilt()));
-        effects(player, state);
+        effects(player, state, previousShoulder);
         return true;
     }
 
@@ -302,11 +303,13 @@ public final class PotEntity extends Entity {
                 || level().getBlockCollisions(this, box).iterator().hasNext();
     }
 
-    private void effects(ServerPlayer driver, State state) {
+    private void effects(ServerPlayer driver, State state, Vec3 previousShoulder) {
         if (state.impact() >= STRIKE ? tickCount - lastStrike >= STRIKE_GAP
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
-            if (state.impact() >= STRIKE) lastStrike = tickCount;
-            else lastScrape = tickCount;
+            if (state.impact() >= STRIKE) {
+                lastStrike = tickCount;
+                HammerStrike.apply(this, driver, state, previousShoulder);
+            } else lastScrape = tickCount;
             double reach = PotPhysicsState.SHOULDER * Math.sin(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
             headEffect(driver, getX() + reach * Math.cos(yaw), getY() + PotPhysicsState.SHOULDER + length() * Math.sin(angle()),

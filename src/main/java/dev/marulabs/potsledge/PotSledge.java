@@ -13,8 +13,10 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 
 public final class PotSledge implements ModInitializer {
+    static final String NAMESPACE = "potsledge";
+
     public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("potsledge", path);
+        return ResourceLocation.fromNamespaceAndPath(NAMESPACE, path);
     }
 
     public static final EntityType<PotEntity> POT = EntityType.Builder.<PotEntity>of(PotEntity::new, MobCategory.MISC)

@@ -1,0 +1,136 @@
+package dev.marulabs.potsledge;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.marulabs.potsledge.PotStateSyncC2SPayload.Layout;
+import dev.marulabs.potsledge.physics.HammerPhysics;
+import dev.marulabs.potsledge.physics.PacketValidation.State;
+import dev.marulabs.potsledge.physics.PacketValidation.Strike;
+import dev.marulabs.potsledge.physics.PlaneBasis;
+import dev.marulabs.potsledge.physics.PotPhysicsState;
+import io.netty.buffer.Unpooled;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class HammerStrikeTest {
+    private static final PlaneBasis EAST = new PlaneBasis(0);
+    private static final AABB BLOCK = new AABB(0, 0, 0, 1, 1, 1);
+
+    @BeforeAll static void startRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    @Test void onlyTheNewLayoutCanDeliverAStrike() {
+        var strike = new Strike(1.86, 1.5, .5, 4);
+        var state = new State(.5, 0, .5, 0, 0, 1, 1, 0, 15, 0, 42, 7, .2f, strike);
+        assertNull(roundTrip(Layout.PLAIN, state, 54).strike());
+        assertNull(roundTrip(Layout.EFFECTS, state, 59).strike());
+        assertNull(roundTrip(Layout.TILT, state, 63).strike());
+        assertEquals(state, roundTrip(Layout.STRIKE, state, 89));
+        var idle = new State(.5, 0, .5, 0, 0, 1, 1, 0, 0, 0);
+        assertEquals(idle, roundTrip(Layout.STRIKE, idle, 64));
+    }
+
+    private State roundTrip(Layout layout, State state, int size) {
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            layout.codec.encode(buffer, new PotStateSyncC2SPayload(1, 2, state, layout));
+            assertEquals(size, buffer.readableBytes());
+            var result = layout.codec.decode(buffer);
+            assertFalse(buffer.isReadable());
+            return result.state();
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test void strikeKeepsTheHeadAtImpactEvenAfterThePotMoves() {
+        var state = new PotPhysicsState(5, 6, 7, 90);
+        state.tilt = Math.PI / 6;
+        state.u = 2;
+        state.setHeadOffset(1, -.5);
+        var hit = Strike.at(state, 3);
+        state.u += 1;
+        state.angle = 0;
+        assertEquals(5, hit.x(), 1e-8);
+        assertEquals(6.56, hit.y(), 1e-8);
+        assertEquals(10.53, hit.z(), 1e-8);
+        assertEquals(3, hit.step());
+    }
+
+    @Test void rejectsImpossibleStrikesBeforeLookingUpBlocks() {
+        assertTrue(reachable(2.37, 0, 0, HammerPhysics.STEPS));
+        assertTrue(reachable(0, -.89, 0, 1));
+        assertFalse(reachable(1, 0, 0, 0));
+        assertFalse(reachable(1, 0, 0, HammerPhysics.STEPS + 1));
+        assertFalse(reachable(Double.NaN, 0, 0, 1));
+        assertFalse(reachable(1, Double.POSITIVE_INFINITY, 0, 1));
+        assertFalse(reachable(0, 0, 0, 1));
+        assertFalse(reachable(3, 0, 0, 1));
+        assertFalse(reachable(1, 0, .5, 1));
+    }
+
+    private boolean reachable(double x, double y, double z, int step) {
+        return HammerStrike.reachable(Vec3.ZERO, EAST, new Strike(x, y, z, step));
+    }
+
+    @Test void headMustTouchTheSurfaceInThePhysicsPlane() {
+        assertEquals(Direction.WEST, HammerStrike.contact(EAST, new Vec3(-.14, .5, .5), BLOCK));
+        assertEquals(Direction.UP, HammerStrike.contact(EAST, new Vec3(.5, 1.14, .5), BLOCK));
+        assertEquals(Direction.DOWN, HammerStrike.contact(EAST, new Vec3(.5, -.14, .5), BLOCK));
+        assertEquals(Direction.SOUTH, HammerStrike.contact(new PlaneBasis(90), new Vec3(.5, .5, 1.14), BLOCK));
+        assertNull(HammerStrike.contact(EAST, new Vec3(-.34, .5, .5), BLOCK));
+        assertNull(HammerStrike.contact(EAST, new Vec3(.5, .5, .5), BLOCK));
+        assertNull(HammerStrike.contact(EAST, new Vec3(-.14, .5, 1.4), BLOCK));
+        assertNull(HammerStrike.contact(EAST, new Vec3(-.14, 1.3, .5), BLOCK));
+    }
+
+    @Test void obliqueSwingUsesTheSameSliceAsTheSolver() {
+        var plane = new PlaneBasis(30);
+        double u = (-PotPhysicsState.WIDTH / 2) / plane.ux() + PotPhysicsState.WIDTH / 2 - PotPhysicsState.HEAD;
+        Vec3 head = new Vec3(u * plane.ux(), .5, .5 + u * plane.uz());
+        assertEquals(Direction.WEST, HammerStrike.contact(plane, head, BLOCK));
+    }
+
+    @Test void targetOutputScalesFromAQuietStrikeToFullVolume() {
+        assertEquals(1, HammerStrike.power(PotEntity.STRIKE));
+        assertEquals(8, HammerStrike.power(22));
+        assertEquals(15, HammerStrike.power(40));
+        assertEquals(15, HammerStrike.power(160));
+    }
+
+    @Test void woodenButtonRequiresItsOwnOutlineAndSupportFace() {
+        for (var face : Direction.values()) {
+            var attachment = switch (face) {
+                case UP -> AttachFace.FLOOR;
+                case DOWN -> AttachFace.CEILING;
+                default -> AttachFace.WALL;
+            };
+            var button = Blocks.OAK_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, attachment);
+            if (attachment == AttachFace.WALL) button = button.setValue(ButtonBlock.FACING, face);
+            var outline = button.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).bounds();
+            var support = Blocks.STONE.defaultBlockState();
+            var hit = new HammerStrike(BlockPos.ZERO.relative(face.getOpposite()), support, face);
+            var other = new HammerStrike(BlockPos.ZERO.relative(face), support, face.getOpposite());
+            Vec3 normal = Vec3.atLowerCornerOf(face.getNormal());
+            Vec3 head = new Vec3(.5, .5, .5).subtract(normal.scale(.5 - PotPhysicsState.HEAD));
+            assertTrue(hit.touchesButton(button, head, outline), face.toString());
+            assertFalse(other.touchesButton(button, head, outline));
+            Vec3 miss = face.getAxis() == Direction.Axis.X ? head.add(0, .45, 0) : head.add(.45, 0, 0);
+            assertFalse(hit.touchesButton(button, miss, outline));
+        }
+    }
+}
