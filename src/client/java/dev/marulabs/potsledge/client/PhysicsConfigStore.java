@@ -9,6 +9,7 @@ import dev.marulabs.potsledge.WorldRules;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import dev.marulabs.potsledge.physics.Surface;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
@@ -22,6 +23,7 @@ import java.util.function.BiConsumer;
 // edit to the rules takes effect here at once and goes to the server with the next save(); the server's
 // answer to it then stands, whether it took the edit or not.
 public final class PhysicsConfigStore {
+    private static final Logger LOGGER = LoggerFactory.getLogger("potsledge");
     static BiConsumer<Integer, String> patchSender = (id, patch) -> {
     };
 
@@ -205,8 +207,7 @@ public final class PhysicsConfigStore {
                 Files.createDirectories(file.getParent());
                 WorldRules.write(file, configJson());
             } catch (IOException e) {
-                LoggerFactory.getLogger("potsledge")
-                             .warn("Could not save client settings", e);
+                LOGGER.warn("Could not save client settings", e);
             }
         }
         if (unsent.size() > 1) {

@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * Rejects a {@code default} in a switch on an enum. Without one, Error Prone's {@code MissingCasesInEnumSwitch}
  * reports a switch statement that misses a constant, and javac a switch expression, so a constant added later cannot
- * slip into a branch written for the others. Java 11 has no switch expressions, so there the statements carry it.
+ * slip into a branch written for the others.
  */
 @BugPattern(summary = "List every constant of the enum instead of a default, and throw after a switch statement", severity = BugPattern.SeverityLevel.ERROR)
 public final class DefaultInEnumSwitch extends BugChecker implements BugChecker.SwitchTreeMatcher, BugChecker.SwitchExpressionTreeMatcher {
