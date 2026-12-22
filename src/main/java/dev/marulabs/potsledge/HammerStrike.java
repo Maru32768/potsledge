@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
@@ -36,10 +37,14 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         ServerLevel level = driver.serverLevel();
         var hit = find(level, pot, plane, head, state.block());
         if (hit == null || !allowed(driver, level, hit.pos)) return;
-        var obstruction = level.clip(new ClipContext(shoulder, head, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, pot));
-        if (obstruction.getType() != HitResult.Type.MISS && !obstruction.getBlockPos().equals(hit.pos)) return;
+        if (!unobstructed(level, shoulder, head, CollisionContext.of(pot))) return;
         hit.activate(level, driver, head, state.impact());
+    }
+
+    static boolean unobstructed(BlockGetter level, Vec3 shoulder, Vec3 head, CollisionContext context) {
+        // The ray ends at the head's centre. Even the struck block can hide a button on its far face.
+        return level.clip(new ClipContext(shoulder, head, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, context)).getType() == HitResult.Type.MISS;
     }
 
     static boolean reachable(Vec3 shoulder, PlaneBasis plane, Strike strike) {

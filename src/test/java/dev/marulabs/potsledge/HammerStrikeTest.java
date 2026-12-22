@@ -15,12 +15,18 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -157,5 +163,20 @@ class HammerStrikeTest {
             Vec3 miss = face.getAxis() == Direction.Axis.X ? head.add(0, .45, 0) : head.add(.45, 0, 0);
             assertFalse(hit.touchesButton(button, miss, outline));
         }
+    }
+
+    @Test void cannotPressAButtonThroughItsSupport() {
+        BlockGetter wall = new BlockGetter() {
+            @Override public BlockState getBlockState(BlockPos pos) {
+                return (pos.equals(BlockPos.ZERO) ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+            }
+            @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
+            @Override public FluidState getFluidState(BlockPos pos) { return Fluids.EMPTY.defaultFluidState(); }
+            @Override public int getHeight() { return 256; }
+            @Override public int getMinBuildHeight() { return 0; }
+        };
+        Vec3 shoulder = new Vec3(-1.1, .5, .5);
+        assertTrue(HammerStrike.unobstructed(wall, shoulder, new Vec3(-.14, .5, .5), CollisionContext.empty()));
+        assertFalse(HammerStrike.unobstructed(wall, shoulder, new Vec3(1.14, .5, .5), CollisionContext.empty()));
     }
 }
