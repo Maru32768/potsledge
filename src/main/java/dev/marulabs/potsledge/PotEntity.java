@@ -9,9 +9,11 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -26,6 +28,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
@@ -57,6 +60,7 @@ public final class PotEntity extends Entity {
     private Vec3 destination;
     private int lerpSteps;
     private State prediction;
+    private PotFinish finish = PotFinish.BARE;
 
     public PotEntity(EntityType<? extends PotEntity> type, Level level) { super(type, level); }
 
@@ -106,8 +110,29 @@ public final class PotEntity extends Entity {
                 entityData.get(TARGET_U), entityData.get(TARGET_V), 0, 0, 0, 0, tilt());
     }
 
-    @Override protected void addAdditionalSaveData(CompoundTag tag) { tag.putFloat("PlaneYaw", planeYaw()); }
+    void setFinish(PotFinish finish) { this.finish = finish; }
+    public PotFinish finish() { return finish; }
+
+    // The finish never changes while placed. Older clients already ignore the spawn packet's data field.
+    @Override public ClientboundAddEntityPacket getAddEntityPacket(ServerEntity tracker) {
+        return new ClientboundAddEntityPacket(this, tracker, finish.packed());
+    }
+
+    @Override public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        finish = PotFinish.unpack(packet.getData());
+    }
+
+    @Override public ItemStack getPickResult() {
+        return finish.applyTo(new ItemStack(PotSledge.POT_ITEM));
+    }
+
+    @Override protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.putFloat("PlaneYaw", planeYaw());
+        finish.write(tag);
+    }
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
+        finish = PotFinish.read(tag);
         setPlane((float) dev.marulabs.potsledge.physics.PotPhysicsState.normalizeYaw(tag.getFloat("PlaneYaw")));
         // A pot saved while someone rode it leaning would otherwise stand empty at that lean.
         setXRot(0);
@@ -149,7 +174,7 @@ public final class PotEntity extends Entity {
         if (!level().isClientSide) {
             boolean creative = source.getEntity() instanceof Player p && p.getAbilities().instabuild;
             if (shake() > 0 || creative || amount >= 6) {
-                if (!creative) spawnAtLocation(PotSledge.POT_ITEM);
+                if (!creative) spawnAtLocation(getPickResult());
                 discard();
             } else entityData.set(SHAKE, 20);
         }

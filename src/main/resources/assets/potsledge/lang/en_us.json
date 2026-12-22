@@ -2,6 +2,8 @@
   "message.potsledge.dismount": "Hold %s for 0.75s to dismount / Press %s for settings",
   "entity.potsledge.pot": "Iron Cauldron Pot",
   "item.potsledge.pot": "Iron Cauldron Pot",
+  "item.potsledge.pot.finish_hint": "Craft with dye, ingots or gems to add color.",
+  "item.potsledge.pot.finish": "%s · %s/%s coats",
   "item.potsledge.sledgehammer": "Climbing Hammer",
   "key.categories.potsledge": "Pot & Sledge",
   "key.potsledge.rotate_plane_left": "Snap plane left to 0/90/180/270°",

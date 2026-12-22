@@ -2,6 +2,8 @@
   "message.potsledge.dismount": "%sを0.75秒長押しで降車 / %sで設定",
   "entity.potsledge.pot": "大壺",
   "item.potsledge.pot": "大壺",
+  "item.potsledge.pot.finish_hint": "染料･インゴット･宝石とクラフトして着色できます",
+  "item.potsledge.pot.finish": "%s · %s/%s段階",
   "item.potsledge.sledgehammer": "大ハンマー",
   "key.categories.potsledge": "壺とハンマー",
   "key.potsledge.rotate_plane_left": "進行平面を0/90/180/270度へ左スナップ",

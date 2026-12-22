@@ -1,13 +1,28 @@
 package dev.marulabs.potsledge;
 
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.Vec3;
 
 public final class PotItem extends Item {
     public PotItem() { super(new Properties().stacksTo(1)); }
+
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        var finish = PotFinish.of(stack);
+        if (finish.coats() == 0) {
+            lines.add(Component.translatable("item.potsledge.pot.finish_hint").withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.add(Component.translatable("item.potsledge.pot.finish", finish.material().item.getDescription(),
+                    finish.coats(), PotFinish.MAX_COATS).withStyle(ChatFormatting.GRAY));
+        }
+    }
 
     @Override public InteractionResult useOn(UseOnContext context) {
         var level = context.getLevel();
@@ -21,6 +36,7 @@ public final class PotItem extends Item {
         if (!level.noCollision(pot, pot.getBoundingBox()) || pot.bodyBlocked(pot.getBoundingBox(), 0))
             return InteractionResult.FAIL;
         if (!level.isClientSide) {
+            pot.setFinish(PotFinish.of(context.getItemInHand()));
             if (!level.addFreshEntity(pot)) return InteractionResult.FAIL;
             if (player == null || !player.getAbilities().instabuild) context.getItemInHand().shrink(1);
         }
