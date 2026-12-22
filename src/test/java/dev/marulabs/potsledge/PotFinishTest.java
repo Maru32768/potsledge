@@ -117,4 +117,12 @@ class PotFinishTest {
             assertEquals(PotFinish.BARE, PotFinish.unpack(packed));
         assertEquals(new PotFinish(Material.GOLD, 50), PotFinish.unpack(19 << 8 | 50));
     }
+
+    @Test void aDifferentNbtNumberTypeCannotTurnIntoGoldByTruncation() {
+        var tag = new CompoundTag();
+        tag.putLong("potsledge:finish", (1L << 32) + 4914);
+        assertEquals(PotFinish.BARE, PotFinish.read(tag));
+        tag.putDouble("potsledge:finish", 4914.9);
+        assertEquals(PotFinish.BARE, PotFinish.read(tag));
+    }
 }

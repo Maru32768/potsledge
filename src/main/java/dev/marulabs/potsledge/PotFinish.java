@@ -2,6 +2,7 @@ package dev.marulabs.potsledge;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -77,7 +78,9 @@ public record PotFinish(Material material, int coats) {
         return BARE;
     }
 
-    static PotFinish read(CompoundTag tag) { return unpack(tag.getInt(KEY)); }
+    static PotFinish read(CompoundTag tag) {
+        return tag.contains(KEY, Tag.TAG_INT) ? unpack(tag.getInt(KEY)) : BARE;
+    }
 
     void write(CompoundTag tag) {
         if (coats == 0) tag.remove(KEY);
