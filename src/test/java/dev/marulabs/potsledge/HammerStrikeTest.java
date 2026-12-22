@@ -9,6 +9,7 @@ import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import io.netty.buffer.Unpooled;
+import java.util.Map;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,8 +18,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -166,17 +169,66 @@ class HammerStrikeTest {
     }
 
     @Test void cannotPressAButtonThroughItsSupport() {
-        BlockGetter wall = new BlockGetter() {
+        BlockGetter wall = blocks(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState()));
+        Vec3 shoulder = new Vec3(-1.1, .5, .5);
+        assertTrue(HammerStrike.unobstructed(wall, shoulder, new Vec3(-.14, .5, .5), CollisionContext.empty()));
+        assertFalse(HammerStrike.unobstructed(wall, shoulder, new Vec3(1.14, .5, .5), CollisionContext.empty()));
+    }
+
+    @Test void measuresRiderReachAtImpactEvenIfThePotFallsFourBlocks() {
+        var floor = new BlockPos(0, -61, 0);
+        Vec3 start = new Vec3(.5, -54.92, .5);
+        var strike = new Strike(.5, -59.86, .5, 0, 16);
+        var end = new State(.5, -58.92, .5, 0, (float) -Math.PI / 2, 2, 0, -2, 20, 0, 1, 0, 0, strike);
+        var origin = HammerStrike.origin(start, 0, end, 1.62);
+        assertTrue(HammerStrike.reachable(origin.shoulder(), EAST, strike));
+        assertTrue(origin.inRange(floor, 4.5));
+        assertFalse(origin.inRange(floor, 2));
+        assertFalse(origin.inRange(floor.below(3), 4.5));
+    }
+
+    @Test void anEarlyHitUsesNeitherTheOldNorTheFinalSeat() {
+        Vec3 start = new Vec3(.5, 6, .5);
+        var strike = new Strike(1.5, 6.06, .5, 0, 4);
+        var end = new State(.5, 2, .5, 0, 0, 1, 1, 0, 20, 0, 1, 0, 0, strike);
+        var origin = HammerStrike.origin(start, 0, end, 1.62);
+        assertEquals(6.44, origin.eye().y, 1e-6);
+        assertEquals(6.06, origin.shoulder().y, 1e-6);
+    }
+
+    @Test void picksTheNoteUnderTheHeadOnASharedFace() {
+        var first = Blocks.NOTE_BLOCK.defaultBlockState();
+        var second = first.setValue(NoteBlock.NOTE, 7);
+        var wall = blocks(Map.of(BlockPos.ZERO, first, BlockPos.ZERO.south(), second));
+        var hit = HammerStrike.find(wall, pos -> true, CollisionContext.empty(), EAST,
+                new Vec3(-.14, .5, 1.35), Block.getId(first));
+        assertEquals(BlockPos.ZERO.south(), hit.pos());
+        assertEquals(second, hit.block());
+    }
+
+    @Test void grippierNeighbourCanConfirmTheFaceButNotAnUnrelatedBlock() {
+        var wool = Blocks.WHITE_WOOL.defaultBlockState();
+        var target = Blocks.TARGET.defaultBlockState();
+        var wall = blocks(Map.of(BlockPos.ZERO, wool, BlockPos.ZERO.south(), target));
+        var head = new Vec3(-.14, .5, 1.35);
+        var context = CollisionContext.empty();
+        assertEquals(target, HammerStrike.find(wall, pos -> true, context, EAST, head, Block.getId(wool)).block());
+        assertNull(HammerStrike.find(wall, pos -> true, context, EAST, head, Block.getId(Blocks.STONE.defaultBlockState())));
+        assertNull(HammerStrike.find(wall, pos -> pos.getZ() != 0, context, EAST, head, Block.getId(wool)));
+        var corner = blocks(Map.of(BlockPos.ZERO, wool, BlockPos.ZERO.west().below().south(), target));
+        assertEquals(wool, HammerStrike.find(corner, pos -> true, context, EAST,
+                new Vec3(-.14, .14, 1.35), Block.getId(wool)).block());
+    }
+
+    private static BlockGetter blocks(Map<BlockPos, BlockState> states) {
+        return new BlockGetter() {
             @Override public BlockState getBlockState(BlockPos pos) {
-                return (pos.equals(BlockPos.ZERO) ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+                return states.getOrDefault(pos, Blocks.AIR.defaultBlockState());
             }
             @Override public BlockEntity getBlockEntity(BlockPos pos) { return null; }
             @Override public FluidState getFluidState(BlockPos pos) { return Fluids.EMPTY.defaultFluidState(); }
             @Override public int getHeight() { return 256; }
             @Override public int getMinBuildHeight() { return 0; }
         };
-        Vec3 shoulder = new Vec3(-1.1, .5, .5);
-        assertTrue(HammerStrike.unobstructed(wall, shoulder, new Vec3(-.14, .5, .5), CollisionContext.empty()));
-        assertFalse(HammerStrike.unobstructed(wall, shoulder, new Vec3(1.14, .5, .5), CollisionContext.empty()));
     }
 }

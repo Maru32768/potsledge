@@ -40,6 +40,7 @@ public final class PotEntity extends Entity {
     // The weakest blows, in blocks per second, that make a sound, and the fewest ticks between two of a kind.
     public static final float STRIKE = 4, SCRAPE = 5, LANDING = 5;
     public static final int STRIKE_GAP = 1, SCRAPE_GAP = 4, LANDING_GAP = 2;
+    static final double SEAT_Y = -.18;
 
     private static final EntityDataAccessor<Float> YAW = field();
     private static final EntityDataAccessor<Float> ANGLE = field();
@@ -159,7 +160,7 @@ public final class PotEntity extends Entity {
     }
 
     @Override protected void positionRider(Entity passenger, MoveFunction move) {
-        move.accept(passenger, getX(), getY() - .18, getZ());
+        move.accept(passenger, getX(), getY() + SEAT_Y, getZ());
         // Facing the plane's normal turns the rider towards the side camera.
         float yaw = planeYaw();
         passenger.setYRot(yaw);
@@ -255,8 +256,8 @@ public final class PotEntity extends Entity {
     private boolean simulate(ServerPlayer player, State state) {
         if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
                 || !clearPath(state)) return false;
-        Vec3 previousShoulder = state.strike() != null && state.strike().matchesPose(planeYaw(), state)
-                ? shoulder(position(), tilt()) : null;
+        var origin = state.strike() != null && state.strike().matchesPose(planeYaw(), state)
+                ? HammerStrike.origin(position(), tilt(), state, player.getEyeHeight()) : null;
         setPos(state.x(), state.y(), state.z());
         setPlane(state.yaw());
         entityData.set(ANGLE, state.angle());
@@ -264,7 +265,7 @@ public final class PotEntity extends Entity {
         entityData.set(TARGET_U, state.targetU());
         entityData.set(TARGET_V, state.targetV());
         setXRot(PacketValidation.pitchOf(state.tilt()));
-        effects(player, state, previousShoulder);
+        effects(player, state, origin);
         return true;
     }
 
@@ -304,12 +305,12 @@ public final class PotEntity extends Entity {
                 || level().getBlockCollisions(this, box).iterator().hasNext();
     }
 
-    private void effects(ServerPlayer driver, State state, Vec3 previousShoulder) {
+    private void effects(ServerPlayer driver, State state, HammerStrike.Origin origin) {
         if (state.impact() >= STRIKE ? tickCount - lastStrike >= STRIKE_GAP
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
             if (state.impact() >= STRIKE) {
                 lastStrike = tickCount;
-                HammerStrike.apply(this, driver, state, previousShoulder);
+                if (origin != null) HammerStrike.apply(this, driver, state, origin);
             } else lastScrape = tickCount;
             double reach = PotPhysicsState.SHOULDER * Math.sin(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
