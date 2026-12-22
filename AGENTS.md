@@ -12,6 +12,7 @@ Gradleの起動にJDK 25、コンパイル･テスト･ゲームにJDK 21を�
 ./gradlew check                                # 静的解析･書式検査･すべてのテスト
 ./gradlew spotlessApply                        # Javaを整形
 ./gradlew spotlessCheck                        # Javaの書式だけ検査
+./gradlew :buildSrc:test                       # 波括弧を補う整形処理のテスト
 ./gradlew :test --tests "*AcceptanceTest"      # 1クラス
 ./gradlew :test --tests "*AcceptanceTest.quickDownwardPushLaunchesHigh"  # 1メソッド(jqwikの@Propertyも同じ)
 ./gradlew build --no-daemon                    # jigu gateが走らせるもの。JARはbuild/libs/

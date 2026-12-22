@@ -116,7 +116,7 @@ Gradle 9.8.2とLoom 1.19.7の起動用にJDK 25、コンパイル･テストと
 .\gradlew.bat runClient
 ```
 
-Javaの整形にはSpotlessと[Eclipseの設定](config/eclipse-formatter.xml)を使います。`spotlessApply`で整形し、`spotlessCheck`でファイルを書き換えずに書式を検査できます。
+Javaの整形にはSpotlessと[Eclipseの設定](config/eclipse-formatter.xml)を使います。`spotlessApply`は、単文の`if`･`else`･`for`･`while`･`do`にも波括弧を付けて整形します。`else if`はつなげたままにします。`spotlessCheck`でファイルを書き換えずに書式を検査できます。
 
 `check`と`build`は書式検査とテストを実行します。MODとテストのコンパイル時にはError Proneが動き、警告もビルドエラーになります。enumのswitchで`default`を使うと、定数を追加したときに処理の漏れに気づけないため、独自の検査で禁止しています。NullAwayによるnullの検査は共通コードとクライアント専用コードが対象です。
 

@@ -6,7 +6,8 @@ plugins {
 
 spotless {
     java {
-        target 'src/**/*.java', 'errorprone-checks/src/**/*.java'
+        target 'src/**/*.java', 'errorprone-checks/src/**/*.java', 'buildSrc/src/**/*.java'
+        custom('controlFlowBraces') { String source -> dev.marulabs.format.JavaBraces.apply(source) }
         eclipse().configFile('config/eclipse-formatter.xml')
         trimTrailingWhitespace()
         endWithNewline()
@@ -49,6 +50,7 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.add('-Werror')
     options.errorprone {
         disableWarningsInGeneratedCode = true
+        error('MissingBraces')
         // The driver, registry entries and collision shapes are compared by identity.
         disable('ReferenceEquality')
         // These enum fields refer to fixed registry entries and packet codecs.
