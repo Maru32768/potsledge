@@ -20,7 +20,7 @@ final class PotShading {
         highlight = new Vector3f(-.62f, .72f, .31f).add(eye).normalize().rotateY(turn).rotateZ(tilt);
     }
 
-    int color(float nx, float ny, float nz, int sector, int band) {
+    int color(float nx, float ny, float nz, int band) {
         float facing = Math.max(0, view.dot(nx, ny, nz));
         float reflection = Math.max(0, highlight.dot(nx, ny, nz));
         float rim = (1 - facing) * (1 - facing);
@@ -34,11 +34,6 @@ final class PotShading {
             float horizon = Math.max(0, 1 - Math.abs(ny + .08f) * 4);
             base += .4f * gloss + .38f * rim - .26f * horizon - .08f;
             shine = specular * 1.25f + .21f * rim;
-            if (surface == Surface.GEM) {
-                float facet = ((sector * 7 + band * 13) % 11) / 10f;
-                base *= .65f + .55f * facet;
-                shine *= .4f + 1.2f * facet;
-            }
         }
         if (band >= 12) {
             base *= .38f;

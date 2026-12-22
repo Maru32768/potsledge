@@ -145,19 +145,19 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
     private static void renderLathedCauldron(PoseStack.Pose entry, VertexConsumer vc, int light, PotShading shading) {
         for (int band = 0; band < PROFILE_Y.length - 1; band++) {
             for (int sector = 0; sector < SEGMENTS; sector++) {
-                emitPotVertex(entry, vc, light, shading, sector, band, sector, band);
-                emitPotVertex(entry, vc, light, shading, sector, band, sector + 1, band);
-                emitPotVertex(entry, vc, light, shading, sector, band, sector + 1, band + 1);
-                emitPotVertex(entry, vc, light, shading, sector, band, sector, band + 1);
+                emitPotVertex(entry, vc, light, shading, band, sector, band);
+                emitPotVertex(entry, vc, light, shading, band, sector + 1, band);
+                emitPotVertex(entry, vc, light, shading, band, sector + 1, band + 1);
+                emitPotVertex(entry, vc, light, shading, band, sector, band + 1);
             }
         }
     }
 
     private static void emitPotVertex(PoseStack.Pose pose, VertexConsumer vc, int light, PotShading shading,
-                                      int sector, int band, int step, int ring) {
+                                      int band, int step, int ring) {
         float nx = RING_NR[ring] * COS[step], ny = RING_NY[ring], nz = RING_NR[ring] * SIN[step];
         vc.addVertex(pose, PROFILE_R[ring] * COS[step], PROFILE_Y[ring], PROFILE_R[ring] * SIN[step])
-                .setColor(shading == null ? -1 : shading.color(nx, ny, nz, sector, band))
+                .setColor(shading == null ? -1 : shading.color(nx, ny, nz, band))
                 .setUv((float) step / SEGMENTS, PROFILE_V[ring])
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light)

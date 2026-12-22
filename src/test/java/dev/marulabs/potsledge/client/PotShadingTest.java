@@ -24,7 +24,7 @@ class PotShadingTest {
     @Test void everyCoatOfGoldBrightensTheBelly() {
         int previous = 0;
         for (int i = 1; i <= 50; i++) {
-            int color = front(Material.GOLD, i).color(0, 0, 1, 5, 5);
+            int color = front(Material.GOLD, i).color(0, 0, 1, 5);
             assertTrue(ARGB32.red(color) > ARGB32.red(previous));
             assertTrue(ARGB32.green(color) > ARGB32.green(previous));
             assertEquals(255, ARGB32.alpha(color));
@@ -36,20 +36,28 @@ class PotShadingTest {
 
     @Test void aGoldHighlightChangesWithTheViewAndIsBrighterThanYellowDye() {
         var side = new PotShading(new PotFinish(Material.GOLD, 50), new Vector3f(1, 0, 0), 0, 0);
-        int gold = front(Material.GOLD, 50).color(-.4f, .45f, .798f, 6, 6);
-        int yellow = front(Material.YELLOW, 50).color(-.4f, .45f, .798f, 6, 6);
-        int turned = side.color(-.4f, .45f, .798f, 6, 6);
+        int gold = front(Material.GOLD, 50).color(-.4f, .45f, .798f, 6);
+        int yellow = front(Material.YELLOW, 50).color(-.4f, .45f, .798f, 6);
+        int turned = side.color(-.4f, .45f, .798f, 6);
         assertTrue(ARGB32.blue(gold) > ARGB32.blue(yellow) + 100);
         assertTrue(ARGB32.blue(gold) > ARGB32.blue(turned) + 100);
     }
 
-    @Test void onlyGemstonesHaveFacets() {
+    @Test void adjacentOuterBandsShareTheSameColorAtTheirCommonEdge() {
         for (var material : Material.values()) {
             if (material == Material.NONE) continue;
             var shading = front(material, 50);
-            boolean faceted = shading.color(0, 0, 1, 4, 5) != shading.color(0, 0, 1, 5, 5);
-            assertEquals(material == Material.DIAMOND || material == Material.EMERALD || material == Material.AMETHYST,
-                    faceted, material.name());
+            assertEquals(shading.color(0, 0, 1, 4), shading.color(0, 0, 1, 5), material.name());
+        }
+    }
+
+    @Test void gemstonesCatchTheSameBrightHighlightAsGoldAndKeepTheirOwnColorInShade() {
+        var gold = front(Material.GOLD, 50);
+        int highlight = gold.color(-.4f, .45f, .798f, 6);
+        for (var gem : new Material[]{Material.DIAMOND, Material.EMERALD, Material.AMETHYST}) {
+            var shading = front(gem, 50);
+            assertEquals(highlight, shading.color(-.4f, .45f, .798f, 6), gem.name());
+            assertNotEquals(gold.color(0, 0, 1, 5), shading.color(0, 0, 1, 5), gem.name());
         }
     }
 }
