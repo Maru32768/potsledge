@@ -9,14 +9,18 @@ README、`docs/`は日本語で書く。ゲーム内の文言はJavaに書かず
 Gradleの起動にJDK 25、コンパイル･テスト･ゲームにJDK 21を使う。PowerShellでは`./gradlew`を`.\gradlew.bat`と書く。
 
 ```sh
-./gradlew check                                # すべてのテスト(lintは無い)
-./gradlew test --tests "*AcceptanceTest"       # 1クラス
-./gradlew test --tests "*AcceptanceTest.quickDownwardPushLaunchesHigh"  # 1メソッド(jqwikの@Propertyも同じ)
+./gradlew check                                # 静的解析･書式検査･すべてのテスト
+./gradlew spotlessApply                        # Javaを整形
+./gradlew spotlessCheck                        # Javaの書式だけ検査
+./gradlew :test --tests "*AcceptanceTest"      # 1クラス
+./gradlew :test --tests "*AcceptanceTest.quickDownwardPushLaunchesHigh"  # 1メソッド(jqwikの@Propertyも同じ)
 ./gradlew build --no-daemon                    # jigu gateが走らせるもの。JARはbuild/libs/
 ./gradlew runClient                            # 開発用のクライアント(run/)
 ./gradlew buildStage                           # デモコースのデータパックをbuild/stageに書く
 ./gradlew climbStage                           # デモコースを登る入力を探す(最長900秒、checkには入らない)
 ```
+
+MODのコンパイル時にError Proneの警告もエラーにする。NullAwayは`main`と`client`を検査する。nullを許す値は`org.jetbrains.annotations.Nullable`で示す。enumのswitchは`errorprone-checks`の独自ルールに従い、`default`を使わず全定数を列挙する。
 
 ## 構成
 
