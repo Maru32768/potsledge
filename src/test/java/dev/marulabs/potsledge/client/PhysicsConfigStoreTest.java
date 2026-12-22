@@ -34,7 +34,7 @@ class PhysicsConfigStoreTest {
         return new PhysicsRules(PhysicsParams.DEFAULT.with("gravity", gravity), Surface.DEFAULTS).toTree().toString();
     }
 
-    @Test void theServersRulesReplaceAllButThePlayersOwnSensitivity() {
+    @Test void theServersRulesReplaceAllButThePlayersOwnSettings() {
         PhysicsConfigStore.readConfig("{\"schemaVersion\":9,\"mouseSensitivity\":3,\"gravity\":40}");
         PhysicsConfigStore.leave();
         assertEquals(40, PhysicsConfigStore.current().gravity());
@@ -47,7 +47,7 @@ class PhysicsConfigStoreTest {
         assertFalse(PhysicsConfigStore.canEdit());
     }
 
-    @Test void withoutPermissionOnlyTheSensitivityMoves() {
+    @Test void withoutPermissionOnlyThePlayersOwnSettingsMove() {
         PhysicsConfigStore.receive(0, false, rules(10));
         PhysicsConfigStore.update("gravity", 30);
         PhysicsConfigStore.updateSurface("minecraft:stone", new Surface(1, 5));
@@ -133,7 +133,7 @@ class PhysicsConfigStoreTest {
         assertEquals(3, PhysicsConfigStore.current().mouseSensitivity());
     }
 
-    @Test void savingTheSensitivityKeepsTheRulesThatNewWorldsStartFrom() {
+    @Test void savingAnOwnSettingKeepsTheRulesThatNewWorldsStartFrom() {
         String file = "{\"schemaVersion\":%d,\"mouseSensitivity\":3,\"gravity\":40,"
                 + "\"blockSurfaces\":{\"mymod:rubber\":{\"friction\":1.6,\"gripSpeed\":10}}}";
         for (int version : new int[]{8, 9}) {
