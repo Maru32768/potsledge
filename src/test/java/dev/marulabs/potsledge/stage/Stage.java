@@ -62,7 +62,8 @@ public record Stage(Map<Character, String> legend, List<View> views, Point start
                         throw new IllegalArgumentException("a row before its view");
                     }
                     String row = line.substring(1, line.lastIndexOf('|'));
-                    for (char c : row.toCharArray()) {
+                    for (int column = 0; column < row.length(); column++) {
+                        char c = row.charAt(column);
                         if (c != '.' && c != ' ' && !legend.containsKey(c)) {
                             throw new IllegalArgumentException("no block for '" + c + "'");
                         }
