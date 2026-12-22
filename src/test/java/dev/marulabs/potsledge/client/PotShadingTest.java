@@ -1,0 +1,55 @@
+package dev.marulabs.potsledge.client;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.marulabs.potsledge.PotFinish;
+import dev.marulabs.potsledge.PotFinish.Material;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.util.FastColor.ARGB32;
+import org.joml.Vector3f;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class PotShadingTest {
+    @BeforeAll static void startRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    private static PotShading front(Material material, int coats) {
+        return new PotShading(new PotFinish(material, coats), new Vector3f(0, 0, 1), 0, 0);
+    }
+
+    @Test void everyCoatOfGoldBrightensTheBelly() {
+        int previous = 0;
+        for (int i = 1; i <= 50; i++) {
+            int color = front(Material.GOLD, i).color(0, 0, 1, 5, 5);
+            assertTrue(ARGB32.red(color) > ARGB32.red(previous));
+            assertTrue(ARGB32.green(color) > ARGB32.green(previous));
+            assertEquals(255, ARGB32.alpha(color));
+            previous = color;
+        }
+        assertTrue(ARGB32.red(previous) > ARGB32.green(previous));
+        assertTrue(ARGB32.green(previous) > ARGB32.blue(previous));
+    }
+
+    @Test void aGoldHighlightChangesWithTheViewAndIsBrighterThanYellowDye() {
+        var side = new PotShading(new PotFinish(Material.GOLD, 50), new Vector3f(1, 0, 0), 0, 0);
+        int gold = front(Material.GOLD, 50).color(-.4f, .45f, .798f, 6, 6);
+        int yellow = front(Material.YELLOW, 50).color(-.4f, .45f, .798f, 6, 6);
+        int turned = side.color(-.4f, .45f, .798f, 6, 6);
+        assertTrue(ARGB32.blue(gold) > ARGB32.blue(yellow) + 100);
+        assertTrue(ARGB32.blue(gold) > ARGB32.blue(turned) + 100);
+    }
+
+    @Test void onlyGemstonesHaveFacets() {
+        for (var material : Material.values()) {
+            if (material == Material.NONE) continue;
+            var shading = front(material, 50);
+            boolean faceted = shading.color(0, 0, 1, 4, 5) != shading.color(0, 0, 1, 5, 5);
+            assertEquals(material == Material.DIAMOND || material == Material.EMERALD || material == Material.AMETHYST,
+                    faceted, material.name());
+        }
+    }
+}

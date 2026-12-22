@@ -5,7 +5,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.PotEntity;
+import dev.marulabs.potsledge.PotFinish;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
+import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -15,11 +17,14 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import org.joml.Vector3f;
 
 public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
     private static final ResourceLocation TEXTURE = PotSledge.id("textures/entity/pot.png");
+    private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     private static final int SEGMENTS = 20;
     private static final float[] PROFILE_Y = {
             0.000f, 0.000f, 0.045f, 0.130f, 0.260f, 0.400f, 0.540f, 0.650f,
@@ -91,9 +96,20 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
 
     @Override public ResourceLocation getTextureLocation(PotEntity pot) { return TEXTURE; }
 
+    static void registerFinishedItem() {
+        ItemProperties.register(PotSledge.POT_ITEM, PotSledge.id("finished"),
+                (stack, level, entity, seed) -> PotFinish.of(stack).coats() > 0 ? 1 : 0);
+        BuiltinItemRendererRegistry.INSTANCE.register(PotSledge.POT_ITEM, (stack, context, pose, buffers, light, overlay) -> {
+            pose.pushPose();
+            pose.translate(.5, .08, .5);
+            var shading = new PotShading(PotFinish.of(stack), new Vector3f(0, .21f, 1).normalize(), 0, 0);
+            renderLathedCauldron(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), light, shading);
+            pose.popPose();
+        });
+    }
+
     @Override public void render(PotEntity pot, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         super.render(pot, yaw, partial, pose, buffers, light);
-        var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-pot.planeYaw()));
         if (pot.shake() > 0)
@@ -101,9 +117,16 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         float tilt = pot.tilt(partial);
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotation(-tilt));
-        renderLathedCauldron(pose.last(), vertices, light);
+        if (pot.finish().coats() == 0) {
+            renderLathedCauldron(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), light, null);
+        } else {
+            var view = entityRenderDispatcher.camera.getPosition().subtract(pot.getPosition(partial).add(0, .4, 0));
+            var shading = new PotShading(pot.finish(), view.normalize().toVector3f(), pot.planeYaw(), tilt);
+            renderLathedCauldron(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), light, shading);
+        }
         pose.popPose();
         if (pot.isVehicle()) {
+            var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
             float len = pot.length(partial);
             // Where the physics has the shoulder: to the side by the lean, at its upright height.
             pose.translate(PotPhysicsState.SHOULDER * Math.sin(tilt), PotPhysicsState.SHOULDER, 0);
@@ -119,27 +142,23 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         pose.popPose();
     }
 
-    private static void renderLathedCauldron(PoseStack.Pose entry, VertexConsumer vc, int light) {
-        for (int i = 0; i < PROFILE_Y.length - 1; i++) {
-            float y0 = PROFILE_Y[i], r0 = PROFILE_R[i], v0 = PROFILE_V[i], nr0 = RING_NR[i], ny0 = RING_NY[i];
-            float y1 = PROFILE_Y[i + 1], r1 = PROFILE_R[i + 1], v1 = PROFILE_V[i + 1], nr1 = RING_NR[i + 1], ny1 = RING_NY[i + 1];
-            for (int s = 0; s < SEGMENTS; s++) {
-                float u0 = (float) s / SEGMENTS;
-                float u1 = (float) (s + 1) / SEGMENTS;
-                emitPotVertex(entry, vc, r0 * COS[s], y0, r0 * SIN[s], u0, v0, nr0 * COS[s], ny0, nr0 * SIN[s], light);
-                emitPotVertex(entry, vc, r0 * COS[s + 1], y0, r0 * SIN[s + 1], u1, v0, nr0 * COS[s + 1], ny0, nr0 * SIN[s + 1], light);
-                emitPotVertex(entry, vc, r1 * COS[s + 1], y1, r1 * SIN[s + 1], u1, v1, nr1 * COS[s + 1], ny1, nr1 * SIN[s + 1], light);
-                emitPotVertex(entry, vc, r1 * COS[s], y1, r1 * SIN[s], u0, v1, nr1 * COS[s], ny1, nr1 * SIN[s], light);
+    private static void renderLathedCauldron(PoseStack.Pose entry, VertexConsumer vc, int light, PotShading shading) {
+        for (int band = 0; band < PROFILE_Y.length - 1; band++) {
+            for (int sector = 0; sector < SEGMENTS; sector++) {
+                emitPotVertex(entry, vc, light, shading, sector, band, sector, band);
+                emitPotVertex(entry, vc, light, shading, sector, band, sector + 1, band);
+                emitPotVertex(entry, vc, light, shading, sector, band, sector + 1, band + 1);
+                emitPotVertex(entry, vc, light, shading, sector, band, sector, band + 1);
             }
         }
     }
 
-    private static void emitPotVertex(PoseStack.Pose pose, VertexConsumer vc,
-                                      float x, float y, float z, float u, float v,
-                                      float nx, float ny, float nz, int light) {
-        vc.addVertex(pose, x, y, z)
-                .setColor(255, 255, 255, 255)
-                .setUv(u, v)
+    private static void emitPotVertex(PoseStack.Pose pose, VertexConsumer vc, int light, PotShading shading,
+                                      int sector, int band, int step, int ring) {
+        float nx = RING_NR[ring] * COS[step], ny = RING_NY[ring], nz = RING_NR[ring] * SIN[step];
+        vc.addVertex(pose, PROFILE_R[ring] * COS[step], PROFILE_Y[ring], PROFILE_R[ring] * SIN[step])
+                .setColor(shading == null ? -1 : shading.color(nx, ny, nz, sector, band))
+                .setUv((float) step / SEGMENTS, PROFILE_V[ring])
                 .setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light)
                 .setNormal(pose, nx, ny, nz);

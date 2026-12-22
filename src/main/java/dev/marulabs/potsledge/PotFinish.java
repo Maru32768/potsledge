@@ -39,6 +39,7 @@ public record PotFinish(Material material, int coats) {
         EMERALD(21, Items.EMERALD, 0x1fd77e, Surface.GEM),
         AMETHYST(22, Items.AMETHYST_SHARD, 0xb184ff, Surface.GEM);
 
+        private static final Material[] ALL = values();
         private final int id;
         public final Item item;
         public final int rgb;
@@ -54,13 +55,13 @@ public record PotFinish(Material material, int coats) {
         }
 
         static Material of(Item item) {
-            for (var material : values()) if (material.item == item) return material;
+            for (var material : ALL) if (material.item == item) return material;
             return NONE;
         }
     }
 
     public PotFinish {
-        if (coats < 0 || coats > MAX_COATS || (coats == 0) != (material == Material.NONE))
+        if (material == null || coats < 0 || coats > MAX_COATS || (coats == 0) != (material == Material.NONE))
             throw new IllegalArgumentException("Invalid pot finish");
     }
 
@@ -71,7 +72,7 @@ public record PotFinish(Material material, int coats) {
     static PotFinish unpack(int packed) {
         int coats = packed & 255;
         if (coats == 0 || coats > MAX_COATS) return BARE;
-        for (var material : Material.values())
+        for (var material : Material.ALL)
             if (material != Material.NONE && material.id == packed >>> 8) return new PotFinish(material, coats);
         return BARE;
     }

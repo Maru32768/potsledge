@@ -1,4 +1,7 @@
 {
   "parent": "minecraft:item/generated",
-  "textures": { "layer0": "potsledge:item/pot" }
+  "textures": { "layer0": "potsledge:item/pot" },
+  "overrides": [
+    { "predicate": { "potsledge:finished": 1 }, "model": "potsledge:item/finished_pot" }
+  ]
 }
