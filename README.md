@@ -12,7 +12,7 @@ Minecraft 1.21.1とJava 21が必要です。クライアントとサーバーの
 
 ## お問い合わせ
 
-Maru32768へのお問い合わせはGoogleフォーム([日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja) / [English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en))から送信できます。送信にはGoogleへのログインが必要です。返信先としてGoogleアカウントの確認済みメールアドレスを記録します。
+Maru32768へのお問い合わせはGoogleフォーム([日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge) / [English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en&usp=pp_url&entry.466085249=Pot%20%26%20Sledge))から送信できます。送信にはGoogleへのログインが必要です。返信先としてGoogleアカウントの確認済みメールアドレスを記録します。
 
 不具合は[GitHub Issues](https://github.com/Maru32768/potsledge/issues)に、Modのバージョンと再現手順を添えて報告してください。個人情報は書き込まないでください。
 
