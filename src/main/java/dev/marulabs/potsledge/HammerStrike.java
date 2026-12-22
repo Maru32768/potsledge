@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -171,16 +172,21 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
     }
 
     private void activate(ServerLevel level, ServerPlayer driver, Origin origin, Vec3 head, float impact) {
-        // Buttons have an outline but no collision. The solver reports their support instead.
+        // Buttons and levers have an outline but no collision. The solver reports their support instead.
         BlockPos adjacent = pos.relative(face);
         if (level.isLoaded(adjacent)) {
             var state = level.getBlockState(adjacent);
+            if (state.is(Blocks.LEVER) && touchesSwitch(level, adjacent, state, head)) {
+                if (allowed(driver, level, origin, adjacent) && !level.getBlockTicks()
+                                                                      .hasScheduledTick(adjacent, Blocks.LEVER)) {
+                    ((LeverBlock) Blocks.LEVER).pull(state, level, adjacent, null);
+                    // A vanilla lever's tick does nothing, so its pending tick can guard against rebounds.
+                    level.scheduleTick(adjacent, Blocks.LEVER, 5);
+                }
+                return;
+            }
             if (state.is(BlockTags.BUTTONS) && state.getBlock() instanceof ButtonBlock button
-                    && touchesButton(state,
-                                     head,
-                                     state.getShape(level, adjacent)
-                                          .bounds()
-                                          .move(adjacent))) {
+                    && touchesSwitch(level, adjacent, state, head)) {
                 if (allowed(driver, level, origin, adjacent) && !state.getValue(ButtonBlock.POWERED)) {
                     button.press(state, level, adjacent, null);
                 }
@@ -205,14 +211,16 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         }
     }
 
-    boolean touchesButton(BlockState state, Vec3 head, AABB outline) {
-        Direction outward = switch (state.getValue(ButtonBlock.FACE)) {
+    boolean touchesSwitch(BlockGetter level, BlockPos adjacent, BlockState state, Vec3 head) {
+        Direction outward = switch (state.getValue(BlockStateProperties.ATTACH_FACE)) {
             case FLOOR -> Direction.UP;
             case CEILING -> Direction.DOWN;
-            case WALL -> state.getValue(ButtonBlock.FACING);
+            case WALL -> state.getValue(BlockStateProperties.HORIZONTAL_FACING);
         };
         return face == outward && new AABB(head, head).inflate(PotPhysicsState.HEAD)
-                                                      .intersects(outline);
+                                                      .intersects(state.getShape(level, adjacent)
+                                                                       .bounds()
+                                                                       .move(adjacent));
     }
 
     static int power(float impact) {

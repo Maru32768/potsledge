@@ -17,11 +17,11 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
@@ -160,38 +160,43 @@ class HammerStrikeTest {
 
     @Test
     void woodenButtonRequiresItsOwnOutlineAndSupportFace() {
-        checkButtonFaces(Blocks.OAK_BUTTON);
+        checkSwitchFaces(Blocks.OAK_BUTTON.defaultBlockState());
     }
 
     @Test
     void stoneButtonsRequireTheirOwnOutlineAndSupportFace() {
-        checkButtonFaces(Blocks.STONE_BUTTON);
-        checkButtonFaces(Blocks.POLISHED_BLACKSTONE_BUTTON);
+        checkSwitchFaces(Blocks.STONE_BUTTON.defaultBlockState());
+        checkSwitchFaces(Blocks.POLISHED_BLACKSTONE_BUTTON.defaultBlockState());
     }
 
-    private void checkButtonFaces(Block block) {
+    @Test
+    void bothLeverPositionsRequireTheirOwnOutlineAndSupportFace() {
+        var lever = Blocks.LEVER.defaultBlockState();
+        checkSwitchFaces(lever.setValue(BlockStateProperties.POWERED, false));
+        checkSwitchFaces(lever.setValue(BlockStateProperties.POWERED, true));
+    }
+
+    private void checkSwitchFaces(BlockState initial) {
         for (var face : Direction.values()) {
             var attachment = switch (face) {
                 case UP -> AttachFace.FLOOR;
                 case DOWN -> AttachFace.CEILING;
                 case NORTH, SOUTH, EAST, WEST -> AttachFace.WALL;
             };
-            var button = block.defaultBlockState()
-                              .setValue(ButtonBlock.FACE, attachment);
+            var state = initial.setValue(BlockStateProperties.ATTACH_FACE, attachment);
             if (attachment == AttachFace.WALL) {
-                button = button.setValue(ButtonBlock.FACING, face);
+                state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, face);
             }
-            var outline = button.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
-                                .bounds();
+            var level = EmptyBlockGetter.INSTANCE;
             var support = Blocks.STONE.defaultBlockState();
             var hit = new HammerStrike(BlockPos.ZERO.relative(face.getOpposite()), support, face);
             var other = new HammerStrike(BlockPos.ZERO.relative(face), support, face.getOpposite());
             Vec3 normal = Vec3.atLowerCornerOf(face.getNormal());
             Vec3 head = new Vec3(.5, .5, .5).subtract(normal.scale(.5 - PotPhysicsState.HEAD));
-            assertTrue(hit.touchesButton(button, head, outline), face.toString());
-            assertFalse(other.touchesButton(button, head, outline));
+            assertTrue(hit.touchesSwitch(level, BlockPos.ZERO, state, head), face.toString());
+            assertFalse(other.touchesSwitch(level, BlockPos.ZERO, state, head));
             Vec3 miss = face.getAxis() == Direction.Axis.X ? head.add(0, .45, 0) : head.add(.45, 0, 0);
-            assertFalse(hit.touchesButton(button, miss, outline));
+            assertFalse(hit.touchesSwitch(level, BlockPos.ZERO, state, miss));
         }
     }
 
