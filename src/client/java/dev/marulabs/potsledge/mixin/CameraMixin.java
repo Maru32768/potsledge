@@ -23,7 +23,7 @@ abstract class CameraMixin {
     @Inject(method = "setup", at = @At("TAIL"))
     private void sideView(BlockGetter level, Entity entity, boolean third, boolean reverse, float partial, CallbackInfo ci) {
         if (entity.getVehicle() instanceof PotEntity pot && pot == ClientPotController.mounted()) {
-            detached = true;
+            if (!detached) detached = true;
             setRotation(ClientPotController.yaw(partial) + 180, 0);
             setPosition(ClientPotController.camera(pot, partial));
         }

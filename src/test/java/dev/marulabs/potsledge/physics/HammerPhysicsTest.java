@@ -91,8 +91,8 @@ class HammerPhysicsTest {
         for (int i = 0; i < before.length; i++) {
             for (int axis = 0; axis < 2; axis++) {
                 double low = axis == 0 ? b.left() : b.bottom(), high = axis == 0 ? b.right() : b.top();
-                boolean swapped = before[i][axis + 2] <= low + 1e-6 && after[i][axis] >= high - 1e-6
-                        || before[i][axis] >= high - 1e-6 && after[i][axis + 2] <= low + 1e-6;
+                boolean swapped = (before[i][axis + 2] <= low + 1e-6 && after[i][axis] >= high - 1e-6)
+                        || (before[i][axis] >= high - 1e-6 && after[i][axis + 2] <= low + 1e-6);
                 if (swapped && depth(b, before[i], axis == 0) > LEVEL && depth(b, after[i], axis == 0) > LEVEL) {
                     return true;
                 }

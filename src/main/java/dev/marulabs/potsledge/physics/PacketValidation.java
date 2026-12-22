@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge.physics;
 
+import org.jetbrains.annotations.Nullable;
+
 public final class PacketValidation {
     public static final double MAX_STEP_DIST = HammerPhysics.MAX_POT_SPEED * .05 + .2;
     private static final double MAX_STEP_DIST_SQ = MAX_STEP_DIST * MAX_STEP_DIST;
@@ -30,7 +32,7 @@ public final class PacketValidation {
     // PotPhysicsState.tilt.
     public record State(double x, double y, double z, float yaw, float angle, float length,
                         float targetU, float targetV, float impact, float scrape, int block, float potSpeed,
-                        float tilt, Strike strike) {
+                        float tilt, @Nullable Strike strike) {
         public State(double x, double y, double z, float yaw, float angle, float length,
                      float targetU, float targetV, float impact, float scrape, int block, float potSpeed, float tilt) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, block, potSpeed, tilt, null);

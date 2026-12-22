@@ -1,0 +1,25 @@
+plugins { id 'java' }
+
+repositories { mavenCentral() }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+
+dependencies {
+    compileOnly "com.google.errorprone:error_prone_check_api:${errorprone_version}"
+    testImplementation "com.google.errorprone:error_prone_test_helpers:${errorprone_version}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+def javacPackages = ['api', 'code', 'comp', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util']
+def exports = javacPackages.collect { "--add-exports=jdk.compiler/com.sun.tools.javac.$it=ALL-UNNAMED" }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(exports)
+}
+
+test {
+    useJUnitPlatform()
+    jvmArgs exports
+    jvmArgs javacPackages.collect { "--add-opens=jdk.compiler/com.sun.tools.javac.$it=ALL-UNNAMED" }
+}

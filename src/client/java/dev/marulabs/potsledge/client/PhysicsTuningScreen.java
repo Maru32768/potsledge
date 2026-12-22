@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge.client;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import java.util.ArrayList;
@@ -54,7 +56,7 @@ public final class PhysicsTuningScreen extends Screen {
     private static final int ROW_PITCH = 22;
     private static final int LABEL_H = 13;
 
-    private final Screen parent;
+    private final @Nullable Screen parent;
     private final List<ParamSlider> sliders = new ArrayList<>();
     private final List<Integer> baseYs = new ArrayList<>();
     private double scrollOffset;
@@ -65,7 +67,7 @@ public final class PhysicsTuningScreen extends Screen {
     private int seenRevision;
     private Button blockSurfacesButton;
 
-    public PhysicsTuningScreen(Screen parent) {
+    public PhysicsTuningScreen(@Nullable Screen parent) {
         super(text("tuning"));
         this.parent = parent;
     }

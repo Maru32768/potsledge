@@ -1,5 +1,17 @@
 plugins {
     id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+    id 'com.diffplug.spotless' version '8.10.3'
+    id 'net.ltgt.errorprone' version '5.1.1'
+}
+
+spotless {
+    java {
+        target 'src/**/*.java', 'errorprone-checks/src/**/*.java'
+        eclipse().configFile('config/eclipse-formatter.xml')
+        trimTrailingWhitespace()
+        endWithNewline()
+        importOrder('', 'javax|java', '\\#')
+    }
 }
 
 loom {
@@ -20,13 +32,42 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
+    errorprone "com.google.errorprone:error_prone_core:${errorprone_version}"
+    errorprone 'com.uber.nullaway:nullaway:0.14.2'
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+    errorprone project(':errorprone-checks')
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'net.jqwik:jqwik:1.9.2'
 }
 
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs.add('-Werror')
+    options.errorprone {
+        disableWarningsInGeneratedCode = true
+        // The driver, registry entries and collision shapes are compared by identity.
+        disable('ReferenceEquality')
+        // These enum fields refer to fixed registry entries and packet codecs.
+        option('Immutable:KnownImmutable',
+                'net.minecraft.world.item.Item,net.minecraft.network.protocol.common.custom.CustomPacketPayload$Type,net.minecraft.network.codec.StreamCodec')
+        // Mixin calls the handlers and requires the target's parameter list.
+        def handlers = ['Inject', 'ModifyArg', 'ModifyVariable'].collect { "org.spongepowered.asm.mixin.injection.$it" }.join(',')
+        option('UnusedMethod:ExemptingMethodAnnotations', handlers)
+        option('Unused:methodAnnotationsExemptingParameters', handlers)
+        option('NullAway:KnownInitializers', 'net.minecraft.client.gui.screens.Screen.init')
+        option('NullAway:AnnotatedPackages', 'dev.marulabs.potsledge')
+        option('NullAway:ExcludedFieldAnnotations', 'org.spongepowered.asm.mixin.Shadow')
+        if (name == 'compileTestJava') {
+            disable('NullAway')
+        } else {
+            error('NullAway')
+        }
+    }
+}
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand(version: project.version) }

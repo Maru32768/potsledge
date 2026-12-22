@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.marulabs.potsledge.PotFinish.Material;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.Item;
@@ -19,7 +21,7 @@ public final class PotFinishRecipe extends ArmorDyeRecipe {
 
     private record Result(ItemStack pot, PotFinish finish) {}
 
-    private Result result(CraftingInput input) {
+    private @Nullable Result result(CraftingInput input) {
         if (input.ingredientCount() < 2) return null;
         ItemStack pot = ItemStack.EMPTY;
         Material material = Material.NONE;

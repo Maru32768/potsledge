@@ -160,7 +160,7 @@ class HammerStrikeTest {
             var attachment = switch (face) {
                 case UP -> AttachFace.FLOOR;
                 case DOWN -> AttachFace.CEILING;
-                default -> AttachFace.WALL;
+                case NORTH, SOUTH, EAST, WEST -> AttachFace.WALL;
             };
             var button = block.defaultBlockState().setValue(ButtonBlock.FACE, attachment);
             if (attachment == AttachFace.WALL) button = button.setValue(ButtonBlock.FACING, face);

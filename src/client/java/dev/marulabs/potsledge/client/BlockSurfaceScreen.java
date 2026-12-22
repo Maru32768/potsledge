@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge.client;
 
+import org.jetbrains.annotations.Nullable;
+
 import static dev.marulabs.potsledge.client.PhysicsTuningScreen.text;
 
 import dev.marulabs.potsledge.BlockMaterials;
@@ -54,7 +56,7 @@ public final class BlockSurfaceScreen extends Screen {
     private static final int COLOR_INPUT_OK = 0xffe0e0e0;
     private static final int COLOR_INPUT_INVALID = 0xffff7a7a;
 
-    private final Screen parent;
+    private final @Nullable Screen parent;
     private final List<Entry> allEntries = new ArrayList<>();
     private final Map<String, ItemStack> iconStacks = new HashMap<>();
     private final Map<String, BlockState> blockStates = new HashMap<>();
@@ -63,7 +65,7 @@ public final class BlockSurfaceScreen extends Screen {
     private List<Entry> filtered = List.of();
     private Filter filter = Filter.ALL;
     private String searchQuery = "";
-    private String selectedId;
+    private @Nullable String selectedId;
     private double scrollOffset;
     private int maxScroll;
     private boolean draggingScrollbar;
@@ -90,7 +92,7 @@ public final class BlockSurfaceScreen extends Screen {
     private String lastFrictionInputText = "";
     private String lastGripInputText = "";
 
-    public BlockSurfaceScreen(Screen parent) {
+    public BlockSurfaceScreen(@Nullable Screen parent) {
         super(text("block_surfaces"));
         this.parent = parent;
     }
@@ -265,7 +267,7 @@ public final class BlockSurfaceScreen extends Screen {
         allEntries.removeIf(entry -> entry.missing() && !configured.containsKey(entry.id()));
     }
 
-    private String pickInitialSelection(Set<String> nearby) {
+    private @Nullable String pickInitialSelection(Set<String> nearby) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.level != null) {
             Block hitBlock = mc.level.getBlockState(hit.getBlockPos()).getBlock();
@@ -309,7 +311,7 @@ public final class BlockSurfaceScreen extends Screen {
         return ids;
     }
 
-    private static Entry findEntryById(List<Entry> list, String id) {
+    private static @Nullable Entry findEntryById(List<Entry> list, @Nullable String id) {
         if (id == null) return null;
         for (Entry entry : list) {
             if (entry.id().equals(id)) return entry;
@@ -317,7 +319,7 @@ public final class BlockSurfaceScreen extends Screen {
         return null;
     }
 
-    private Entry selectedEntry() {
+    private @Nullable Entry selectedEntry() {
         return findEntryById(filtered, selectedId);
     }
 
@@ -407,14 +409,16 @@ public final class BlockSurfaceScreen extends Screen {
 
     private void syncEditable() {
         Entry selected = selectedEntry();
-        boolean editable = selected != null && PhysicsConfigStore.canEdit();
+        boolean canEdit = PhysicsConfigStore.canEdit();
+        boolean editable = selected != null && canEdit;
         frictionSlider.active = editable;
         frictionInput.setEditable(editable);
         gripSlider.active = editable;
         gripInput.setEditable(editable);
         for (Button btn : presetButtons) btn.active = editable;
-        resetBlockButton.active = editable && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
-        resetAllButton.active = PhysicsConfigStore.canEdit();
+        resetBlockButton.active = selected != null && canEdit
+                && !Surface.isDefaultEntry(selected.id(), PhysicsConfigStore.surfaces());
+        resetAllButton.active = canEdit;
     }
 
     private void syncValues() {
@@ -722,7 +726,7 @@ public final class BlockSurfaceScreen extends Screen {
         }
     }
 
-    private Entry renderListPanel(GuiGraphics g, int mouseX, int mouseY) {
+    private @Nullable Entry renderListPanel(GuiGraphics g, int mouseX, int mouseY) {
         Rect view = layout.listViewport();
 
         if (filtered.isEmpty()) {
@@ -795,7 +799,7 @@ public final class BlockSurfaceScreen extends Screen {
         return hoveredEntry;
     }
 
-    private Entry renderDetailHeader(GuiGraphics g, int mouseX, int mouseY) {
+    private @Nullable Entry renderDetailHeader(GuiGraphics g, int mouseX, int mouseY) {
         Rect panel = layout.detailPanel();
         Entry selected = selectedEntry();
         if (selected == null) {

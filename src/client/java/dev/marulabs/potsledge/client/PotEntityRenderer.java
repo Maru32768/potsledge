@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge.client;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -141,7 +143,7 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         pose.popPose();
     }
 
-    private static void renderPot(PoseStack.Pose entry, MultiBufferSource buffers, int light, PotShading shading) {
+    private static void renderPot(PoseStack.Pose entry, MultiBufferSource buffers, int light, @Nullable PotShading shading) {
         var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(shading == null ? TEXTURE : WHITE));
         for (int band = 0; band < PROFILE_Y.length - 1; band++) {
             for (int sector = 0; sector < SEGMENTS; sector++) {
@@ -153,7 +155,7 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         }
     }
 
-    private static void emitPotVertex(PoseStack.Pose pose, VertexConsumer vc, int light, PotShading shading,
+    private static void emitPotVertex(PoseStack.Pose pose, VertexConsumer vc, int light, @Nullable PotShading shading,
                                       int band, int step, int ring) {
         float nx = RING_NR[ring] * COS[step], ny = RING_NY[ring], nz = RING_NR[ring] * SIN[step];
         vc.addVertex(pose, PROFILE_R[ring] * COS[step], PROFILE_Y[ring], PROFILE_R[ring] * SIN[step])

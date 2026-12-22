@@ -58,7 +58,8 @@ public final class WorldRules {
         rules = PhysicsRules.DEFAULT;
         if (Files.exists(world)) {
             try {
-                return rules = PhysicsRules.parse(Files.readString(world));
+                rules = PhysicsRules.parse(Files.readString(world));
+                return rules;
             } catch (IOException | RuntimeException e) {
                 var aside = world.resolveSibling(FILE + ".broken");
                 LOGGER.error("Could not read {}; keeping it as {} and starting over", world, aside, e);

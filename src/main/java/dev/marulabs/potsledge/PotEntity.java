@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.marulabs.potsledge.physics.PacketValidation;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
@@ -58,9 +60,9 @@ public final class PotEntity extends Entity {
     private final PotSyncQueue syncQueue = new PotSyncQueue();
     private float previousAngle, renderAngle, previousLength = 1, renderLength = 1, previousTilt, renderTilt;
     private long lastStrike = -100, lastScrape = -100, lastLanding = -100;
-    private Vec3 destination;
+    private Vec3 destination = Vec3.ZERO;
     private int lerpSteps;
-    private State prediction;
+    private @Nullable State prediction;
     private PotFinish finish = PotFinish.BARE;
 
     public PotEntity(EntityType<? extends PotEntity> type, Level level) { super(type, level); }
@@ -305,7 +307,7 @@ public final class PotEntity extends Entity {
                 || level().getBlockCollisions(this, box).iterator().hasNext();
     }
 
-    private void effects(ServerPlayer driver, State state, HammerStrike.Origin origin) {
+    private void effects(ServerPlayer driver, State state, @Nullable HammerStrike.Origin origin) {
         if (state.impact() >= STRIKE ? tickCount - lastStrike >= STRIKE_GAP
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
             if (state.impact() >= STRIKE) {

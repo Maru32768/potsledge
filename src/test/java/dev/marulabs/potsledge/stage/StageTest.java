@@ -77,9 +77,9 @@ class StageTest {
         var course = Stage.parse(java.nio.file.Files.readAllLines(java.nio.file.Path.of("demo/stage.txt")));
         var blocks = course.blocks();
         int lane = Stage.LANE / 2;
-        assertNull(blocks.get(List.of(course.start()[0], course.start()[1], lane)), "the pot starts in a block");
-        assertNull(blocks.get(List.of(course.goal()[0], course.goal()[1], lane)), "the goal is in a block");
-        assertNotNull(blocks.get(List.of(course.goal()[0], course.goal()[1] - 1, lane)), "the goal has no floor");
+        assertNull(blocks.get(List.of(course.start().x(), course.start().y(), lane)), "the pot starts in a block");
+        assertNull(blocks.get(List.of(course.goal().x(), course.goal().y(), lane)), "the goal is in a block");
+        assertNotNull(blocks.get(List.of(course.goal().x(), course.goal().y() - 1, lane)), "the goal has no floor");
         for (var turn : course.turns()) {
             assertNull(blocks.get(List.of(turn.x(), turn.y(), turn.z())), "a turn is in a block: " + turn);
             assertNotNull(blocks.get(List.of(turn.x(), turn.y() - 1, turn.z())), "a turn has no floor: " + turn);

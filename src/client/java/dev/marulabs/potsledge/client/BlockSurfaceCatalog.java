@@ -34,8 +34,12 @@ final class BlockSurfaceCatalog {
         }
 
         Filter next() {
-            Filter[] values = values();
-            return values[(ordinal() + 1) % values.length];
+            return switch (this) {
+                case ALL -> CONFIGURED;
+                case CONFIGURED -> MODDED;
+                case MODDED -> NEARBY;
+                case NEARBY -> ALL;
+            };
         }
     }
 
@@ -105,7 +109,7 @@ final class BlockSurfaceCatalog {
         if (query == null || query.isBlank()) return List.of();
         String normalized = query.replace('\u3000', ' ').trim().toLowerCase(Locale.ROOT);
         if (normalized.isEmpty()) return List.of();
-        String[] parts = normalized.split("\\s+");
+        String[] parts = normalized.split("\\s+", -1);
         var tokens = new ArrayList<String>(parts.length);
         for (String part : parts) {
             if (!part.isEmpty()) tokens.add(part);
@@ -203,7 +207,7 @@ final class BlockSurfaceCatalog {
         int paneH = paneBottom - paneTop;
 
         int paneGap = 8;
-        int detailW = Math.clamp((int) Math.round(contentWidth * 0.45), 160, 290);
+        int detailW = Math.clamp(Math.round(contentWidth * 0.45), 160, 290);
         int listW = Math.max(120, contentWidth - detailW - paneGap);
         detailW = contentWidth - listW - paneGap;
 

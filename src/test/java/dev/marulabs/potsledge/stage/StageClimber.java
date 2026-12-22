@@ -297,7 +297,7 @@ public final class StageClimber {
         var end = ends.next();
         for (String line : Files.readAllLines(file)) {
             if (line.startsWith("#")) continue;
-            String[] word = line.split(" ");
+            String[] word = line.split(" ", -1);
             goal = new int[] {end.x(), end.y(), end.z()};
             if (word[0].equals("turn")) {
                 if (!staysAtGoal(s, terrain)) throw new IllegalStateException("Replay turned away from the leg's end: " + file);
@@ -326,7 +326,7 @@ public final class StageClimber {
             System.out.printf("From turn %d, at rest at (%d, %d, %d)%n", first, turn.x(), turn.z(), turn.y());
         }
         var climber = new StageClimber(start, stage.turns().subList(first, stage.turns().size()),
-                new int[] {stage.goal()[0], stage.goal()[1], Stage.LANE / 2}, Stage.GROUND, seed);
+                new int[] {stage.goal().x(), stage.goal().y(), Stage.LANE / 2}, Stage.GROUND, seed);
         long begin = System.nanoTime();
         var result = climber.search(terrain::again, min(16, Runtime.getRuntime().availableProcessors()), limit);
         var strokes = result.route.stream().filter(m -> m instanceof Stroke).map(m -> (Stroke) m).toList();

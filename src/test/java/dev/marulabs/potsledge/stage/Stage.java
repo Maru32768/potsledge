@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 // The demo course of demo/stage.txt, which explains the format: side views drawn in characters.
-public record Stage(Map<Character, String> legend, List<View> views, int[] start, int[] goal, List<Turn> turns) {
+public record Stage(Map<Character, String> legend, List<View> views, Point start, Point goal, List<Turn> turns) {
     // The first row of air above a default flat world, and how many blocks deep the lane the pot climbs in is.
     public static final int GROUND = -60, LANE = 3;
     private static final int FILL_LIMIT = 32768;
@@ -32,17 +32,19 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
     // The block column the pot comes to rest in, y blocks above the ground, and the yaw its plane takes there.
     public record Turn(int x, int y, int z, int yaw) {}
 
+    public record Point(int x, int y) {}
+
     public static Stage parse(List<String> lines) {
         var legend = new LinkedHashMap<Character, String>();
         var views = new ArrayList<View>();
         var turns = new ArrayList<Turn>();
-        int[] start = null, goal = null;
+        Point start = null, goal = null;
         List<String> rows = null;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i).stripTrailing();
             if (line.isEmpty() || line.startsWith(";")) continue;
             try {
-                String[] word = line.trim().split("\\s+");
+                String[] word = line.trim().split("\\s+", -1);
                 if (line.startsWith("|")) {
                     if (rows == null) throw new IllegalArgumentException("a row before its view");
                     String row = line.substring(1, line.lastIndexOf('|'));
@@ -57,8 +59,8 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
                     views.add(new View(word[0].equals("@z"), Integer.parseInt(word[1]), Integer.parseInt(word[2]), Math.min(a0, a1), Math.max(a0, a1), rows));
                 } else if (word[0].equals("turn")) {
                     turns.add(new Turn(Integer.parseInt(word[1]), Integer.parseInt(word[2]), Integer.parseInt(word[3]), Integer.parseInt(word[4])));
-                } else if (word[0].equals("start")) start = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
-                else if (word[0].equals("goal")) goal = new int[] {Integer.parseInt(word[1]), Integer.parseInt(word[2])};
+                } else if (word[0].equals("start")) start = new Point(Integer.parseInt(word[1]), Integer.parseInt(word[2]));
+                else if (word[0].equals("goal")) goal = new Point(Integer.parseInt(word[1]), Integer.parseInt(word[2]));
                 else if (word[0].length() == 1 && word.length == 2 && !"|@;. ".contains(word[0])) legend.put(word[0].charAt(0), word[1]);
                 else throw new IllegalArgumentException("not a block, a view or a row");
             } catch (RuntimeException e) {
@@ -151,10 +153,10 @@ public record Stage(Map<Character, String> legend, List<View> views, int[] start
         String inside = "x=%d,y=%d,z=%d,dx=%d,dy=%d,dz=%d".formatted(b[0], b[1], b[2], b[3] - b[0], b[4] - b[1], b[5] - b[2]);
         place.add("kill @e[type=item," + inside + "]");
         place.add("kill @e[type=potsledge:pot," + inside + "]");
-        place.add("summon potsledge:pot %s %d %s {PlaneYaw:0f}".formatted(start[0] + .5, GROUND + start[1], LANE * .5));
+        place.add("summon potsledge:pot %s %d %s {PlaneYaw:0f}".formatted(start.x() + .5, GROUND + start.y(), LANE * .5));
         place.add("tellraw @a \"The course is built.\"");
         // On the flat ground south of the lane, where the camera stands, looking north at the pot.
-        String spawn = "%d %d %d 180".formatted(start[0], GROUND, LANE + 5);
+        String spawn = "%d %d %d 180".formatted(start.x(), GROUND, LANE + 5);
         var build = List.of(
                 "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false",
                 "gamerule spawnRadius 0",

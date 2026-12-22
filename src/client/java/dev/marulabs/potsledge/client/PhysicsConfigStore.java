@@ -1,6 +1,8 @@
 package dev.marulabs.potsledge.client;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
+import org.slf4j.LoggerFactory;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -152,10 +154,10 @@ public final class PhysicsConfigStore {
     }
 
     public static void resetSurface(String blockId) {
-        editRow(blockId, null);
+        editRow(blockId, JsonNull.INSTANCE);
     }
 
-    private static void editRow(String blockId, JsonObject row) {
+    private static void editRow(String blockId, JsonElement row) {
         if (!canEdit) return;
         if (!(unsent.get(PhysicsRules.SURFACES) instanceof JsonObject)) unsent.add(PhysicsRules.SURFACES, new JsonObject());
         unsent.getAsJsonObject(PhysicsRules.SURFACES).add(blockId, row);
@@ -184,7 +186,8 @@ public final class PhysicsConfigStore {
                 var file = WorldRules.configFile();
                 Files.createDirectories(file.getParent());
                 WorldRules.write(file, configJson());
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                LoggerFactory.getLogger("potsledge").warn("Could not save client settings", e);
             }
         }
         if (unsent.size() > 1) {

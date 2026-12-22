@@ -1,11 +1,14 @@
 package dev.marulabs.potsledge;
 
+import org.jetbrains.annotations.Nullable;
+
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,17 +38,18 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
 
     // Vanilla moves the passenger only after the pot has drained all queued poses for this tick.
     static Origin origin(Vec3 start, float tilt, State end, double eyeHeight) {
-        double t = (double) end.strike().step() / HammerPhysics.STEPS;
+        var strike = Objects.requireNonNull(end.strike());
+        double t = (double) strike.step() / HammerPhysics.STEPS;
         Vec3 base = start.lerp(new Vec3(end.x(), end.y(), end.z()), t);
         double side = PotPhysicsState.SHOULDER * Math.sin(tilt + t * (end.tilt() - tilt));
-        var plane = new PlaneBasis(end.strike().yaw());
+        var plane = new PlaneBasis(strike.yaw());
         return new Origin(base.add(side * plane.ux(), PotPhysicsState.SHOULDER, side * plane.uz()),
                 base.add(0, PotEntity.SEAT_Y + eyeHeight, 0));
     }
 
     static void apply(PotEntity pot, ServerPlayer driver, State state, Origin origin) {
         Strike strike = state.strike();
-        if (driver.isSpectator()) return;
+        if (strike == null || driver.isSpectator()) return;
         var plane = new PlaneBasis(strike.yaw());
         if (!reachable(origin.shoulder, plane, strike)) return;
         Vec3 head = new Vec3(strike.x(), strike.y(), strike.z());
@@ -76,7 +80,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
                 && level.mayInteract(driver, pos) && driver.mayInteract(level, pos);
     }
 
-    static HammerStrike find(BlockGetter level, Predicate<BlockPos> loaded, CollisionContext context,
+    static @Nullable HammerStrike find(BlockGetter level, Predicate<BlockPos> loaded, CollisionContext context,
                              PlaneBasis plane, Vec3 head, int blockId) {
         record Contact(HammerStrike hit, double surface, double distance) {}
         var contacts = new ArrayList<Contact>();
@@ -109,7 +113,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         return nearest.hit;
     }
 
-    static Direction contact(PlaneBasis plane, Vec3 head, AABB box) {
+    static @Nullable Direction contact(PlaneBasis plane, Vec3 head, AABB box) {
         var slice = plane.sliceAabb(box.minX - head.x, box.maxX - head.x, box.minZ - head.z, box.maxZ - head.z,
                 box.minY - head.y, box.maxY - head.y, PotPhysicsState.WIDTH / 2, 0, 0, 0);
         if (slice == null) return null;

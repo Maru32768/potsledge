@@ -36,7 +36,7 @@ public final class StageTerrain implements CollisionWorld {
 
     private final Map<Long, BlockState> blocks;
     private final BlockState[] ground;
-    private final int[] start;
+    private final Stage.Point start;
     private final Map<String, BlockState> states;
     // Of one plane: a state on another one empties them.
     private final Map<Long, List<Cut>> cells = new HashMap<>();
@@ -45,7 +45,7 @@ public final class StageTerrain implements CollisionWorld {
     private int windowU, windowY;
     private List<Box> window;
 
-    private StageTerrain(Map<Long, BlockState> blocks, BlockState[] ground, int[] start, Map<String, BlockState> states) {
+    private StageTerrain(Map<Long, BlockState> blocks, BlockState[] ground, Stage.Point start, Map<String, BlockState> states) {
         this.blocks = blocks;
         this.ground = ground;
         this.start = start;
@@ -71,7 +71,7 @@ public final class StageTerrain implements CollisionWorld {
 
     // The state the client makes for the summoned pot before anyone has moved it.
     public PotPhysicsState start() {
-        return new PotPhysicsState(start[0] + .5, Stage.GROUND + start[1], Stage.LANE * .5, 0);
+        return new PotPhysicsState(start.x() + .5, Stage.GROUND + start.y(), Stage.LANE * .5, 0);
     }
 
     private static BlockState state(String block) {

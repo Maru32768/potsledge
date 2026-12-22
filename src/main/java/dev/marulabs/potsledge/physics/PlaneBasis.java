@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge.physics;
 
+import org.jetbrains.annotations.Nullable;
+
 public record PlaneBasis(double yawDeg) {
     public double ux() { return Math.cos(Math.toRadians(yawDeg)); }
     public double uz() { return Math.sin(Math.toRadians(yawDeg)); }
@@ -8,7 +10,7 @@ public record PlaneBasis(double yawDeg) {
     public double cameraYaw() { return yawDeg + 180; }
     public double project(double x, double z) { return x * ux() + z * uz(); }
 
-    public CollisionWorld.Box sliceAabb(double minDx, double maxDx, double minDz, double maxDz,
+    @Nullable public CollisionWorld.Box sliceAabb(double minDx, double maxDx, double minDz, double maxDz,
                                         double minY, double maxY, double halfWidth,
                                         double friction, double gripSpeed, int block) {
         double ux = ux(), uz = uz();
