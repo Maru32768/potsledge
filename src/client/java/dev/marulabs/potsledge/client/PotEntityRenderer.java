@@ -17,9 +17,9 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Vector3f;
 
 public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
@@ -96,14 +96,14 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
 
     @Override public ResourceLocation getTextureLocation(PotEntity pot) { return TEXTURE; }
 
-    static void registerFinishedItem() {
-        ItemProperties.register(PotSledge.POT_ITEM, PotSledge.id("finished"),
-                (stack, level, entity, seed) -> PotFinish.of(stack).coats() > 0 ? 1 : 0);
+    static void registerItemRenderer() {
         BuiltinItemRendererRegistry.INSTANCE.register(PotSledge.POT_ITEM, (stack, context, pose, buffers, light, overlay) -> {
             pose.pushPose();
             pose.translate(.5, .08, .5);
-            var shading = new PotShading(PotFinish.of(stack), new Vector3f(0, .21f, 1).normalize(), 0, 0);
-            renderLathedCauldron(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), light, shading);
+            var finish = PotFinish.of(stack);
+            var shading = finish.coats() > 0 || context == ItemDisplayContext.GUI
+                    ? new PotShading(finish, new Vector3f(0, .21f, 1).normalize(), 0, 0) : null;
+            renderPot(pose.last(), buffers, light, shading);
             pose.popPose();
         });
     }
@@ -117,13 +117,12 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         float tilt = pot.tilt(partial);
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotation(-tilt));
-        if (pot.finish().coats() == 0) {
-            renderLathedCauldron(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), light, null);
-        } else {
+        PotShading shading = null;
+        if (pot.finish().coats() > 0) {
             var view = entityRenderDispatcher.camera.getPosition().subtract(pot.getPosition(partial).add(0, .4, 0));
-            var shading = new PotShading(pot.finish(), view.normalize().toVector3f(), pot.planeYaw(), tilt);
-            renderLathedCauldron(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE)), light, shading);
+            shading = new PotShading(pot.finish(), view.normalize().toVector3f(), pot.planeYaw(), tilt);
         }
+        renderPot(pose.last(), buffers, light, shading);
         pose.popPose();
         if (pot.isVehicle()) {
             var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
@@ -142,7 +141,8 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         pose.popPose();
     }
 
-    private static void renderLathedCauldron(PoseStack.Pose entry, VertexConsumer vc, int light, PotShading shading) {
+    private static void renderPot(PoseStack.Pose entry, MultiBufferSource buffers, int light, PotShading shading) {
+        var vc = buffers.getBuffer(RenderType.entityCutoutNoCull(shading == null ? TEXTURE : WHITE));
         for (int band = 0; band < PROFILE_Y.length - 1; band++) {
             for (int sector = 0; sector < SEGMENTS; sector++) {
                 emitPotVertex(entry, vc, light, shading, band, sector, band);

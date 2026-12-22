@@ -97,7 +97,7 @@ public final class ClientPotController implements ClientModInitializer {
                         volume * (float) PhysicsConfigStore.current().soundVolume() / 100, pitch,
                         SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, x, y, z, false));
         EntityRendererRegistry.register(PotSledge.POT, PotEntityRenderer::new);
-        PotEntityRenderer.registerFinishedItem();
+        PotEntityRenderer.registerItemRenderer();
         ClientTickEvents.END_CLIENT_TICK.register(ClientPotController::syncMountedState);
         HudRenderCallback.EVENT.register((g, time) -> draw(g, time.getGameTimeDeltaPartialTick(false)));
         ClientPlayNetworking.registerGlobalReceiver(PotCorrection.TYPE, (packet, context) -> {

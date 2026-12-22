@@ -21,6 +21,15 @@ class PotShadingTest {
         return new PotShading(new PotFinish(material, coats), new Vector3f(0, 0, 1), 0, 0);
     }
 
+    @Test void bareIronIconHasAVisibleLipAndADarkOpening() {
+        var icon = front(Material.NONE, 0);
+        int lip = ARGB32.green(icon.color(0, 1, 0, 11));
+        int belly = ARGB32.green(icon.color(0, 0, 1, 5));
+        int inside = ARGB32.green(icon.color(0, 1, 0, 12));
+        assertTrue(lip > belly + 50);
+        assertTrue(belly > inside);
+    }
+
     @Test void everyCoatOfGoldBrightensTheBelly() {
         int previous = 0;
         for (int i = 1; i <= 50; i++) {
