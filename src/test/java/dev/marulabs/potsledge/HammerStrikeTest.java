@@ -213,7 +213,22 @@ class HammerStrikeTest {
     }
 
     @Test
-    void aStrikeMustMeetTheCurrentLeverHandleOrBase() {
+    void perpendicularBlowsCannotSwitchALeverInAnyMounting() {
+        for (var state : Blocks.LEVER.getStateDefinition()
+                                     .getPossibleStates()) {
+            var axis = state.getValue(BlockStateProperties.ATTACH_FACE) == AttachFace.WALL ? Direction.Axis.Y
+                    : state.getValue(BlockStateProperties.HORIZONTAL_FACING)
+                           .getAxis();
+            for (var face : Direction.values()) {
+                if (face.getAxis() != axis) {
+                    assertFalse(LeverCollision.canFlipFrom(state, face), () -> state + " hit from " + face);
+                }
+            }
+        }
+    }
+
+    @Test
+    void aSideBlowStillHitsTheWallLeverHandleOrBaseWithoutSwitchingIt() {
         var lever = Blocks.LEVER.defaultBlockState()
                                 .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL)
                                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
@@ -226,7 +241,7 @@ class HammerStrikeTest {
             var tip = new Vec3(.549 + PotPhysicsState.HEAD, powered ? .1 : .9, .5);
             var hit = HammerStrike.find(level, pos -> true, context, EAST, tip, id);
             assertEquals(new HammerStrike(BlockPos.ZERO, state, Direction.EAST), hit);
-            assertTrue(LeverCollision.canFlipFrom(hit.block(), hit.face()));
+            assertFalse(LeverCollision.canFlipFrom(hit.block(), hit.face()));
             var other = new Vec3(tip.x, 1 - tip.y, tip.z);
             assertNull(HammerStrike.find(level, pos -> true, context, EAST, other, id));
             var base = new Vec3(2.98 / 16 + PotPhysicsState.HEAD, powered ? .7 : .3, .5);
@@ -265,7 +280,7 @@ class HammerStrikeTest {
     }
 
     @Test
-    void floorAndCeilingHandlesReverseAcrossThePivot() {
+    void verticalBlowsStillHitFloorAndCeilingHandlesWithoutSwitchingThem() {
         for (var face : new AttachFace[]{AttachFace.FLOOR, AttachFace.CEILING}) {
             for (boolean powered : new boolean[]{false, true}) {
                 var state = Blocks.LEVER.defaultBlockState()
@@ -281,7 +296,7 @@ class HammerStrikeTest {
                                             tip,
                                             Block.getId(state));
                 assertEquals(face == AttachFace.FLOOR ? Direction.UP : Direction.DOWN, hit.face());
-                assertTrue(LeverCollision.canFlipFrom(hit.block(), hit.face()));
+                assertFalse(LeverCollision.canFlipFrom(hit.block(), hit.face()));
                 assertNull(HammerStrike.find(level,
                                              pos -> true,
                                              CollisionContext.empty(),

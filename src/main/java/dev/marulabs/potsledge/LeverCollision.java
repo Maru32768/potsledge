@@ -41,7 +41,7 @@ final class LeverCollision {
     }
 
     static boolean canFlipFrom(BlockState state, Direction hitFace) {
-        return hitFace != lean(state).getOpposite();
+        return hitFace == lean(state);
     }
 
     private static List<AABB> model(BlockState state) {
