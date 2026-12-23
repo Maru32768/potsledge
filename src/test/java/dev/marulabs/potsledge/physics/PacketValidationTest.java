@@ -138,4 +138,23 @@ class PacketValidationTest {
         assertEquals(1, corrections.get());
         assertEquals(1, queue.generation());
     }
+
+    @Test
+    void sustainedStaleGenerationResendsCurrentGenerationWithoutBumping() {
+        var queue = new PotSyncQueue();
+        var resent = new ArrayList<Integer>();
+        queue.reset();
+        assertEquals(1, queue.generation());
+
+        for (int tick = 0; tick < PotSyncQueue.STALE_RESEND_TICKS - 1; tick++) {
+            queue.drainTick(s -> true, resent::add);
+            queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), resent::add);
+        }
+        assertTrue(resent.isEmpty(), "in-flight stale packets should be ignored initially");
+
+        queue.drainTick(s -> true, resent::add);
+        queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), resent::add);
+        assertEquals(java.util.List.of(1), resent);
+        assertEquals(1, queue.generation());
+    }
 }

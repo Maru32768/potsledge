@@ -25,6 +25,20 @@ loom {
     }
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'potsledge_gametest'
+        enableGameTests = true
+        enableClientGameTests = false
+    }
+}
+
+loom.runs.named('gameTest') {
+    property 'fabric-api.gametest.report-file',
+            layout.buildDirectory.file('test-results/gametest/TEST-gametest.xml').get().asFile.absolutePath
+}
+
 sourceSets {
     knotTest {
         java.srcDir 'src/knotTest/java'
@@ -41,6 +55,7 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
     errorprone "com.google.errorprone:error_prone_core:${errorprone_version}"
     errorprone 'com.uber.nullaway:nullaway:0.14.2'
@@ -76,7 +91,7 @@ tasks.withType(JavaCompile).configureEach {
         option('NullAway:KnownInitializers', 'net.minecraft.client.gui.screens.Screen.init')
         option('NullAway:AnnotatedPackages', 'dev.marulabs.potsledge')
         option('NullAway:ExcludedFieldAnnotations', 'org.spongepowered.asm.mixin.Shadow')
-        if (name in ['compileTestJava', 'compileKnotTestJava']) {
+        if (name in ['compileTestJava', 'compileKnotTestJava', 'compileGametestJava']) {
             disable('NullAway')
         } else {
             error('NullAway')
@@ -110,6 +125,36 @@ tasks.named('check') {
     dependsOn tasks.named('knotTest')
 }
 jar { from('LICENSE') }
+
+tasks.register('gametestJar', Jar) {
+    from sourceSets.gametest.output
+    archiveClassifier = 'gametest-dev'
+}
+
+tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn tasks.named('gametestJar'), tasks.named('classes')
+    inputFile.set(tasks.named('gametestJar', Jar).flatMap { it.archiveFile })
+    classpath.from(sourceSets.gametest.compileClasspath)
+    archiveClassifier = 'gametest'
+    addNestedDependencies = false
+}
+
+tasks.register('verifyProductionServer', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+    dependsOn tasks.named('remapJar'), tasks.named('remapGametestJar')
+    mods.from(tasks.named('remapGametestJar', net.fabricmc.loom.task.RemapJarTask).flatMap { it.archiveFile })
+    runDir = layout.buildDirectory.dir('run/prodServer')
+    def reportFile = layout.buildDirectory.file('test-results/prod-gametest/TEST-prod-gametest.xml').get().asFile
+    jvmArgs.addAll('-Dfabric-api.gametest', "-Dfabric-api.gametest.report-file=${reportFile.absolutePath}")
+    doFirst {
+        def dir = runDir.get().asFile
+        if (dir.exists()) {
+            dir.deleteDir()
+        }
+        dir.mkdirs()
+        new File(dir, 'eula.txt').text = "eula=true\n"
+        reportFile.parentFile.mkdirs()
+    }
+}
 
 // The demo course of demo/stage.txt: buildStage writes its datapack and climbStage looks for a way up it.
 // Both start the game's registries, which open logs/latest.log wherever they run, so they run in build/ and

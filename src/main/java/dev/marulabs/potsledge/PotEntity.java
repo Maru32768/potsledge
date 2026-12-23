@@ -421,7 +421,8 @@ public final class PotEntity extends Entity {
     private boolean segmentClear(Vec3 from, Vec3 to) {
         Vec3 baseShift = from.subtract(position());
         Vec3 delta = to.subtract(from);
-        int steps = Math.max(1, (int) Math.ceil(delta.length() / .45));
+        // Step at most 0.10 blocks so a deflated torso (~0.12 wide) cannot jump over 0.125-thick panes or bars.
+        int steps = Math.max(1, (int) Math.ceil(delta.length() / .10));
         var fromBox = getBoundingBox().move(baseShift);
         for (int i = 1; i <= steps; i++) {
             if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12)) {

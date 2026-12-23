@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge;
 
+import dev.marulabs.potsledge.physics.PotPhysicsState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -42,7 +43,7 @@ public final class PotItem extends Item {
                                   .scale(face == Direction.DOWN ? .851 : face == Direction.UP ? .001 : .376));
         var pot = new PotEntity(PotSledge.POT, level);
         pot.setPos(pos);
-        pot.setPlane(Math.floorMod(Math.round(context.getRotation() / 90) + 3, 4) * 90 - 180);
+        pot.setPlane(placementYaw(context.getRotation()));
         if (!level.noCollision(pot, pot.getBoundingBox()) || pot.bodyBlocked(pot.getBoundingBox(), 0)) {
             return InteractionResult.FAIL;
         }
@@ -57,5 +58,9 @@ public final class PotItem extends Item {
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    static float placementYaw(float playerRotation) {
+        return (float) PotPhysicsState.normalizeYaw(Math.floorMod(Math.round(playerRotation / 90) + 3, 4) * 90 - 180);
     }
 }

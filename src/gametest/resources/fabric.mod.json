@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "potsledge_gametest",
+  "version": "0.1.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.marulabs.potsledge.gametest.PotLifecycleGameTest",
+      "dev.marulabs.potsledge.gametest.HammerStrikeGameTest",
+      "dev.marulabs.potsledge.gametest.PotSyncAndTerrainGameTest"
+    ]
+  },
+  "depends": {
+    "potsledge": "*"
+  }
+}

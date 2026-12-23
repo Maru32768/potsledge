@@ -1,0 +1,196 @@
+package dev.marulabs.potsledge.gametest;
+
+import dev.marulabs.potsledge.LevelCollisionAdapter;
+import dev.marulabs.potsledge.PotEntity;
+import dev.marulabs.potsledge.PotSledge;
+import dev.marulabs.potsledge.physics.PacketValidation;
+import dev.marulabs.potsledge.physics.PacketValidation.State;
+import dev.marulabs.potsledge.physics.PhysicsParams;
+import dev.marulabs.potsledge.physics.PotDrive;
+import dev.marulabs.potsledge.physics.PotPhysicsState;
+import dev.marulabs.potsledge.physics.Surface;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+
+import java.nio.file.Files;
+
+public final class PotSyncAndTerrainGameTest implements FabricGameTest {
+    private static void buildCourse(GameTestHelper helper) {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.STONE_STAIRS);
+        helper.setBlock(new BlockPos(5, 1, 3), Blocks.STONE_SLAB);
+        helper.setBlock(new BlockPos(6, 1, 3), Blocks.OAK_FENCE);
+        helper.setBlock(new BlockPos(6, 1, 4), Blocks.OAK_FENCE);
+        helper.setBlock(new BlockPos(2, 2, 5), Blocks.GLASS_PANE);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, rotationSteps = 0, timeoutTicks = 120)
+    public void potDriveMatchesServerPathValidationYaw0(GameTestHelper helper) {
+        runCouplingScenario(helper, 0f);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, rotationSteps = 1, timeoutTicks = 120)
+    public void potDriveMatchesServerPathValidationYaw90(GameTestHelper helper) {
+        runCouplingScenario(helper, 90f);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, rotationSteps = 2, timeoutTicks = 120)
+    public void potDriveMatchesServerPathValidationYaw180(GameTestHelper helper) {
+        runCouplingScenario(helper, 180f);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, rotationSteps = 3, timeoutTicks = 120)
+    public void potDriveMatchesServerPathValidationYawNeg90(GameTestHelper helper) {
+        runCouplingScenario(helper, -90f);
+    }
+
+    private static void runCouplingScenario(GameTestHelper helper, float yaw) {
+        buildCourse(helper);
+        var player = TestPlayers.spawn(helper);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(2.5, 1.0, 3.5));
+        pot.setPlane(yaw);
+        helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
+
+        var adapter = new LevelCollisionAdapter(helper.getLevel(), pot, PhysicsParams.DEFAULT, Surface.DEFAULTS);
+        var state = new PotPhysicsState(pot.getX(), pot.getY(), pot.getZ(), yaw);
+        state.setHeadOffset(.2, PotPhysicsState.HEAD - PotPhysicsState.SHOULDER);
+        state.aim(state.headRelU(), state.headRelV());
+        var drive = new PotDrive(state);
+        int startGen = pot.generation();
+        int[] syncCount = {0};
+        Vec3[] lastSynced = {pot.position()};
+
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSyncTick(State synced) {
+                pot.accept(player, pot.generation(), synced);
+                pot.tick();
+                helper.assertValueEqual(pot.generation(),
+                                        startGen,
+                                        "Legal PotDrive move rejected at tick " + syncCount[0] + " yaw=" + yaw);
+                lastSynced[0] = new Vec3(synced.x(), synced.y(), synced.z());
+                syncCount[0]++;
+            }
+        };
+
+        for (int tick = 0; tick < 41; tick++) {
+            double du = tick < 10 ? 180 : tick < 20 ? -240 : 120;
+            double dv = tick % 10 < 5 ? -220 : 160;
+            drive.addMouse(du, dv);
+            drive.advance(.05, true, 0, adapter, PhysicsParams.DEFAULT, events);
+        }
+        helper.assertTrue(syncCount[0] >= 40, "Expected at least 40 synced ticks, got " + syncCount[0]);
+        helper.assertTrue(pot.position()
+                             .distanceTo(lastSynced[0]) < 1e-4,
+                          "Pot position drifted from last synced PotDrive state");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void torsoJumpAcrossThinGlassPaneIsRejected(GameTestHelper helper) {
+        for (int x = 0; x <= 6; x++) {
+            helper.setBlock(new BlockPos(x, 0, 3), Blocks.STONE);
+        }
+        // Glass pane strictly at torso height (y=2; pot base sits at y=1, torso is [1.85, 2.61]).
+        helper.setBlock(new BlockPos(3, 2, 3), Blocks.GLASS_PANE);
+        helper.setBlock(new BlockPos(3, 2, 2), Blocks.GLASS_PANE);
+        helper.setBlock(new BlockPos(3, 2, 4), Blocks.GLASS_PANE);
+
+        var player = TestPlayers.spawn(helper);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(2.5, 1.0, 3.5));
+        pot.setPlane(0f);
+        helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
+
+        int genBefore = pot.generation();
+        double startX = pot.getX();
+        var jump = new State(startX + 2.0, pot.getY(), pot.getZ(), 0f, 0f, 1f, 1f, 0f, 0f, 0f);
+        helper.assertTrue(PacketValidation.valid(jump, true, startX, pot.getY(), pot.getZ(), 0f),
+                          "Precondition: jump must pass PacketValidation.valid");
+        pot.accept(player, pot.generation(), jump);
+        pot.tick();
+        helper.assertTrue(pot.generation() > genBefore, "Server must reject torso clip across glass pane");
+        helper.assertTrue(Math.abs(pot.getX() - startX) < 1e-6, "Rejected jump must not move pot");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void worldBorderRejectsOutOfBoundsMove(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var border = level.getWorldBorder();
+        double oldX = border.getCenterX();
+        double oldZ = border.getCenterZ();
+        double oldSize = border.getSize();
+        var player = TestPlayers.spawn(helper);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(3.5, 1.0, 3.5));
+        pot.setPlane(0f);
+        helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
+        try {
+            border.setCenter(pot.getX(), pot.getZ());
+            border.setSize(4.0);
+            int genBefore = pot.generation();
+            var outside = new State(pot.getX() + 3.0, pot.getY(), pot.getZ(), 0f, 0f, 1f, 1f, 0f, 0f, 0f);
+            pot.accept(player, pot.generation(), outside);
+            pot.tick();
+            helper.assertTrue(pot.generation() > genBefore, "World border must reject move outside bounds");
+        } finally {
+            border.setCenter(oldX, oldZ);
+            border.setSize(oldSize);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void levelCollisionAdapterResolvesConnectedShapesAndIceSurfaces(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var fencePos = new BlockPos(3, 1, 3);
+        // Place neighbor along +X so it lies inside the yaw=0 physics plane slab.
+        var neighborPos = new BlockPos(4, 1, 3);
+        helper.setBlock(fencePos, Blocks.OAK_FENCE);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(3.5, 2.0, 3.5));
+        var adapter = new LevelCollisionAdapter(level, pot, PhysicsParams.DEFAULT, Surface.DEFAULTS);
+        var state = new PotPhysicsState(pot.getX(), pot.getY(), pot.getZ(), 0);
+        int isolatedCount = adapter.slice(state)
+                                   .size();
+        helper.setBlock(neighborPos, Blocks.OAK_FENCE);
+        int connectedCount = adapter.slice(state)
+                                    .size();
+        helper.assertTrue(connectedCount > isolatedCount,
+                          "Connected fence should add collision boxes: " + isolatedCount + " -> " + connectedCount);
+
+        var slippery = Surface.slipperyFallback(PhysicsParams.DEFAULT, Surface.DEFAULTS);
+        double ice = LevelCollisionAdapter.surfaceOf(Blocks.ICE, PhysicsParams.DEFAULT, slippery, Surface.DEFAULTS)
+                                          .friction();
+        double packed = LevelCollisionAdapter.surfaceOf(Blocks.PACKED_ICE,
+                                                        PhysicsParams.DEFAULT,
+                                                        slippery,
+                                                        Surface.DEFAULTS)
+                                             .friction();
+        double blue = LevelCollisionAdapter.surfaceOf(Blocks.BLUE_ICE,
+                                                      PhysicsParams.DEFAULT,
+                                                      slippery,
+                                                      Surface.DEFAULTS)
+                                           .friction();
+        helper.assertTrue(ice > packed && packed > blue,
+                          "Expected ice > packed > blue friction, got " + ice + ", " + packed + ", " + blue);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void worldRulesFileIsCreatedOnServerStart(GameTestHelper helper) {
+        var worldFile = helper.getLevel()
+                              .getServer()
+                              .getWorldPath(LevelResource.ROOT)
+                              .resolve("potsledge.json");
+        helper.assertTrue(Files.exists(worldFile), "Expected potsledge.json at " + worldFile);
+        helper.succeed();
+    }
+}
