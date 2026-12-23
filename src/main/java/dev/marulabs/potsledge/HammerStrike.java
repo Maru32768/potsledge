@@ -30,6 +30,8 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBox) {
+    private static final double CONTACT_TOLERANCE = .025;
+
     record Origin(Vec3 shoulder, Vec3 eye) {
         boolean inRange(BlockPos pos, double range) {
             return new AABB(pos).distanceToSqr(eye) < range * range;
@@ -66,7 +68,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         if (!unobstructed(level, origin.shoulder, head, context)) {
             return;
         }
-        hit.activate(level, driver, origin, head, state.impact());
+        hit.activate(level, driver, head, state.impact());
     }
 
     static boolean unobstructed(BlockGetter level, Vec3 shoulder, Vec3 head, CollisionContext context) {
@@ -149,7 +151,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         }
         var slice = chord.box(box.minY - head.y, box.maxY - head.y, PotPhysicsState.WIDTH / 2, 0, 0, 0);
         double u = Math.max(slice.left(), -slice.right()), v = Math.max(slice.bottom(), -slice.top());
-        if (Math.abs(Math.max(u, v) - PotPhysicsState.HEAD) > .025) {
+        if (Math.abs(Math.max(u, v) - PotPhysicsState.HEAD) > CONTACT_TOLERANCE) {
             return null;
         }
         if (v >= u) {
@@ -166,24 +168,18 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         return LeverCollision.isHandle(block, localBox) && LeverCollision.canFlipFrom(block, face);
     }
 
-    private void activate(ServerLevel level, ServerPlayer driver, Origin origin, Vec3 head, float impact) {
+    private void activate(ServerLevel level, ServerPlayer driver, Vec3 head, float impact) {
         if (block.is(Blocks.LEVER)) {
             if (canFlipLever()) {
                 LeverCollision.pull(level, pos, block);
             }
             return;
         }
-        // Buttons have an outline but no collision. The solver reports their support instead.
-        BlockPos adjacent = pos.relative(face);
-        if (level.isLoaded(adjacent)) {
-            var state = level.getBlockState(adjacent);
-            if (state.is(BlockTags.BUTTONS) && state.getBlock() instanceof ButtonBlock button
-                    && touchesButton(level, adjacent, state, head)) {
-                if (allowed(driver, level, origin, adjacent) && !state.getValue(ButtonBlock.POWERED)) {
-                    button.press(state, level, adjacent, null);
-                }
-                return;
+        if (block.getBlock() instanceof ButtonBlock button) {
+            if (block.is(BlockTags.BUTTONS) && canPressButton(head)) {
+                button.press(block, level, pos, null);
             }
+            return;
         }
         if (block.is(Blocks.BELL)) {
             ((BellBlock) Blocks.BELL).attemptToRing(driver,
@@ -203,16 +199,18 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         }
     }
 
-    boolean touchesButton(BlockGetter level, BlockPos adjacent, BlockState state, Vec3 head) {
-        Direction outward = switch (state.getValue(BlockStateProperties.ATTACH_FACE)) {
+    boolean canPressButton(Vec3 head) {
+        if (!(block.getBlock() instanceof ButtonBlock) || block.getValue(ButtonBlock.POWERED)) {
+            return false;
+        }
+        Direction outward = switch (block.getValue(BlockStateProperties.ATTACH_FACE)) {
             case FLOOR -> Direction.UP;
             case CEILING -> Direction.DOWN;
-            case WALL -> state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            case WALL -> block.getValue(BlockStateProperties.HORIZONTAL_FACING);
         };
-        return face == outward && new AABB(head, head).inflate(PotPhysicsState.HEAD)
-                                                      .intersects(state.getShape(level, adjacent)
-                                                                       .bounds()
-                                                                       .move(adjacent));
+        // The terrain slice spans the pot's width, but only the narrower head can depress the button.
+        return face == outward && new AABB(head, head).inflate(PotPhysicsState.HEAD + CONTACT_TOLERANCE)
+                                                      .intersects(localBox.move(pos));
     }
 
     static int power(float impact) {

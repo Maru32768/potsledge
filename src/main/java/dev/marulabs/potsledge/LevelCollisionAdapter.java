@@ -11,6 +11,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -79,8 +80,15 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
     }
 
     static List<AABB> boxes(BlockGetter blocks, BlockPos pos, BlockState block, CollisionContext context) {
-        return block.is(Blocks.LEVER) ? LeverCollision.boxes(block) : block.getCollisionShape(blocks, pos, context)
-                                                                           .toAabbs();
+        if (block.is(Blocks.LEVER)) {
+            return LeverCollision.boxes(block);
+        }
+        if (block.getBlock() instanceof ButtonBlock) {
+            return block.getShape(blocks, pos, context)
+                        .toAabbs();
+        }
+        return block.getCollisionShape(blocks, pos, context)
+                    .toAabbs();
     }
 
     // Hands over each box of the block's collision shape that the plane cuts, whole and as the physics meets it.

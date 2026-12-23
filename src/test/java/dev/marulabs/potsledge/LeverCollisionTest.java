@@ -11,6 +11,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -24,7 +25,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import static dev.marulabs.potsledge.TestBlocks.blocks;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LeverCollisionTest {
@@ -113,20 +116,20 @@ class LeverCollisionTest {
         assertEquals(TIP + PotPhysicsState.HEAD, s.headV(), 1e-6);
     }
 
-    private static BlockState block(BlockPos pos) {
-        return pos.equals(BlockPos.ZERO) ? wall() : Blocks.AIR.defaultBlockState();
+    private static BlockGetter wallLevel() {
+        return blocks(Map.of(BlockPos.ZERO, wall()));
     }
 
     @Test
     void emptyPotCanRestOnTheSameTip() {
-        var hit = LeverCollision.below(LeverCollisionTest::block, FEET.add(0, .2, 0), .3);
+        var hit = SwitchSupport.below(wallLevel(), pos -> true, FEET.add(0, .2, 0), .3);
         assertEquals(TIP, hit.height(), 1e-6);
-        assertTrue(hit.raised());
-        assertNull(LeverCollision.below(LeverCollisionTest::block, FEET.add(0, .2, 0), .1));
-        var base = LeverCollision.below(LeverCollisionTest::block, FEET.add(0, 0, .5), .3);
+        assertTrue(hit.raisedHandle());
+        assertNull(SwitchSupport.below(wallLevel(), pos -> true, FEET.add(0, .2, 0), .1));
+        var base = SwitchSupport.below(wallLevel(), pos -> true, FEET.add(0, 0, .5), .3);
         assertEquals(.75, base.height(), 1e-6);
-        assertFalse(base.raised());
-        assertNull(LeverCollision.below(LeverCollisionTest::block, FEET.add(0, 0, .6), .3));
+        assertFalse(base.raisedHandle());
+        assertNull(SwitchSupport.below(wallLevel(), pos -> true, FEET.add(0, 0, .6), .3));
     }
 
     private static State pose(Vec3 p) {
@@ -136,17 +139,18 @@ class LeverCollisionTest {
     @Test
     void onlyAVerticalLaunchFromTheRaisedHandleCanLowerIt() {
         var takeoff = new LeverCollision.Takeoff();
-        assertNull(takeoff.advance(LeverCollisionTest::block, FEET, pose(FEET)));
-        assertNull(takeoff.advance(LeverCollisionTest::block, FEET, pose(FEET.add(0, -.3, 0))));
-        assertNull(takeoff.advance(LeverCollisionTest::block, FEET, pose(FEET.add(.4, .3, 0))));
+        assertNull(takeoff.advance(wallLevel(), pos -> true, FEET, pose(FEET)));
+        assertNull(takeoff.advance(wallLevel(), pos -> true, FEET, pose(FEET.add(0, -.3, 0))));
+        assertNull(takeoff.advance(wallLevel(), pos -> true, FEET, pose(FEET.add(.4, .3, 0))));
         for (var start : List.of(FEET.add(0, .01, 0), FEET.add(0, 0, .5), new Vec3(.47, .75, 1))) {
             takeoff.reset();
-            assertNull(takeoff.advance(LeverCollisionTest::block, start, pose(start.add(0, .3, 0))));
+            assertNull(takeoff.advance(wallLevel(), pos -> true, start, pose(start.add(0, .3, 0))));
         }
         takeoff.reset();
         var next = FEET.add(0, .06, 0);
-        assertNull(takeoff.advance(LeverCollisionTest::block, FEET, pose(next)));
-        assertNull(takeoff.advance(pos -> wall().setValue(BlockStateProperties.POWERED, true),
+        assertNull(takeoff.advance(wallLevel(), pos -> true, FEET, pose(next)));
+        assertNull(takeoff.advance(blocks(Map.of(BlockPos.ZERO, wall().setValue(BlockStateProperties.POWERED, true))),
+                                   pos -> true,
                                    next,
                                    pose(next.add(0, .3, 0))));
     }
@@ -158,13 +162,13 @@ class LeverCollisionTest {
             var start = FEET;
             for (int i = 0; i < ticks; i++) {
                 var end = start.add(0, .025, 0);
-                assertNull(takeoff.advance(LeverCollisionTest::block, start, pose(end)));
+                assertNull(takeoff.advance(wallLevel(), pos -> true, start, pose(end)));
                 start = end;
             }
             if (ticks == 1) {
                 takeoff.reset();
             }
-            assertNull(takeoff.advance(LeverCollisionTest::block, start, pose(start.add(0, .3, 0))));
+            assertNull(takeoff.advance(wallLevel(), pos -> true, start, pose(start.add(0, .3, 0))));
         }
     }
 
@@ -189,7 +193,7 @@ class LeverCollisionTest {
 
             @Override
             public void onSyncTick(State end) {
-                var hit = takeoff.advance(LeverCollisionTest::block, start, end);
+                var hit = takeoff.advance(wallLevel(), pos -> true, start, end);
                 if (hit != null) {
                     assertEquals(BlockPos.ZERO, hit.pos());
                     assertNull(end.strike());

@@ -5,7 +5,6 @@ import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.PotSyncQueue;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -32,8 +31,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -346,7 +343,7 @@ public final class PotEntity extends Entity {
             setDeltaMovement(getDeltaMovement().add(0, -.04, 0));
         }
         var motion = getDeltaMovement();
-        var support = motion.y < 0 ? LeverCollision.below(this::loadedBlock, position(), -motion.y) : null;
+        var support = motion.y < 0 ? SwitchSupport.below(level(), level()::isLoaded, position(), -motion.y) : null;
         if (support != null) {
             motion = motion.with(Direction.Axis.Y, support.height() - getY());
         }
@@ -355,10 +352,6 @@ public final class PotEntity extends Entity {
             setOnGround(true);
         }
         setDeltaMovement(getDeltaMovement().multiply(.9, onGround() ? 0 : .98, .9));
-    }
-
-    private BlockState loadedBlock(BlockPos pos) {
-        return level().isLoaded(pos) ? level().getBlockState(pos) : Blocks.AIR.defaultBlockState();
     }
 
     public void accept(ServerPlayer player, int generation, State state) {
@@ -382,12 +375,12 @@ public final class PotEntity extends Entity {
                 || !clearPath(state)) {
             return false;
         }
-        var support = takeoff.advance(this::loadedBlock, position(), state);
+        var support = takeoff.advance(level(), level()::isLoaded, position(), state);
         if (support != null && !player.isSpectator()) {
             var seat = new HammerStrike.Origin(shoulder(position(), tilt()),
                                                position().add(0, SEAT_Y + player.getEyeHeight(), 0));
             if (HammerStrike.allowed(player, player.serverLevel(), seat, support.pos())) {
-                LeverCollision.pull(player.serverLevel(), support.pos(), support.lever());
+                LeverCollision.pull(player.serverLevel(), support.pos(), support.block());
             }
         }
         var origin = state.strike() != null && state.strike()

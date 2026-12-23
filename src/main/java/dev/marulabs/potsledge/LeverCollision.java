@@ -1,10 +1,10 @@
 package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.physics.PacketValidation.State;
-import dev.marulabs.potsledge.physics.PotPhysicsState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 final class LeverCollision {
@@ -82,42 +83,11 @@ final class LeverCollision {
         return List.copyOf(boxes);
     }
 
-    record Support(BlockPos pos, BlockState lever, double height, boolean handle) {
-        boolean raised() {
-            return handle && lever.getValue(LeverBlock.FACE) == AttachFace.WALL && !lever.getValue(LeverBlock.POWERED);
-        }
-    }
-
-    static @Nullable Support below(Function<BlockPos, BlockState> blocks, Vec3 feet, double drop) {
-        double half = PotPhysicsState.WIDTH / 2;
-        double bottom = feet.y - drop - 1e-6;
-        var min = BlockPos.containing(feet.x - half, bottom, feet.z - half);
-        var max = BlockPos.containing(feet.x + half, feet.y + 1e-6, feet.z + half);
-        Support best = null;
-        for (var pos : BlockPos.betweenClosed(min, max)) {
-            var block = blocks.apply(pos);
-            if (!block.is(Blocks.LEVER)) {
-                continue;
-            }
-            for (var box : boxes(block)) {
-                double top = pos.getY() + box.maxY;
-                if (top < bottom || top > feet.y + 1e-6 || (best != null && top <= best.height)) {
-                    continue;
-                }
-                double x = feet.x - pos.getX(), z = feet.z - pos.getZ();
-                if (x + half > box.minX && x - half < box.maxX && z + half > box.minZ && z - half < box.maxZ) {
-                    best = new Support(pos.immutable(), block, top, isHandle(block, box));
-                }
-            }
-        }
-        return best;
-    }
-
     static final class Takeoff {
         private static final int LAUNCH_TICKS = 4;
         private static final double MIN_RISE_PER_TICK = .25;
         private int risingTicks;
-        private @Nullable Support support;
+        private @Nullable SwitchSupport support;
 
         void reset() {
             risingTicks = 0;
@@ -126,18 +96,18 @@ final class LeverCollision {
 
         // A planted head has no impact speed. The pot needs several sync ticks to accelerate off it.
         @Nullable
-        Support advance(Function<BlockPos, BlockState> blocks, Vec3 start, State end) {
+        SwitchSupport advance(BlockGetter level, Predicate<BlockPos> loaded, Vec3 start, State end) {
             double rise = end.y() - start.y;
             if (rise <= 1e-6 || Math.hypot(end.x() - start.x, end.z() - start.z) > .01 + rise * .5) {
                 reset();
                 return null;
             }
             if (++risingTicks == 1) {
-                support = below(blocks, start, 0);
+                support = SwitchSupport.below(level, loaded, start, 0);
             }
             var contact = support;
-            if (contact == null || risingTicks > LAUNCH_TICKS || !contact.raised()
-                    || blocks.apply(contact.pos) != contact.lever) {
+            if (contact == null || risingTicks > LAUNCH_TICKS || !contact.raisedHandle() || !loaded.test(contact.pos())
+                    || level.getBlockState(contact.pos()) != contact.block()) {
                 support = null;
                 return null;
             }

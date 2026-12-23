@@ -14,16 +14,12 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NoteBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -32,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import static dev.marulabs.potsledge.TestBlocks.blocks;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HammerStrikeTest {
@@ -179,14 +176,14 @@ class HammerStrikeTest {
     }
 
     @Test
-    void woodenButtonRequiresItsOwnOutlineAndSupportFace() {
-        checkSwitchFaces(Blocks.OAK_BUTTON.defaultBlockState());
+    void woodenButtonRequiresADirectFrontHit() {
+        checkButtonFaces(Blocks.OAK_BUTTON.defaultBlockState());
     }
 
     @Test
-    void stoneButtonsRequireTheirOwnOutlineAndSupportFace() {
-        checkSwitchFaces(Blocks.STONE_BUTTON.defaultBlockState());
-        checkSwitchFaces(Blocks.POLISHED_BLACKSTONE_BUTTON.defaultBlockState());
+    void stoneButtonsRequireADirectFrontHit() {
+        checkButtonFaces(Blocks.STONE_BUTTON.defaultBlockState());
+        checkButtonFaces(Blocks.POLISHED_BLACKSTONE_BUTTON.defaultBlockState());
     }
 
     @Test
@@ -350,27 +347,48 @@ class HammerStrikeTest {
         }
     }
 
-    private void checkSwitchFaces(BlockState initial) {
-        for (var face : Direction.values()) {
-            var attachment = switch (face) {
-                case UP -> AttachFace.FLOOR;
-                case DOWN -> AttachFace.CEILING;
-                case NORTH, SOUTH, EAST, WEST -> AttachFace.WALL;
+    private void checkButtonFaces(BlockState initial) {
+        var pos = new BlockPos(-8, 12, 4);
+        var stone = Blocks.STONE.defaultBlockState();
+        for (var state : initial.getBlock()
+                                .getStateDefinition()
+                                .getPossibleStates()) {
+            var face = switch (state.getValue(BlockStateProperties.ATTACH_FACE)) {
+                case FLOOR -> Direction.UP;
+                case CEILING -> Direction.DOWN;
+                case WALL -> state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             };
-            var state = initial.setValue(BlockStateProperties.ATTACH_FACE, attachment);
-            if (attachment == AttachFace.WALL) {
-                state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, face);
-            }
-            var level = EmptyBlockGetter.INSTANCE;
-            var support = Blocks.STONE.defaultBlockState();
-            var hit = new HammerStrike(BlockPos.ZERO.relative(face.getOpposite()), support, face, BLOCK);
-            var other = new HammerStrike(BlockPos.ZERO.relative(face), support, face.getOpposite(), BLOCK);
-            Vec3 normal = Vec3.atLowerCornerOf(face.getNormal());
-            Vec3 head = new Vec3(.5, .5, .5).subtract(normal.scale(.5 - PotPhysicsState.HEAD));
-            assertTrue(hit.touchesButton(level, BlockPos.ZERO, state, head), face.toString());
-            assertFalse(other.touchesButton(level, BlockPos.ZERO, state, head));
-            Vec3 miss = face.getAxis() == Direction.Axis.X ? head.add(0, .45, 0) : head.add(.45, 0, 0);
-            assertFalse(hit.touchesButton(level, BlockPos.ZERO, state, miss));
+            var level = blocks(Map.of(pos, state, pos.relative(face.getOpposite()), stone));
+            var plane = face.getAxis() == Direction.Axis.Z ? new PlaneBasis(90) : EAST;
+            boolean pressed = state.getValue(BlockStateProperties.POWERED);
+            double thickness = pressed ? 1.0 / 16 : 2.0 / 16;
+            var support = Vec3.atCenterOf(pos)
+                              .relative(face.getOpposite(), .5);
+            var head = support.relative(face, thickness + PotPhysicsState.HEAD);
+            int id = Block.getId(state);
+            var context = CollisionContext.empty();
+            var hit = HammerStrike.find(level, p -> true, context, plane, head, id);
+            assertNotNull(hit, state.toString());
+            assertEquals(pos, hit.pos());
+            assertEquals(face, hit.face());
+            assertEquals(!pressed, hit.canPressButton(head), state.toString());
+            assertTrue(state.getCollisionShape(level, pos)
+                            .isEmpty());
+            var shape = hit.localBox();
+            var axis = face.getAxis();
+            assertEquals(thickness, shape.max(axis) - shape.min(axis), 1e-8);
+            var oldHead = support.relative(face, PotPhysicsState.HEAD);
+            var backing = HammerStrike.find(level, p -> true, context, plane, oldHead, Block.getId(stone));
+            assertFalse(backing.canPressButton(oldHead));
+            assertNull(HammerStrike.find(level, p -> true, context, plane, oldHead, id));
+            var side = axis.isHorizontal() ? Direction.UP : Direction.EAST;
+            var edge = oldHead.relative(side, shape.max(side.getAxis()) - .5 + PotPhysicsState.HEAD);
+            var sideHit = HammerStrike.find(level, p -> true, context, plane, edge, id);
+            assertEquals(side, sideHit.face(), state.toString());
+            assertFalse(sideHit.canPressButton(edge));
+            assertNull(HammerStrike.find(level, p -> true, context, plane, head.relative(side, .45), id));
+            var miss = head.relative(plane == EAST ? Direction.SOUTH : Direction.EAST, .45);
+            assertFalse(hit.canPressButton(miss));
         }
     }
 
@@ -488,34 +506,5 @@ class HammerStrikeTest {
         assertFalse(cooledScrape.applyStrike());
         assertFalse(cooledScrape.playHeadEffect());
         assertEquals(20, cooledScrape.nextLastScrape());
-    }
-
-    private static BlockGetter blocks(Map<BlockPos, BlockState> states) {
-        return new BlockGetter() {
-            @Override
-            public BlockState getBlockState(BlockPos pos) {
-                return states.getOrDefault(pos, Blocks.AIR.defaultBlockState());
-            }
-
-            @Override
-            public BlockEntity getBlockEntity(BlockPos pos) {
-                return null;
-            }
-
-            @Override
-            public FluidState getFluidState(BlockPos pos) {
-                return Fluids.EMPTY.defaultFluidState();
-            }
-
-            @Override
-            public int getHeight() {
-                return 256;
-            }
-
-            @Override
-            public int getMinBuildHeight() {
-                return 0;
-            }
-        };
     }
 }
