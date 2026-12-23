@@ -236,6 +236,35 @@ class HammerStrikeTest {
     }
 
     @Test
+    void floorAndCeilingLeversOnlyMoveWhenPushedAwayFromTheirCurrentStop() {
+        for (var state : Blocks.LEVER.getStateDefinition()
+                                     .getPossibleStates()) {
+            var mount = state.getValue(BlockStateProperties.ATTACH_FACE);
+            if (mount == AttachFace.WALL) {
+                continue;
+            }
+            var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            var lean = state.getValue(BlockStateProperties.POWERED) ? facing : facing.getOpposite();
+            var plane = facing.getAxis() == Direction.Axis.X ? EAST : new PlaneBasis(90);
+            var centre = new Vec3(.5, mount == AttachFace.FLOOR ? .47 : .53, .5);
+            var level = blocks(Map.of(BlockPos.ZERO, state));
+            var outer = centre.relative(lean, .486 + PotPhysicsState.HEAD);
+            var inner = centre.relative(lean, .177 - PotPhysicsState.HEAD);
+            var tip = HammerStrike.find(level, pos -> true, CollisionContext.empty(), plane, outer, Block.getId(state));
+            var back = HammerStrike.find(level,
+                                         pos -> true,
+                                         CollisionContext.empty(),
+                                         plane,
+                                         inner,
+                                         Block.getId(state));
+            assertEquals(lean, tip.face(), state.toString());
+            assertTrue(LeverCollision.canFlipFrom(tip.block(), tip.face()), state.toString());
+            assertEquals(lean.getOpposite(), back.face(), state.toString());
+            assertFalse(LeverCollision.canFlipFrom(back.block(), back.face()), state.toString());
+        }
+    }
+
+    @Test
     void floorAndCeilingHandlesReverseAcrossThePivot() {
         for (var face : new AttachFace[]{AttachFace.FLOOR, AttachFace.CEILING}) {
             for (boolean powered : new boolean[]{false, true}) {
