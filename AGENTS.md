@@ -1,56 +1,57 @@
 # AGENTS.md
 
-Pot & SledgeはMinecraft 1.21.1用のFabric Mod。公式Mojangマッピング(`ResourceLocation`･`Level`)を使う。
+Pot & Sledge is a Fabric mod for Minecraft `1.21.1` built on official Mojang mappings (`ResourceLocation`, `Level`).
 
-- `README.md`と`docs/`は日本語、コードのコメントとコミットメッセージは英語で書く。コミットは`feat:`･`fix:`･`docs:`などで始める。
-- ゲーム内の文言はJavaに直書きせず、`ja_jp.json`と`en_us.json`の両方に入れる。
+- Write source code, comments, commit messages, `AGENTS.md`, and developer documentation (`docs/`) in English. Start commit messages with `feat:`, `fix:`, `docs:`, `refactor:`, or `test:`.
+- Maintain user-facing documentation in both English (`README.md`) and Japanese (`README.ja.md`). When producing or updating Japanese prose, draft translations from the English text via PLaMo (`plamo-3-translate`) when available and edit the output into natural Japanese.
+- Never hardcode in-game UI text in Java; add every translation key to both `en_us.json` and `ja_jp.json`.
 
-## コマンド
+## Commands
 
-Gradleの起動はJDK 25、コンパイル･テスト･ゲームはJDK 21。PowerShellでは`./gradlew`を`.\gradlew.bat`に置き換える。
+Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`.
 
 ```sh
-./gradlew check                   # 静的解析･書式検査･単体テスト･knotTest･runGameTest
-./gradlew spotlessApply           # Javaを整形
-./gradlew :buildSrc:test          # JavaBracesのテスト(jar作成時にも自動実行)
-./gradlew :errorprone-checks:test # 独自のError Proneルールのテスト
-./gradlew knotTest                # Fabric Loader Knot下で全14Mixinの適用監査
-./gradlew runGameTest             # サーバー側GameTest(実ワールド･結合･互換)
-./gradlew verifyProductionServer  # remap済み配布JARで本番ランチャーのGameTestを実行
-./gradlew runClientSmoke          # クライアント自動スモークテスト(UI･描画･統合サーバー)
-./gradlew physicsMetrics          # physics-spec.md計測表と処理時間(p50/p95/p99)をbuild/metrics.txtへ出力
-./gradlew pitestPhysics           # physicsパッケージの変異テスト(build/reports/pitest)
-./gradlew jmhPhysics -PjmhQuick=true # 物理･断面生成のJMHベンチマーク
-./gradlew build --no-daemon       # jigu gateのビルド
-./gradlew runClient               # 開発用クライアントを起動
-./gradlew buildStage              # データパックをbuild/stageに出力
-./gradlew climbStage              # 登れる入力を探索(最長900秒、checkの対象外)
+./gradlew check                      # Static analysis, formatting, unit tests, knotTest, runGameTest
+./gradlew spotlessApply              # Format Java sources
+./gradlew :buildSrc:test             # JavaBraces formatter tests (also runs on jar build)
+./gradlew :errorprone-checks:test    # Custom Error Prone BugChecker tests
+./gradlew knotTest                   # Audit all 14 Mixins under Fabric Loader Knot
+./gradlew runGameTest                # Server-side GameTests (world integration and compatibility)
+./gradlew verifyProductionServer     # Run GameTests on the production launcher with the remapped JAR
+./gradlew runClientSmoke             # Automated client smoke test (UI, rendering, integrated server)
+./gradlew physicsMetrics             # Write physics-spec.md measurement tables and p50/p95/p99 latency to build/metrics.txt
+./gradlew pitestPhysics              # PITest mutation coverage for the physics package (build/reports/pitest)
+./gradlew jmhPhysics -PjmhQuick=true # JMH benchmarks for physics and terrain slicing
+./gradlew build --no-daemon          # Full build required by jigu gate
+./gradlew runClient                  # Launch development client
+./gradlew buildStage                 # Export demo course datapack to build/stage
+./gradlew climbStage                 # Search for a valid climb route (up to 900s, excluded from check)
 ```
 
-## 変更時の判断
+## Change guidelines
 
-- 物理を変える前に`docs/physics-spec.md`を読む。仕様と`AcceptanceTest`が食い違えばテストを優先する。挙動や既定値を変えたら、同じ変更で仕様書と`README.md`の該当箇所も直す。
-- 版の違うMOD同士が接続できるよう、同期項目は`PotStateSyncC2SPayload.Layout`に新しいレイアウトを足して増やす。既存のレイアウトと`PotEntity`の同期データは変えない。
-- Fabric以外のサーバーからも設定を配れるよう、`PhysicsRules`のJSONをプラグインメッセージ(`rules_patch`･`rules`)でやり取りできる形を保つ。
-- `climbStage`が失敗しても、探索が足りないだけのことがある。
-- `/function stage:build`はコース内に手で置いたブロックを消す。建て直す前にワールドでの変更を`demo/stage.txt`に取り込む。`/function stage:check`が調べるのは奥行き3ブロックの各レーンの中央1列だけ。両端と背景の岩は別に確認する。
+- Read `docs/physics-spec.md` before changing physics. If `docs/physics-spec.md` and `AcceptanceTest` disagree, `AcceptanceTest` wins. When changing physics behavior or default parameters, update `docs/physics-spec.md`, `README.md`, and `README.ja.md` in the same change.
+- Preserve cross-version network compatibility by adding a new enum constant to `PotStateSyncC2SPayload.Layout` whenever synchronized state grows. Never alter existing layouts or `PotEntity` `SynchedEntityData` fields.
+- Keep `PhysicsRules` serializable as plain JSON over plugin messages (`rules_patch` and `rules`) so non-Fabric servers and proxies can distribute world rules.
+- A failed `climbStage` run may only mean the search budget expired before finding a route.
+- `/function stage:build` overwrites hand-placed blocks inside the course bounds; copy in-world edits back into `demo/stage.txt` before rebuilding. `/function stage:check` inspects only the middle column of each `3`-block-deep lane; verify outer lane columns and background rock separately.
 
-## ルールと検査の対応表
+## Rules and mechanical checks
 
-| ルール | 機械検査 |
-|---|---|
-| `dev.marulabs.potsledge.physics`はMinecraft･Fabric･Mixin･MOD内の他パッケージに依存しない | Error Proneの`PhysicsBoundary` |
-| enumのswitchは`default`を使わず全定数を列挙する | Error Proneの`DefaultInEnumSwitch`･`MissingCasesInEnumSwitch`、javac |
-| 警告をエラーにし、制御文の波括弧とJavaの書式を統一する | `-Werror`、Error Proneの`MissingBraces`、Spotlessの`JavaBraces`と整形設定 |
-| `main`･`client`でnullを許す値には`@Nullable`(`org.jetbrains.annotations`)を付ける | NullAway |
-| 既定値と範囲は`PhysicsParams.DEFS`に集約し、各部品に同じ範囲のスライダーを`PhysicsTuningCatalog.SPECS`で1つずつ定義する | `PhysicsParams`の初期化、`PhysicsParamsTest`･`PhysicsTuningCatalogTest` |
-| ワールドに保存する部品は`PhysicsRules.OWN`を除く全項目。`MEANING_SINCE`は共有部品と1〜`SCHEMA_VERSION`の版だけを指す | `PhysicsRulesTest` |
-| `PotStateSyncC2SPayload`の4形式･`PotCorrection`･`PotDismountC2SPayload`･`PhysicsRulesPatchC2SPayload`･`PhysicsRulesS2CPayload`のIDとバイト列、`PotEntity`の同期フィールド名と型の並びを保つ | `WireCompatibilityTest`(期待するバイト列はコーデックと独立に定義) |
-| 各`@Mixin`を`potsledge.mixins.json`の対応する側に過不足なく1回ずつ登録し、設定ファイルを`fabric.mod.json`に1回登録する | `MixinRegistrationTest`、`MixinAuditTest`(`knotTest`:実適用監査) |
-| 物理の対称性･タイル分割･順序不変性･平行移動･90度回転･極端パラメータ時の有限性と、`Solver`の反復パス数上限･パーサ/コーデックのFuzz耐性を保つ | `PhysicsMetamorphicTest`･`SolverTest`･`FuzzInvariantsTest`･`AdversarialPhysicsTest`･`RobustnessTest` |
-| 同期セッションとキューの安全性(サーバーは古い世代を適用しない･クライアントは逆行世代の訂正を拒否･高RTT時のreject後は重複再送しない･キュー8以下)と活性(有限tickで回復)を保つ | `PacketValidationTest`･`SyncProtocolStateMachineTest` |
-| `demo/climb.txt`が`StageClimber`および`PotDrive`+`PacketValidation`経由で山頂に到達する | `StageReplayTest` |
-| 実サーバー上でレシピ差し替え･設置/搭乗/破壊/NBT･打撃ギミック･薄壁すり抜け拒否･`PotDrive`結合･旧レイアウト互換が通る | `runGameTest`･`verifyProductionServer` |
-| `PotPhysicsState.copy()`は全フィールドを写す。`fitToPlane`でヘッドを移したらハンマーの角速度と伸縮速度を0にし、壺の傾きと傾く速さは保つ | `PotPhysicsStateTest` |
-| `en_us.json`と`ja_jp.json`でキーと各訳の`%s`の数が一致し、`main`･`client`の翻訳キーが揃う。`docs/physics-spec.md`が参照する`AcceptanceTest`･`HammerPhysicsTest`のメソッドが存在する | `LangTest` |
-| `demo/stage.txt`の開始点･ゴール･方向転換点に障害物がなく、ゴールと方向転換点には足場がある。全断面が`view.y() >= 0`を満たす(地下を復元しない`Stage.functions()`の前提) | `StageTest` |
+| Rule | Mechanical check |
+| --- | --- |
+| `dev.marulabs.potsledge.physics` has zero dependencies on Minecraft, Fabric, Mixin, or outer mod packages | Error Prone `PhysicsBoundary` |
+| Enum `switch` statements list every constant without `default` | Error Prone `DefaultInEnumSwitch` and `MissingCasesInEnumSwitch`, `javac` |
+| Treat compiler warnings as errors; enforce control-flow braces and uniform Java formatting | `-Werror`, Error Prone `MissingBraces`, Spotless `JavaBraces` and Eclipse formatter |
+| Annotate nullable types in `main` and `client` with `@Nullable` (`org.jetbrains.annotations`) | NullAway |
+| Centralize parameter defaults and bounds in `PhysicsParams.DEFS` with a matching slider in `PhysicsTuningCatalog.SPECS` | `PhysicsParams` static initializer, `PhysicsParamsTest`, `PhysicsTuningCatalogTest` |
+| Save all parameters except `PhysicsRules.OWN` in world rules; `MEANING_SINCE` references only shared parameters and versions `1..SCHEMA_VERSION` | `PhysicsRulesTest` |
+| Preserve wire IDs and byte layouts across all 4 `PotStateSyncC2SPayload` layouts, `PotCorrection`, `PotDismountC2SPayload`, `PhysicsRulesPatchC2SPayload`, `PhysicsRulesS2CPayload`, and `PotEntity` synced data order | `WireCompatibilityTest` (expected byte sequences defined independently of codecs) |
+| Register each `@Mixin` once on the matching side in `potsledge.mixins.json`, and register the config once in `fabric.mod.json` | `MixinRegistrationTest`, `MixinAuditTest` (`knotTest` live application audit) |
+| Preserve physics symmetry, tile-split invariance, box-order invariance, translation, 90° rotation, extreme-parameter finiteness, `Solver` pass caps, and parser/codec fuzz safety | `PhysicsMetamorphicTest`, `SolverTest`, `FuzzInvariantsTest`, `AdversarialPhysicsTest`, `RobustnessTest` |
+| Preserve sync session and queue safety (reject stale generations, drop duplicate resends under high RTT, cap queue at 8) and liveness (recover in finite ticks) | `PacketValidationTest`, `SyncProtocolStateMachineTest` |
+| `demo/climb.txt` reaches the summit both in `StageClimber` and through `PotDrive` + `PacketValidation` | `StageReplayTest` |
+| Recipe replacement, pot placement/mounting/breaking/NBT, hammer strike gimmicks, thin-wall occlusion, `PotDrive` integration, and legacy layout compatibility pass on a live server | `runGameTest`, `verifyProductionServer` |
+| `PotPhysicsState.copy()` copies every field; `fitToPlane` zeroes hammer angular and extension speeds when relocating the head while preserving pot tilt and tilt speed | `PotPhysicsStateTest` |
+| `en_us.json` and `ja_jp.json` match keys and `%s` counts, cover every key referenced in `main` and `client`, and every `AcceptanceTest` / `HammerPhysicsTest` method named in `docs/physics-spec.md` exists | `LangTest` |
+| `demo/stage.txt` keeps start, goal, and turn waypoints unobstructed with solid footing under goal and turns, and every view satisfies `view.y() >= 0` (required by `Stage.functions()`) | `StageTest` |

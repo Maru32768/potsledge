@@ -1,251 +1,250 @@
-# 物理の仕様
+# Physics specification
 
-大壺に入った体と、肩を支点に回って伸び縮みするハンマーを、進行平面の2次元で動かす物理の仕様です。単位はブロックと秒、角度はラジアンです。平面の横軸がu(右が正)、縦軸がv(上が正)です。
+This document specifies the 2D climbing physics for a body seated in an iron pot and a hammer that swings and extends from a shoulder pivot within the active movement plane. Distances are in blocks, time is in seconds, and angles are in radians. Within the movement plane, `u` is the horizontal axis (positive right) and `v` is the vertical axis (positive up).
 
-受け入れの基準は`src/test/java/dev/marulabs/potsledge/physics/AcceptanceTest.java`です。この文書と受け入れテストが食い違うときは、受け入れテストに従います。
+The authoritative acceptance oracle is `src/test/java/dev/marulabs/potsledge/physics/AcceptanceTest.java`. Whenever this document and `AcceptanceTest` disagree, `AcceptanceTest` takes precedence.
 
-この文書の挙動と目標値は、受け入れテストの`MEASURED`(元にしたゲームの計測を再現する値)で確かめます。既定値(`PhysicsParams.DEFAULT`)は遊びやすさに合わせて、マウス感度、地形の摩擦の基準、壺の底の摩擦倍率、ヘッドの摩擦倍率(低速)、食いつく速さの上限、重力、回転の最高速度･追従･力を`MEASURED`と変えてあります。
+Target behaviors and measurements in this document are verified against `AcceptanceTest.MEASURED` (and `RECORDED` at sensitivity `1.926`), which reproduce measurements taken from the reference game. The gameplay defaults (`PhysicsParams.DEFAULT`) adjust mouse sensitivity, base friction, pot grip, slow head grip, grip speed, gravity, and swing speed, response, and force for comfortable play in Minecraft terrain.
 
-## MODの他の部分との約束
+## Contract with the outer mod
 
 ### `HammerPhysics`
 
-- `STEPS = 16`と`STEP_DT = 0.05 / STEPS`(1/320秒)は変えません。クライアントは描画フレームごとに経過時間ぶんの`substep`を呼び、サーバーとの同期は16サブステップ(50ms)単位です。
-- `MAX_POT_SPEED`(120ブロック/秒)は壺の速さの上限です。サーバーの検査(`PacketValidation`)が使うので、壺の速さはこれを超えないようにします。
-- `substep(state, terrain, mouseCountsU, mouseCountsV, params)`は1サブステップ進めます。
-  - `mouseCountsU`･`mouseCountsV`は、そのサブステップに割り当てたマウスの生のカウントです(右と画面の上が正、小数もありえる)。クライアントは1フレームに届いたカウントを、そのフレームで進めるサブステップに等分します。
-  - 感度は`params.mouseSensitivity()`をカウントに掛けて使います。感度を2倍にすることと、カウントを2倍にすることは同じ結果になります。
-  - 戻り値の`Impact`は、そのサブステップの接触の強さで、効果音と水しぶき、ハンマーによるブロック操作に使います。
-    - `speed`はヘッドが地形に当たった速さ(法線方向に近づく速さ)、`scrape`はヘッドが地形の上を滑った速さの最大値です。
-    - `strikeBlock`は`speed`を出した面の箱の`block`、`scrapeBlock`は`scrape`を出した面の箱の`block`です。当たっていない、擦っていないときは0です。
-    - `potSpeed`は、壺と上半身が地形に当たった速さ(法線方向に近づく速さ)の最大値です。地面に置いたままの壺では0に近くなります。
-    - 速さはどれも0以上160以下です。
-  - `terrain`は進行平面で切った地形の箱(`CollisionWorld.Box`)の一覧です。箱ごとに、摩擦係数(`friction`)、ヘッドが食いつく速さ(`gripSpeed`、`params.gripSpeed()`と同じ意味)、ブロックを見分けるための整数(`block`)を持ちます。`block`は物理では使わず、`Impact`に返すだけです。MOD側は、ブロックの状態のID(`Block.getId`)を入れます。
-  - 箱の摩擦係数と食いつく速さは、MOD側(`LevelCollisionAdapter`)がブロックIDの表(`Surface`)から決めます。表に無いブロックは、材質ごとの既定値(`BlockMaterials`)に、`params.stoneFriction()`と`params.gripSpeed()`のそれぞれの既定値に対する比を掛けて使います。材質が分からないブロックでは、`params`の値そのものになります。ただし、表に無く、バニラの滑りやすさ(`Block.getFriction()`)が0.95以上のブロックは、表の`minecraft:ice`の値を使います(表に無ければ摩擦0)。既定の表(`Surface.DEFAULTS`)は、氷、氷塊、青氷の順によく滑ります。
-- `fitToPlane`は、進行平面を回したときにヘッドが地形に埋まっていたら、近くの空いている姿勢へ移すMOD側の処理です。今の実装をそのまま使います。ハンマーの速度を表す状態を`PotPhysicsState`に足したら、`fitToPlane`でもそれを0にします。壺の傾きは変えません。
+- `STEPS = 16` and `STEP_DT = 0.05 / STEPS` (`1/320` s) are fixed. The client runs `substep` across elapsed wall time every render frame, and synchronizes with the server every `16` substeps (`50` ms).
+- `MAX_POT_SPEED` (`120` blocks/s) caps the pot's speed. Server validation (`PacketValidation`) enforces this bound, so the solver keeps pot speed at or below `MAX_POT_SPEED`.
+- `substep(state, terrain, mouseCountsU, mouseCountsV, params)` advances the simulation by one substep.
+  - `mouseCountsU` and `mouseCountsV` are raw mouse counts assigned to this substep (positive right and screen-up; fractional values are allowed). The client divides each frame's accumulated mouse counts evenly across the substeps executed in that frame.
+  - Mouse sensitivity multiplies the raw counts by `params.mouseSensitivity()`. Doubling sensitivity produces the exact same result as doubling raw counts.
+  - The returned `Impact` reports contact speeds for that substep, driving sound effects, water splashes, and hammer-triggered block interactions:
+    - `speed` is the normal closing speed at which the hammer head struck terrain, and `scrape` is the peak tangential sliding speed of the head along terrain.
+    - `strikeBlock` is the `block` ID of the box that produced `speed`, and `scrapeBlock` is the `block` ID of the box that produced `scrape`. Each is `0` when no strike or scrape occurred.
+    - `potSpeed` is the peak normal closing speed at which the pot or torso struck terrain. A pot resting on the ground stays near `0`.
+    - Every speed in `Impact` is clamped to `[0, 160]`.
+  - `terrain` is the list of 2D axis-aligned boxes (`CollisionWorld.Box`) sliced along the movement plane. Each box carries `friction`, `gripSpeed` (same meaning as `params.gripSpeed()`), and an opaque integer `block`. The physics package ignores `block` except to echo it in `Impact`; the mod passes `Block.getId(state)`.
+  - `LevelCollisionAdapter` resolves each box's `friction` and `gripSpeed` from the per-block override table (`Surface`). Unlisted blocks take their material default (`BlockMaterials`) scaled by the ratio of `params.stoneFriction()` and `params.gripSpeed()` to their defaults; unrecognized materials use the slider values directly. As an exception, any unlisted block whose vanilla slipperiness (`Block.getFriction()`) is `0.95` or higher inherits the `minecraft:ice` table entry (or friction `0` if `minecraft:ice` was removed). The built-in table (`Surface.DEFAULTS`) makes ice, packed ice, and blue ice progressively slicker.
+- `fitToPlane` is the outer mod helper that nudges the hammer head to a nearby clear pose if rotating the movement plane embeds the head in terrain. Its placement logic stays unchanged. Any velocity state on the hammer in `PotPhysicsState` is zeroed when `fitToPlane` relocates the head, while the pot's lean angle and lean rate are preserved.
 
 ### `PotPhysicsState`
 
-- `u`･`v`は壺の底の中心の位置、`vu`･`vv`は壺の速度です。
-- 肩は壺の底から`SHOULDER`(1.06)上にあり、ハンマーの支点です。壺が傾くと、肩は横へ`shoulderU()`(`SHOULDER`×sin(`tilt`))だけ動きます。高さは変わりません。
-- `tilt`は壺の傾き(ラジアン、uの正の向きへ倒れるのが正)、`tiltSpeed`はその速さです。`tilt`の大きさは`MAX_TILT`(0.9)以下です。`overhang`と`load`は、前のサブステップで壺の底が何に乗っていたかを表し、同期はしません。
-- `angle`は肩から見たハンマーの向きです。uの正の向きが0で、反時計回りが正、範囲は(-π, π]です。
-- `length`は肩からヘッドの中心までの長さです。可動範囲は`MIN`(0.89)から`MAX`(2.37)です。
-- `omega`はハンマーの角速度、`extensionSpeed`は伸びる速さです。
-- `angle`･`length`･`targetU`･`targetV`は、傾いて動いたあとの肩から測ります。
-- `targetU`･`targetV`は肩から見たカーソルの位置です。`aim`は、カーソルを肩の`CONTROL_CENTER_V`(0.28)下を中心とする半径`CONTROL`(2.8)の円の中に収めます。
-- 物理に必要な状態(カーソルの動きの履歴など)は、フィールドを足して持たせて構いません。定数の値を変えるときは、MOD側の使い道(描画、当たり判定、サーバーの検査)をすべて確かめます。
+- `u` and `v` are the bottom-center coordinates of the pot; `vu` and `vv` are its velocity components.
+- The shoulder sits `SHOULDER` (`1.06`) blocks above the pot base and acts as the hammer pivot. When the pot leans by `tilt`, the shoulder shifts horizontally by `shoulderU()` (`SHOULDER * sin(tilt)`) while keeping the same height.
+- `tilt` is the pot's lean angle in radians (positive leans toward `+u`), and `tiltSpeed` is its angular rate. `|tilt|` never exceeds `MAX_TILT` (`0.9`). `overhang` and `load` record how the pot base was supported on the previous substep and are not synchronized over the network.
+- `angle` is the hammer shaft direction measured from the shifted shoulder (`0` along `+u`, counter-clockwise positive, normalized to `(-pi, pi]`).
+- `length` is the distance from the shoulder to the center of the hammer head, bounded to `[MIN, MAX]` (`0.89` to `2.37`).
+- `omega` is the hammer's angular velocity and `extensionSpeed` is its radial extension rate.
+- `angle`, `length`, `targetU`, and `targetV` are all measured relative to the lean-shifted shoulder.
+- `targetU` and `targetV` are the cursor coordinates relative to the shoulder. `aim` clamps the cursor inside a circle of radius `CONTROL` (`2.8`) centered `CONTROL_CENTER_V` (`0.28`) below the shoulder.
+- Additional internal state (such as smoothed mouse speed history) may live on `PotPhysicsState`. Before changing any geometric constant, audit every consumer across rendering, collision slicing, and server validation.
 
 ### `PhysicsParams`
 
-- `double`だけを並べたレコードです。`get`･`with`･`sanitized`は部品の数によらず動くので、部品を足し、`DEFS`の同じ位置に名前･既定値･下限･上限を足せば使えます。
-- `mouseSensitivity`(既定1.95、0.1〜5)と`stoneFriction`(ブロックIDの表に無いブロックの摩擦の基準)は残します。`stoneFriction`の既定値と範囲は、摩擦の扱いに合わせて決めます。表の値も、`stoneFriction`と`gripSpeed`の範囲に収めます。
-- 部品を変えたら、`PhysicsTuningCatalog`の`SPECS`、langファイル(`ja_jp.json`と`en_us.json`)のラベル(`param.<部品名>`)と説明(`param.<部品名>.tooltip`)、`PhysicsRules`の`SCHEMA_VERSION`も直します。各プレイヤーが自分で決める部品(マウス感度と、物理には使わない`soundVolume`)は、`PhysicsRules.OWN`に入れます。ワールドの設定には入らないので、`SCHEMA_VERSION`はそのままにします。
-- 設定ファイルの版が古くても、`PhysicsRules`は意味の変わっていない部品の値を引き継ぎます。部品の意味を変えたら、`MEANING_SINCE`にその部品と新しい版を書きます。そうすると、それより古い設定ファイルのその部品だけが既定値に戻ります。
+- `PhysicsParams` is a flat record of `double` components. `get`, `with`, and `sanitized` inspect record components reflectively, so adding a parameter only requires adding the component and a matching `Def(name, standard, min, max)` entry at the same index in `DEFS`.
+- Keep `mouseSensitivity` (default `1.95`, range `0.1` to `5`) and `stoneFriction` (base terrain friction for unlisted blocks). Every `Surface` entry is sanitized to the bounds of `stoneFriction` and `gripSpeed`.
+- When adding or modifying a parameter, update `PhysicsTuningCatalog.SPECS`, its label (`param.<name>`) and tooltip (`param.<name>.tooltip`) in both `en_us.json` and `ja_jp.json`, and `PhysicsRules.SCHEMA_VERSION`. Personal client-only parameters (`mouseSensitivity` and non-physics `soundVolume`) belong in `PhysicsRules.OWN`; because they are excluded from world rules, changing them does not bump `SCHEMA_VERSION`.
+- `PhysicsRules` carries forward unchanged parameters from older config files. Whenever an existing shared parameter's physical meaning changes, record its name and the new `SCHEMA_VERSION` in `MEANING_SINCE` so files older than that version reset only that parameter to its default.
 
-## 当たり判定
+## Collision geometry and friction
 
-- 地形に当たるのは、壺、壺の上の上半身、ハンマーのヘッドの3つだけです。柄は地形をすり抜けます。
-- 壺は幅`WIDTH`(0.75)、高さ`HEIGHT`(0.85)の箱です。上半身は幅`TORSO_WIDTH`(0.51)で、壺の上端から`TORSO_TOP`(1.61)までの箱です。ヘッドは中心から上下左右に`HEAD`(0.14)の正方形です。
-- どれも地形に入り込みません。速く動いていても、サブステップの間に地形をすり抜けません。
-- 壺の底は地形との摩擦があり、壺の側面と上半身には摩擦がありません。
-- バニラのレバーは、台座と45°傾いた棒を大壺の物理用の地形に含めます。棒はモデルの支点から先端までの形を細かい箱で近似します。壁ではOFFで上向き、ONで下向きです。床･天井では設置方向とON/OFFに応じて傾く向きが変わります。空の壺も落下中に台座や棒に載ります。通常のプレイヤーの当たり判定は変わりません。
-- 壁･床･天井のボタンは、バニラの選択用の形を大壺の物理に使います。取り付け面からの厚さは通常2/16ブロック、押されている間は1/16ブロックです。床のボタンに載った壺は、空でも搭乗中でもボタンの上下に合わせて動きます。通常のプレイヤーは引き続き通り抜けられます。
-- ヘッドの摩擦はとても強く、ヘッドを壁や床に押し付けると滑らずに止まります。ぶら下がりや段差の引っ掛けはこの摩擦で成り立ちます。壺の底とヘッドの摩擦は、どちらも当たった箱の`friction`に比例します。壺の底の摩擦は`friction`の`potGrip`倍で、ヘッドの倍率(次の`headGrip`と`headSlip`)とは別に変えられます。氷の上ではヘッドも壺も滑ります。
-- ヘッドが面に沿って速く動きながら当たると、摩擦は弱まります。その速さが箱の`gripSpeed`以下なら`headGrip`倍、2倍以上なら`headSlip`倍の摩擦で、その間は速さに比例して変わります。同じ高さに並んだ箱の境目では、箱ごとにこの実効の摩擦を出してから、大きいほうを使います。
-- ヘッドの着地は跳ね返りません。
+- Only three shapes collide with terrain: the pot, the rider's torso above the pot, and the hammer head. The hammer shaft passes freely through terrain.
+- The pot is an axis-aligned box of width `WIDTH` (`0.75`) and height `HEIGHT` (`0.85`). The torso is an axis-aligned box of width `TORSO_WIDTH` (`0.51`) extending from the top of the pot up to `TORSO_TOP` (`1.61`). The hammer head is a square of half-extent `HEAD` (`0.14`) around the head center.
+- None of the three shapes penetrate terrain or tunnel through thin blocks at high speed between substeps.
+- Only the bottom face of the pot experiences terrain friction; the pot's side walls and the torso are frictionless.
+- Vanilla levers contribute both their mounting base and their `45°` tilted handle to pot and hammer collision. The handle from pivot to tip is approximated by fine stair-stepped boxes: wall levers point up when `OFF` and down when `ON`, while floor and ceiling levers tilt according to facing and power state. Empty pots also come to rest on lever bases and handles while falling. Normal player collision is unchanged.
+- Wall, floor, and ceiling buttons contribute their vanilla selection box to pot and hammer collision (`2/16` block thick unpressed, `1/16` block while pressed). An empty or ridden pot resting on a floor button moves vertically with the button as it depresses and pops back up. Normal players walk through buttons as in vanilla.
+- Hammer head friction is strong enough that pressing the head against a wall or floor holds without slipping, enabling dead-hangs and ledge hooks. Both pot-bottom friction and head friction scale proportionally with the contacted box's `friction`. Pot-bottom friction equals `friction * potGrip`, tuned independently from the head multipliers (`headGrip` and `headSlip`). On ice, both the head and the pot slide.
+- Striking a face while moving tangentially along it reduces head friction. Tangential speeds up to the box's `gripSpeed` use `headGrip`; speeds at or above `2 * gripSpeed` use `headSlip`; speeds in between interpolate linearly. Across flush coplanar adjacent boxes, effective friction is evaluated per box before taking the maximum.
+- Hammer head impacts have zero restitution (no bounce).
 
-## 体とハンマーの動き
+## Body and hammer motion
 
-- 重力は約24ブロック/秒²です。空気抵抗はわずか(速さが1秒に約2割減る程度)です。
-- 体(壺と上半身)は重く、ハンマーは軽いです(質量比はおよそ7:1)。ハンマーの質量はヘッド寄りに偏っています。体の傾きは、位置と速度の計算から切り離して扱います(｢壺の傾き｣)。
-- ハンマーは、力に上限のある2つのモーターで動きます。
-  - 回転: ハンマーをカーソルの方向へ回します。角度のずれが大きいほど速く回り、最大で約880°/秒です。ずれが約0.5ラジアンより小さい間は、ずれの2乗に比例する速さで回り、振動せずに収まります。カーソルが肩のごく近くにあるときは回しません。
-  - 伸縮: ヘッドをカーソルまでの距離へ近づけます。速さは長さの差の2乗に比例し(差が1ブロックで約13ブロック/秒)、最大で約40ブロック/秒です。伸びるのは、柄がカーソルの方向をほぼ向いてからです(向きのずれが30°で約3割、45°で1割未満の速さ)。縮むほうは、向きがずれていても動きます。
-- ヘッドが地形に当たっているとき、モーターの力は反作用として体を動かします。登る操作(跳ぶ、持ち上げる、引っ掛けて登る)はすべてこれで成り立ちます。
-- 壺が床に着いていて上昇していないか、壺の底に荷重がかかっているときにヘッドが壁を押すと、回転･伸縮の各モーターの力は体の質量×(目標速度−実際の速度)÷0.075秒になり、通常の上限で抑えられます。回転の速度はヘッドの位置での接線方向の速さです。床の摩擦で反作用を支えられる間は、壺は動き出しません。受け入れテストの`aGentleWallPushSlidesThePotOnlyOnSlipperyGround`で床と壁の角を含む高さごとの石と氷の違いを、`aStrongWallPushOvercomesFloorFriction`で強く押すと石でも滑ることを確かめます。
-- 接地中に壁を真横に押すときは、カーソルとヘッドの横のずれから、伸縮と同じ式で横向きの目標速度を決めます。柄が斜めでもヘッドの高さを保てるように、両モーターがハンマーの重さを支え、残りの力で壁を押します。同じ姿勢から同じ強さで押すと、石･氷･氷塊･青氷のどの壁でも、壺が滑る距離は足元の摩擦で決まります。押している間の距離を`aHorizontalPushSlidesThePotAccordingToTheFloorAcrossWallMaterials`で、壁を離れてから止まるまでを含む距離を`aFastSidewaysPushCoastsTheSameDistanceAfterLeavingTheWall`で確かめます。
-- 壁に沿って上下に動かすほど、通常の回転･伸縮に近づきます。ヘッドが壁に食いつくか、壁に沿って滑るかは壁の摩擦で決まります(`theHeadSlidesUpAnIcyWallButGripsAStoneWall`)。
-- 斜めに壁を押して、ヘッドが壁に食いついてから壺の底に荷重がかかる場合も、床の摩擦が働きます(`theFloorStillGripsWhenTheHeadBracesDiagonallyAgainstAWall`)。
-- 地形に触れていない間は、ハンマーをどう振っても体とハンマー全体の重心は放物線から外れません。空中でハンマーを振って進むことはできません。
-- モーターを止めた状態や、モーターが目標速度0で止めにかかっている状態で、力学的エネルギーは増えません。
-- 伸縮が可動範囲の端に達したら、その長さで止まります(行き過ぎたり跳ね返ったりしません)。
-- いちばん縮めたハンマーを真下へ向けても、ヘッドは壺の立っている床に届きません。壺の下を左右に振っても壺は浮きません。
+- Gravity is roughly `24` blocks/s² (`22` in gameplay defaults, `24` in `MEASURED`). Air drag is light (losing roughly `20%` of speed per second).
+- The body (pot and torso) is heavy relative to the hammer (mass ratio roughly `7:1`), and the hammer's mass is biased toward the head (`hammerBalance`). Body lean is decoupled from translational position and velocity integration (see [Pot lean](#pot-lean)).
+- Two force-limited motors drive the hammer:
+  - **Swing motor.** Rotates the hammer toward the cursor direction. Target angular speed grows with angle error up to roughly `880°/s` (in `MEASURED`), tapering quadratically below `swingSoft` (about `0.5` rad) so the shaft settles without oscillation. When the cursor sits close to the shoulder, swing stops.
+  - **Extension motor.** Drives head distance toward cursor distance. Target radial speed grows with the square of the length error (roughly `13` blocks/s at a `1`-block error) up to `extendSpeed` (`40` blocks/s). Outward extension is gated by angular alignment (dropping to roughly `30%` at `30°` misalignment and under `10%` at `45°`), whereas retraction runs even when misaligned.
+- When the hammer head braces against terrain, motor forces react back onto the body, producing every climbing maneuver (jumps, hoists, and ledge pulls).
+- Whenever the pot rests on a floor without rising or carries positive bottom `load` while the head pushes a wall, each motor's reaction force is governed by `bodyMass * (targetSpeed - actualSpeed) / 0.075 s`, capped by the normal motor force limits (using tangential head speed for swing). As long as floor friction can resist the horizontal reaction, the pot stays put. `AcceptanceTest.aGentleWallPushSlidesThePotOnlyOnSlipperyGround` verifies the difference between stone and ice across wall-contact heights (including the floor-wall corner), and `AcceptanceTest.aStrongWallPushOvercomesFloorFriction` verifies that a hard push overcomes stone friction.
+- Pushing horizontally into a wall while grounded computes horizontal target speed from the horizontal cursor-to-head offset using the extension curve. Both motors cooperate to support the hammer's weight so an angled shaft keeps head height steady while directing remaining force into the wall. From the same pose and push strength, slide distance depends on floor friction regardless of whether the wall is stone, ice, packed ice, or blue ice: `AcceptanceTest.aHorizontalPushSlidesThePotAccordingToTheFloorAcrossWallMaterials` checks distance during the push, and `AcceptanceTest.aFastSidewaysPushCoastsTheSameDistanceAfterLeavingTheWall` checks total distance until coming to rest after leaving the wall.
+- Directing the stroke vertically along a wall blends smoothly back to normal swing and extension, where the wall's own friction decides whether the head bites or slips (`AcceptanceTest.theHeadSlidesUpAnIcyWallButGripsAStoneWall`).
+- Floor friction also engages when a diagonal push bites into a wall first and loads the pot base afterward (`AcceptanceTest.theFloorStillGripsWhenTheHeadBracesDiagonallyAgainstAWall`).
+- In free flight with no terrain contact, swinging or extending the hammer never deflects the combined center of mass off its parabolic trajectory; pumping the hammer midair cannot propel the player.
+- With motor forces set to zero (`swingForce = 0`, `extendForce = 0`) or braking toward zero target speed, total mechanical energy does not increase.
+- Reaching `MIN` or `MAX` extension stops cleanly without overshoot or bounce.
+- At minimum length (`MIN`) aimed straight down, the hammer head does not reach the floor beneath a standing pot; sweeping beneath the pot on flat ground does not lift it.
 
-## 壺の傾き
+## Pot lean
 
-壺、上半身、肩は、壺の底の中央を軸に、1つの剛体として進行平面の中で傾きます。地形に当たる形は傾けず、まっすぐな箱のままです。
+The pot, torso, and shoulder pivot tilt together as a single visual rigid body around the bottom center of the pot within the movement plane. Terrain collision boxes remain upright and unrotated.
 
-- 傾きは、臨界減衰のばねで目標の角度へ寄ります。行き過ぎも揺れ戻しもありません。サブステップごとに厳密解で進めるので、フレームレートによりません。
-- ばねの強さは2つの和です。1つは壺の底に掛かる荷重によるもので、荷重×`tiltRock`を体の慣性(体の質量×回転半径0.29の2乗)で割った値です。もう1つは`tiltRighting`の2乗で、荷重が無くても働きます。
-- 目標の角度は、荷重×(はみ出し−`tiltRock`×坂の角度)を体の慣性で割り、ばねの強さで割った値です。
-  - 荷重は、前のサブステップで床が壺の底を押し上げた力です。立っているときの重さ(体とハンマーの質量×重力)を上限にします。着地の衝撃で傾きが行き過ぎないようにするためです。
-  - はみ出しは、壺の底の中央が、底を支えている面の端からどれだけ外にあるかです(uの正の向きが正)。中央の両側に面があるときと、中央の真下に面があるときは0です。
-  - 坂の角度は、底を支える面がuの正の向きへ上がる角度です。地形は軸に沿った箱だけなので、今は常に0です。斜めの面を足すときは、この角度を`HammerPhysics.lean`に渡します。
-- 既定値(`tiltRock`が0.5、`tiltRighting`が7.5)では、壺の底の中央がブロックの端から幅の4分の1(0.19ブロック)はみ出すと、約16°で止まります。約23°の坂では、下側へ約17°です。
-- 壺が浮いているときと、ハンマーで壺を持ち上げて床に荷重が掛かっていないときは、`tiltRighting`だけでまっすぐへ戻ります。
-- ハンマーの力と重さは、傾きに影響しません。空中でハンマーを振っても、傾きは変わりません。
-- 傾きが変わる間、ヘッドはワールドの同じ場所と同じ速度を保ち、肩だけが柄の下で動きます。柄が可動範囲を出るときだけ、ヘッドは横へついていきます(高さは変えません)。ついていく先にブロックがあるときは、そのサブステップの傾きを止めます。ヘッドが動かない間は、壁に触れていても傾きを止めません。傾きはハンマーの重さを持ち上げないので、力学的エネルギーを増やしません。
-- カーソルは肩から測るので、傾きでヘッドが肩に対して動いた分だけ、｢マウスとカーソル｣の割合でその場に残します。
-- 傾きが`MAX_TILT`に達したら、そこで止まります(外向きの速さは0)。
-- 進行平面を回すと、傾きは速度と同じように新しい平面の向きの成分だけが残ります(90°回すと0)。クライアントは、キーを押し続ける回転をサブステップごとに当てます。フレームごとに当てると、残る量がフレームレートで変わるためです。
+- Lean tracks its target angle through an analytical critically damped spring update per substep, giving zero overshoot, zero oscillation, and exact frame-rate independence.
+- Total spring stiffness is the sum of two terms: a load-driven term `(load * tiltRock) / bodyInertia` (where `bodyInertia = bodyMass * 0.29²`) and a constant righting term `tiltRighting²` that acts even when airborne.
+- Target lean angle equals `(load * (overhang - tiltRock * slopeAngle) / bodyInertia) / stiffness`:
+  - `load` is the upward normal impulse per unit time supported by the floor on the previous substep, capped at standing weight `(bodyMass + 1) * gravity` so landing spikes do not over-tilt the pot.
+  - `overhang` is the signed horizontal distance from the supporting surface edge to the pot's bottom center (positive when overhanging toward `+u`), or `0` when supported directly under center or on both sides of center.
+  - `slopeAngle` is the angle at which the supporting surface rises toward `+u`. Axis-aligned box terrain always passes `0`; sloped terrain support passes its angle to `HammerPhysics.lean`.
+- At default tuning (`tiltRock = 0.5`, `tiltRighting = 7.5`), overhanging a block edge by a quarter of the pot's width (`0.19` blocks) settles near `16°`, and standing on a `23°` slope leans roughly `17°` downhill.
+- While airborne or hoisted off the floor by the hammer (`load == 0`), `tiltRighting` brings the pot back upright on its own.
+- Hammer motor forces and hammer weight do not torque the pot; swinging midair does not tilt it.
+- While `tilt` changes, the hammer head keeps its world position and velocity while the shoulder shifts underneath the shaft. Only when that shift would push shaft length outside `[MIN, MAX]` does the head move horizontally with the shoulder (keeping its height); if terrain blocks that horizontal head shift, lean halts for that substep. Touching a wall without requiring head shift does not block lean. Because leaning never lifts the hammer's mass, it adds no mechanical energy.
+- Because cursor coordinates are shoulder-relative, any relative head shift caused by leaning leaves the cursor anchored in world space in proportion to the active cursor pinning factor (see [Mouse and cursor](#mouse-and-cursor)).
+- Lean clamps at `MAX_TILT`, zeroing outward angular rate.
+- Rotating the movement plane projects `tilt` and `tiltSpeed` onto the new plane direction just like translational velocity (dropping to `0` on a `90°` turn). Continuous `A`/`D` rotation applies per substep so the remaining lean is frame-rate independent.
 
-### 傾きの目標値
+### Lean target measurements
 
-元にしたゲームの画面を録画して測った値です。
+Measured from video recordings of the reference game:
 
-| 状況 | 観測した動き |
-|---|---|
-| 岩の角に乗る | 0.1〜0.3秒で13〜19°傾き、揺れ戻さずに止まる |
-| 約23°の斜面に立つ | 下側へ16〜18°傾いたまま3秒以上止まり、滑らない |
-| 空中でハンマーを振る | 傾きの変化は2°以内 |
-| 傾いたまま宙に浮く | 0.25秒は傾いたままで、0.5〜0.6秒でほぼまっすぐに戻る |
-| ハンマーで壺を持ち上げて支える | まっすぐ |
+| Scenario | Observed motion |
+| --- | --- |
+| Perched on a rock edge | Leans `13°` to `19°` within `0.1` to `0.3` s and stops without rocking back |
+| Standing on a ~`23°` slope | Holds `16°` to `18°` downhill for over `3` s without sliding |
+| Swinging the hammer midair | Lean changes by at most `2°` |
+| Becoming airborne while leaning | Holds lean for ~`0.25` s, returning nearly upright by `0.5` to `0.6` s |
+| Hoisted and supported solely by the hammer | Upright |
 
-受け入れテストの`potLeansOverTheEndOfABlockAndStaysThere`･`landingOnTheEndOfABlockDoesNotRockThePot`が角の行を、`swingingTheHammerInTheAirDoesNotTiltThePot`が空中で振る行を、`leaningPotStraightensOnceItIsInTheAir`が宙に浮く行を確かめます。`potStandsUprightOnFlatGroundWhateverTheHammerDoes`は、平らな床では何をしても傾きが0のままであることを確かめます。斜面の行は、`HammerPhysicsTest`の`aSlopeUnderThePotLeansItDownhill`が、坂の角度を直に渡して確かめます。持ち上げて支える行は、テストでは確かめません。
+`AcceptanceTest.potLeansOverTheEndOfABlockAndStaysThere` and `AcceptanceTest.landingOnTheEndOfABlockDoesNotRockThePot` verify the edge row, `AcceptanceTest.swingingTheHammerInTheAirDoesNotTiltThePot` verifies midair swings, `AcceptanceTest.leaningPotStraightensOnceItIsInTheAir` verifies airborne recovery, and `AcceptanceTest.potStandsUprightOnFlatGroundWhateverTheHammerDoes` verifies zero lean on flat ground. `HammerPhysicsTest.aSlopeUnderThePotLeansItDownhill` verifies the slope row by passing `slopeAngle` directly. The hammer-supported upright row is not separately asserted.
 
-### 傾きの同期と描画
+### Lean synchronization, block strikes, and rendering
 
-- 同期のパケットは`state`･`state_effects`･`state_tilt`･`state_strike`の4つのIDがあり、後のものほど項目が多くなります。クライアントは、サーバーが登録しているうちでいちばん新しいものを送ります。`state_tilt`以降は傾きを運び、`PacketValidation`は傾きが有限で`MAX_TILT`以下であることを確かめます。
-- `state_strike`では、16サブステップのうち最も強い打撃が`PotEntity.STRIKE`以上なら、その瞬間のヘッドの中心座標、平面の向き、サブステップ番号も送ります。サーバーは打撃時の肩と搭乗者の視点の位置を補間し、操作できる距離にあること、進行平面上でヘッドがブロックに触れていること、肩からヘッドまでに遮蔽物がないことを確かめます。同じ面に複数のブロックが並ぶときは、その面でヘッドに最も近いブロックを操作します。
-- ボタンはヘッドが正面を直接叩いたときだけ押されます。側面や取り付け先のブロックへの打撃、壺の着地では作動しません。押されている間に再び叩いても信号の時間は延びません。
-- レバーは壁では上下、床･天井では設置方向に応じて東西か南北に動きます。打撃でON/OFFが切り替わるのは、ヘッドが棒に当たり、当たった面の向きが棒の倒れている向きと一致するときだけです。例えば東に倒れた棒は、東から叩くと西に倒れます。台座や棒のほかの面にヘッドが当たっても、信号は変わらず、待ち時間も発生しません。打撃と踏み切りのどちらで切り替わっても、同じ位置では5tickの間、次の切り替えを受け付けません。
-- 壁の上向きの棒から勢いよく踏み切ったときも、棒が下がります。ヘッドを足元に置いてから押すと打撃速度が出ないため、踏み切りはサーバーが受理した壺の移動から判定します。上昇開始時に壺の底が棒に載っていて、最初の4tick(0.2秒)以内に1tickで0.25ブロック以上上がるのが条件です。各tickの水平移動は上昇量の半分に0.01ブロックを足した距離まで許します。
-- サーバーは、受け取った傾きを大壺のエンティティのピッチ(度)に入れます。ほかのクライアントはそれを読んで描きます。降りたときと、セーブから読み込んだときは0に戻します。
-- バニラはピッチを1/256回転(約1.4°)刻みに切り捨てて送ります。サーバーは傾きをこの刻みへ四捨五入してから入れるので(`PacketValidation.pitchOf`)、約0.7°より小さい傾きは0として届きます。読む側は`MAX_TILT`の範囲に収めます(`PacketValidation.tiltOf`)。
-- 補正(`PotCorrection`)は傾きを運びません。補正を受けたクライアントは傾きを0からやり直します。
-- サーバーの当たりの検査(`PotEntity.bodyBlocked`)は、傾けない箱で行います。
-- 描画は、大壺のモデル、中のプレイヤー(頭、体、足)、ハンマーの支点を同じ角度で傾けます。プレイヤーは壺の底の中央を軸に回し、ハンマーの支点は`shoulderU()`だけ横へ動かします。腕は、付け根だけを体と一緒に動かし、向きは柄に合わせたままにします。
-- 搭乗中は、プレイヤーの顔がハンマーヘッドを追います。傾いた姿勢での目の位置と、描画時のヘッドの位置から顔の向きを決めます。ヘッドが真上や真下を通るときは、正面を経て滑らかに振り向きます。
-- カメラと十字は、傾いて動いたあとの肩を基準にします。
+- State sync packets use four progressive payload IDs: `state`, `state_effects`, `state_tilt`, and `state_strike`. The client sends the newest layout registered by the server. Layouts from `state_tilt` onward carry `tilt`, which `PacketValidation` checks to be finite and within `MAX_TILT`.
+- In `state_strike`, if the strongest hammer hit across the `16` substeps meets or exceeds `PotEntity.STRIKE`, the packet includes the head center position, plane yaw, and substep index (`1..16`) of that blow. The server interpolates the shoulder and rider eye positions at that substep and verifies interaction range, plane contact with the target block, and an unobstructed collider ray from shoulder to head center. When multiple coplanar blocks share the struck face, the server activates the block closest to the head.
+- Buttons activate only on a direct strike against their front outward face; side hits, hits on the supporting block, and pot landings do nothing, and hitting an already powered button does not extend its pulse.
+- Levers flip vertically on walls and along the configured cardinal axis on floors and ceilings. A strike toggles a lever only when the head hits a handle box on the face matching the handle's current lean direction (for example, an east-leaning handle struck from the east flips west). Hits to the base or other handle faces neither toggle the lever nor start a cooldown. Any flip, whether by strike or by takeoff, schedules a `5`-tick lockout at that position.
+- Pushing off briskly from an upward-pointing wall lever handle also flips it down. Because a pre-planted hammer head pushes off with near-zero impact speed, the server detects takeoff from accepted pot motion: the pot base must start on the raised handle and rise by at least `0.25` blocks in a single tick within the first `4` rising ticks (`0.2` s), keeping horizontal travel per tick within `0.01 + 0.5 * rise`.
+- The server stores accepted `tilt` in the pot entity's vanilla pitch (`xRot`, in degrees) so remote clients render it without breaking wire compatibility. Dismounting or loading from disk resets pitch to `0`.
+- Vanilla quantizes entity pitch to `1/256` of a turn (~`1.4°`). The server rounds `tilt` to the nearest step (`PacketValidation.pitchOf`), so leans smaller than ~`0.7°` arrive as `0`; readers clamp decoded lean to `MAX_TILT` (`PacketValidation.tiltOf`).
+- `PotCorrection` payloads omit `tilt`; a corrected client restarts lean from `0`.
+- Server body-collision checks (`PotEntity.bodyBlocked`) use the upright unrotated box.
+- Rendering tilts the pot model, seated player (head, torso, legs), and hammer pivot by the same angle around the pot's bottom center, shifting the pivot sideways by `shoulderU()`. The rider's arms move their shoulder sockets with the tilted torso while keeping their aim aligned with the hammer shaft.
+- While mounted, the rider's head turns to look at the hammer head from the tilted eye position, passing smoothly through straight-ahead when the hammer crosses directly overhead or underfoot.
+- Both the trailing camera target and HUD crosshair projection reference the lean-shifted shoulder.
 
-## マウスとカーソル
+## Mouse and cursor
 
-- 体が動いた分のうち、カーソルがその場に残る割合は、マウスを止めている間が`cursorPin`、動かしている間が`cursorPinMoving`です(どちらも既定1、0〜1)。1ならカーソルはワールドに固定され、体が動いても体と一緒には動きません。0なら、カーソルは肩から見た位置を保ったまま体と一緒に動きます。
-- 2つの割合は、ならしたマウスの速さ(感度を掛けた値)で切り替わります。0では`cursorPin`、1000カウント/秒以上では`cursorPinMoving`で、その間は速さに比例して混ざります。
-- マウスを動かすと、カーソルがその向きへ動きます。ゆっくり動かす間は、動く量がカウントに比例します(感度を掛けた1000カウントで約1.2ブロック)。速く動かすほど同じカウントでも大きく動き、感度を掛けた速さが約15500カウント/秒以上なら、1000カウントで約10ブロック動きます。その間の増え方は、速さの2.5乗に比例します。向きによる違いはありません。
-- マウスの速さは、0.03秒ほどの短いフリックでも速いと分かる程度に、短い時間でならして測ります。
-- カーソルは、ヘッドの近くにある間、ヘッドの位置へ戻っていきます(ヘッドとの差は約0.1秒で半分になる)。このため、ゆっくり動かすとカーソルはヘッドの少し先までしか進まず、マウスを止めるとハンマーはその場に留まります。ヘッドから1ブロック以上離れたカーソルはほとんど戻らず、遠くへ飛ばしたカーソルは、ヘッドが近づくまでその場に留まります。
-- 同じカウントでも、速く押し出したほうが高く跳びます。
+- As the body moves, the fraction of body displacement that the cursor ignores (staying behind in world space) is `cursorPin` while the mouse is idle and `cursorPinMoving` while moving (both default to `1`, range `0` to `1`). At `1`, the cursor stays pinned to the world; at `0`, it rides along with the shoulder.
+- Smoothed sensitivity-scaled mouse speed blends linearly between `cursorPin` at `0` counts/s and `cursorPinMoving` at `1,000` counts/s or above.
+- Moving the mouse advances the cursor along the input vector. At low mouse speed, cursor travel is linear in counts (about `1.2` blocks per `1,000` sensitivity-scaled counts). Faster flicks amplify travel per count with `speed^2.5`, reaching about `10` blocks per `1,000` scaled counts at `15,500` counts/s and above, isotropically in all directions.
+- Mouse speed smoothing uses a short enough time window that a `0.03` s flick registers as fast.
+- While the cursor is close to the hammer head, it drifts back toward the head (halving the gap in roughly `0.1` s). Slow mouse motion therefore leads the head only slightly and stops the hammer as soon as the mouse stops, whereas a cursor flung more than `1` block past the head experiences almost no return pull until the head catches up.
+- For the same total mouse counts, a faster downward push jumps higher than a slow push.
 
-### 手触りの目標値
+### Feel target measurements
 
-元にしたゲームを、マウスの生入力を注入して画面を録画して測った値です。感度1.926、マウスの生のカウントで測りました。この節と次の2つの節の入力は、どれも書いた時間に等速で送ります。この節の時間は入力の開始からで、画面表示の遅れ(約50〜80ms)を含みます。
+Measured from the reference game by injecting raw mouse counts at sensitivity `1.926` and recording video. All strokes in this section and the next two feed counts at constant speed over the stated duration. Timings in this first table are measured from stroke start and include roughly `50` to `80` ms of display latency:
 
-| 入力 | 開始時の姿勢 | 観測した動き |
-|---|---|---|
-| 上へ700カウントを0.35秒 | ヘッドを右下の床に置いた状態(約-45°、長さは最大の約6割) | 0.1秒ほどで動き始め、0.4秒で右斜め上(約+30°)、長さは最大の約8割で止まる |
-| 左へ900カウントを0.12秒 | 右斜め上(約+35°、長さは最大の約8割) | 頭上を回って0.15秒で真上、0.3秒で左の水平、0.35秒で最大まで伸びる |
-| 右へ900カウントを0.12秒 | 左の水平、最大まで伸ばした状態 | 縮みながら壺の下を回り、0.3秒で右の水平、0.45秒で最大まで伸びる |
-| 左へ900カウントを0.6秒 | 右の水平、最大まで伸ばした状態 | 反対側へは回らない。右に残ったまま長さが最大の約8割まで縮み、角度が数度上がる |
-| 右へ900カウントを0.6秒 | 右の水平、少し縮めた状態 | 右のまま0.7秒ほどで最大まで伸びる |
+| Input | Starting pose | Observed motion |
+| --- | --- | --- |
+| `700` counts up over `0.35` s | Head resting on floor to bottom-right (~`-45°`, ~`60%` of max length) | Begins moving around `0.1` s; stops upper-right (~`+30°`) at ~`80%` max length by `0.4` s |
+| `900` counts left over `0.12` s | Upper-right (~`+35°`, ~`80%` max length) | Swings overhead: straight up at `0.15` s, horizontal left at `0.3` s, fully extended by `0.35` s |
+| `900` counts right over `0.12` s | Horizontal left, fully extended | Retracts to sweep under the pot: horizontal right at `0.3` s, fully extended by `0.45` s |
+| `900` counts left over `0.6` s | Horizontal right, fully extended | Does not swing across; stays on the right, retracting to ~`80%` max length and rising a few degrees |
+| `900` counts right over `0.6` s | Horizontal right, slightly retracted | Stays on the right and reaches full extension in ~`0.7` s |
 
-受け入れテストの`quickSidewaysFlickExtendsTheHammerOnTheFarSide`･`slowSidewaysStrokeDoesNotSwingAcross`･`raisingTheMouseLiftsARestingHammer`が、この表の一部を確かめます。
+`AcceptanceTest.quickSidewaysFlickExtendsTheHammerOnTheFarSide`, `AcceptanceTest.slowSidewaysStrokeDoesNotSwingAcross`, and `AcceptanceTest.raisingTheMouseLiftsARestingHammer` verify key behaviors from this table.
 
-### 空中のストロークの目標値
+### Air-stroke target measurements
 
-壺を平らな床に置き、ハンマーを右斜め上(45°、長さ1.62)に浮かせて止めた状態から始めます。回転は柄と直角(反時計回り)の向き、伸びは柄の向きへ送ります。ヘッドの移動量は入力が終わって1秒後の値、半分に達する時間は入力の開始からヘッドが移動量の半分まで進む時間で、画面表示の遅れ0.05秒を引いてあります。次の表は各条件1〜7回の計測の中央値で、許容幅は追跡の誤差から移動量±0.08ブロック、時間±0.03秒です。
+Starting with the pot resting on a flat floor and the hammer held stationary upper-right (`45°`, length `1.62`), swing inputs run perpendicular to the shaft (counter-clockwise) and extension inputs run outward along the shaft. Head travel is measured `1` s after input ends; half-travel time is the elapsed time from input start to half of total travel minus `0.05` s of display latency. Values below are medians across `1` to `7` trials with tracking tolerances of `±0.08` blocks and `±0.03` s:
 
-| 向き | 入力 | ヘッドの移動量(ブロック) | 半分に達する時間(秒) |
-|---|---|---|---|
-| 回転 | 160カウントを0.08秒 | 0.21 | 0.068 |
-| 回転 | 200カウントを0.1秒 | 0.28 | 0.088 |
-| 回転 | 240カウントを0.12秒 | 0.36 | 0.096 |
-| 回転 | 400カウントを0.2秒 | 0.66 | 0.132 |
-| 回転 | 400カウントを0.8秒 | 0.38 | 0.472 |
-| 回転 | 800カウントを0.4秒 | 1.38 | 0.244 |
-| 伸び | 200カウントを0.2秒 | 0.10 | 0.180 |
-| 伸び | 400カウントを0.4秒 | 0.27 | 0.312 |
+| Direction | Input | Head travel (blocks) | Half-travel time (s) |
+| --- | --- | --- | --- |
+| Swing | `160` counts over `0.08` s | `0.21` | `0.068` |
+| Swing | `200` counts over `0.1` s | `0.28` | `0.088` |
+| Swing | `240` counts over `0.12` s | `0.36` | `0.096` |
+| Swing | `400` counts over `0.2` s | `0.66` | `0.132` |
+| Swing | `400` counts over `0.8` s | `0.38` | `0.472` |
+| Swing | `800` counts over `0.4` s | `1.38` | `0.244` |
+| Extend | `200` counts over `0.2` s | `0.10` | `0.180` |
+| Extend | `400` counts over `0.4` s | `0.27` | `0.312` |
 
-速いストロークは、同じ入力でも回ごとの差が大きくなります。括弧は繰り返した回の幅です。
+Fast flicks show wider run-to-run variance in the reference game (parentheses show observed range across trials):
 
-| 向き | 入力 | ヘッドの移動量(ブロック) |
-|---|---|---|
-| 回転 | 200カウントを0.05秒 | 0.44(0.40〜0.49、6回) |
-| 回転 | 400カウントを0.1秒 | 1.27(1.13〜1.42、7回) |
-| 回転 | 160カウントを0.02秒 | 0.9(0.65〜1.65、7回) |
-| 回転 | 240カウントを0.03秒 | 1.86(1.32〜2.05、8回)。カーソルは届く範囲の端に達する |
-| 回転 | 400カウントを0.05秒 | 2.32(1回)。カーソルは届く範囲の端に達する |
+| Direction | Input | Head travel (blocks) |
+| --- | --- | --- |
+| Swing | `200` counts over `0.05` s | `0.44` (`0.40` to `0.49`, `6` trials) |
+| Swing | `400` counts over `0.1` s | `1.27` (`1.13` to `1.42`, `7` trials) |
+| Swing | `160` counts over `0.02` s | `0.9` (`0.65` to `1.65`, `7` trials) |
+| Swing | `240` counts over `0.03` s | `1.86` (`1.32` to `2.05`, `8` trials); cursor reaches control boundary |
+| Swing | `400` counts over `0.05` s | `2.32` (`1` trial); cursor reaches control boundary |
 
-- 同じ入力を左、下、斜めへ送っても、カーソルの動く量は変わりません。
-- ハンマーを左のほぼ水平(178°)に伸ばした状態から右へ900カウントを0.12秒で送ると、縮みながら頭上を回ります。画面表示の遅れを引いた時間で、0.25秒に右の約13°まで来ても長さは1.05のままで、そこから0.1秒で2.1〜2.3まで伸び、0.45秒で2.21〜2.37になります(2回)。この間、壺は横に0.14ブロック、上に0.04ブロックしか動きません。
-- 回転の最高速度は、800カウントを0.05秒で送ったときの約15.5ラジアン/秒です(フレーム間の角度の誤差から±1.5)。
-- カーソルの届く範囲は、肩の0.28下を中心とする半径2.66〜2.79の円です(3000カウントをいろいろな向きへ送った終点)。円の端に当たったカーソルは、円に沿って滑ります。
-- ハンマーの長さは、いちばん縮めて0.87〜0.89、いちばん伸ばして2.28(上)〜2.55(右)です。
+- Sending the same input left, down, or diagonally moves the cursor by the same distance.
+- From nearly horizontal left (`178°`, fully extended), sending `900` counts right over `0.12` s retracts the hammer overhead: after subtracting display latency, it reaches ~`13°` on the right at `0.25` s while still retracted to `1.05`, extends to `2.1` to `2.3` over the next `0.1` s, and finishes at `2.21` to `2.37` by `0.45` s (`2` trials). During the swing, the pot shifts by only `0.14` blocks horizontally and `0.04` blocks vertically.
+- Peak angular velocity on an `800`-count, `0.05` s flick is roughly `15.5` rad/s (`±1.5` from inter-frame angle measurement error).
+- Cursor reach forms a circle of radius `2.66` to `2.79` centered `0.28` blocks below the shoulder (endpoints of `3,000`-count strokes across directions); hitting the boundary slides the cursor along the circle.
+- Hammer length ranges from `0.87` to `0.89` fully retracted to `2.28` (upward) to `2.55` (rightward) fully extended.
 
-受け入れテストの`headFollowsAStrokeInTheAirAsMeasured`が1つ目の表を、`shortFlickFlingsTheHeadFar`が2つ目の表の400カウントを0.1秒と240カウントを0.03秒を繰り返した回の幅で、`fullFlickSwingsAtTheMeasuredTopSpeed`が回転の最高速度を確かめます。2つ目の表の残りの行は、テストでは確かめません。
+`AcceptanceTest.headFollowsAStrokeInTheAirAsMeasured` verifies the first table, `AcceptanceTest.shortFlickFlingsTheHeadFar` verifies the `400`-count/`0.1` s and `240`-count/`0.03` s rows of the second table against their trial ranges, and `AcceptanceTest.fullFlickSwingsAtTheMeasuredTopSpeed` verifies peak swing speed. Remaining rows of the second table are not asserted in tests.
 
-### 地面での目標値
+### Ground-push and rowing target measurements
 
-ヘッドが地形を押して体を動かすときの強さの目標です。断りのないものは感度1.926で、平らな岩の上で測りました。
+Measured on flat stone at sensitivity `1.926` unless noted otherwise.
 
-ヘッドを足元の床に置き(-78°、長さ0.94)、真下へ押したときの壺の上がり方です。各条件3回の中央値で、括弧は3回の幅です。
+Starting with the head planted beneath the pot (`-78°`, length `0.94`), pushing straight down lifts or launches the pot as follows (medians across `3` trials, with `3`-trial span in parentheses; "holds" means the hammer keeps supporting the pot near its peak height after the stroke ends):
 
-| 入力 | 0.0625秒 | 0.125秒 | 0.25秒 | 0.375秒 | 0.75秒 |
-|---|---|---|---|---|---|
-| 208カウント | 0.51(0.07)上がって留まる | 0.16(0.04)上がって留まる | 0.10(0.01)上がって留まる | 0.06(0.02)上がって留まる | 0.01(0.01)、ほぼ動かない |
-| 415カウント | 4.01(0.09)まで跳ぶ | 2.39(0.16)まで跳ぶ | 0.76(0.03)上がって留まる | 0.49(0.07)上がって留まる | 0.23(0.01)上がって留まる |
-| 830カウント | 4.14(0.26)まで跳ぶ | 3.99(0.13)まで跳ぶ | 3.87(0.12)まで跳ぶ | 3.38(0.19)まで跳ぶ | 1.50(0.04)上がり、1.27で留まる |
+| Input | `0.0625` s | `0.125` s | `0.25` s | `0.375` s | `0.75` s |
+| --- | --- | --- | --- | --- | --- |
+| `208` counts | Rises `0.51` (`0.07`), holds | Rises `0.16` (`0.04`), holds | Rises `0.10` (`0.01`), holds | Rises `0.06` (`0.02`), holds | `0.01` (`0.01`), barely moves |
+| `415` counts | Jumps to `4.01` (`0.09`) | Jumps to `2.39` (`0.16`) | Rises `0.76` (`0.03`), holds | Rises `0.49` (`0.07`), holds | Rises `0.23` (`0.01`), holds |
+| `830` counts | Jumps to `4.14` (`0.26`) | Jumps to `3.99` (`0.13`) | Jumps to `3.87` (`0.12`) | Jumps to `3.38` (`0.19`) | Rises `1.50` (`0.04`), settles at `1.27` |
 
-同じ姿勢から、別の入力を2回ずつ測った値です。
+Additional downward strokes from the same pose (`2` trials each):
 
-| 入力 | 壺の上がり方 |
-|---|---|
-| 300カウントを0.15秒 | 0.48(0.05)上がって留まる |
-| 300カウントを0.3秒 | 0.24(0.02)上がって留まる |
-| 600カウントを0.1秒 | 3.97(0.07)まで跳ぶ |
-| 600カウントを0.3秒 | 2.72(0.12)まで跳ぶ |
-| 600カウントを0.5秒 | 1.06(0.03)上がって留まる |
+| Input | Pot vertical response |
+| --- | --- |
+| `300` counts over `0.15` s | Rises `0.48` (`0.05`), holds |
+| `300` counts over `0.3` s | Rises `0.24` (`0.02`), holds |
+| `600` counts over `0.1` s | Jumps to `3.97` (`0.07`) |
+| `600` counts over `0.3` s | Jumps to `2.72` (`0.12`) |
+| `600` counts over `0.5` s | Rises `1.06` (`0.03`), holds |
 
-- ｢留まる｣は、押し終えたあともハンマーが壺を支え、上がった高さからほとんど下がらないことです。
-- 高く跳ぶ条件(4ブロック前後)では、上向きの速さが最大で13.4〜14.7ブロック/秒になります。
-- 留まる条件の落ち着いたあとの高さは、上がった高さより0.01〜0.02低いだけです。830カウントを0.75秒だけは、1.50まで上がってから1.27に落ち着きます。
-- 受け入れテストの`slowDownwardPushHoistsThePotAndHoldsItUp`は、留まる条件のうち11個を、上がった高さと落ち着いたあとの高さのそれぞれについて±0.1ブロック(繰り返しの幅に追跡の誤差を足した幅)で確かめます。`strongSlowPushHoistsHighAndSettlesLower`は、830カウントを0.75秒が1.27±0.1に落ち着くことと、頂点が1.6未満であることを確かめます。`fastDownwardPushJumpsToTheMeasuredHeight`は跳ぶ条件のうち5つを±0.26ブロック(繰り返しの幅の最大)で確かめます。600カウントを0.5秒と、跳ぶか留まるかの境目にある415カウントを0.125秒、830カウントを0.375秒、600カウントを0.3秒は、テストでは確かめません。
+- High jumps (~`4` blocks) reach peak upward speeds of `13.4` to `14.7` blocks/s.
+- In holding cases, settled height sits within `0.01` to `0.02` blocks of peak height, except `830` counts over `0.75` s, which peaks at `1.50` and settles at `1.27`.
+- `AcceptanceTest.slowDownwardPushHoistsThePotAndHoldsItUp` checks `11` holding cases within `±0.1` blocks for both peak and settled height. `AcceptanceTest.strongSlowPushHoistsHighAndSettlesLower` checks that `830` counts over `0.75` s settles at `1.27 ± 0.1` with peak below `1.6`. `AcceptanceTest.fastDownwardPushJumpsToTheMeasuredHeight` checks `5` jumping cases within `±0.26` blocks. Borderline cases (`600` counts/`0.5` s, `415` counts/`0.125` s, `830` counts/`0.375` s, and `600` counts/`0.3` s) are omitted from assertions.
 
-そのほかの操作の目標です。
+Additional maneuver targets:
 
-| 操作 | 目標 |
-|---|---|
-| 平らな地面でハンマーを左へ伸ばした状態から、右へ900カウントを0.12秒 | ハンマーは縮んで壺の下をくぐり、0.45秒で右の水平にほぼ伸び切る(長さ2.15以上。頭上を回る振りが向こう側で伸びる長さの計測2.21〜2.37に合わせた)。壺はほとんど動かない(横に0.5ブロック未満、浮きは0.3ブロック未満) |
-| 高さ2の段にヘッドを1回引っ掛けて登る | 段の上に乗り、縁から3.5ブロック以内(u<5)に着地する。途中の壺の速さは12ブロック/秒未満 |
-| ヘッドを足元の床に置き、下へ533カウントを0.0625秒(感度1.5) | 3.5ブロックより高く跳ぶ |
+| Maneuver | Target |
+| --- | --- |
+| From horizontal left extension on flat ground, `900` counts right over `0.12` s | Hammer retracts under the pot and extends nearly horizontal right by `0.45` s (length `>= 2.15`, matching the `2.21` to `2.37` overhead measurement). Pot moves `< 0.5` blocks horizontally and lifts `< 0.3` blocks. |
+| Single hook-and-pull onto a `2`-block-high step | Lands atop the step within `3.5` blocks of the lip (`u < 5`) with peak pot speed `< 12` blocks/s. |
+| From head planted underfoot, `533` counts down over `0.0625` s (sensitivity `1.5`) | Jumps higher than `3.5` blocks. |
 
-右の床にヘッドを置いた状態(-35°、長さ1.55)から、左へ送って漕いだときに壺が右へ進む距離です。括弧は繰り返した回の幅で、各条件を2〜3回測りました。
+Rowing rightward along flat stone by planting the head ahead (`-35°`, length `1.55`) and pulling left (`2` to `3` trials per cell, trial range in parentheses):
 
-| 入力 | 0.1秒 | 0.2秒 | 0.4秒 |
-|---|---|---|---|
-| 200カウント | 0.11(0.11〜0.11) | 0.05(0.04〜0.05) | 0.01(0.01〜0.02) |
-| 300カウント | 3.08(2.75〜3.26) | | |
-| 400カウント | 2.50(2.32〜2.68)。最高6.1〜6.8ブロック/秒 | 3.38(3.31〜3.45)。最高8.3〜9.2ブロック/秒 | 0.85(0.84〜0.86) |
-| 500カウント | 1.82(1.79〜2.01) | | |
-| 600カウント | 0.92(0.21〜1.60) | 3.78(3.78〜3.79) | |
-| 700カウント | 0.64(-0.03〜0.66) | | |
-| 720カウント | 0.07(0.06〜0.13) | | |
-| 800カウント | 0.01(0.01〜0.01) | 2.42(2.41〜2.44) | 3.79(3.79〜3.79) |
+| Input | `0.1` s | `0.2` s | `0.4` s |
+| --- | --- | --- | --- |
+| `200` counts | `0.11` (`0.11` to `0.11`) | `0.05` (`0.04` to `0.05`) | `0.01` (`0.01` to `0.02`) |
+| `300` counts | `3.08` (`2.75` to `3.26`) | | |
+| `400` counts | `2.50` (`2.32` to `2.68`), peak `6.1` to `6.8` blocks/s | `3.38` (`3.31` to `3.45`), peak `8.3` to `9.2` blocks/s | `0.85` (`0.84` to `0.86`) |
+| `500` counts | `1.82` (`1.79` to `2.01`) | | |
+| `600` counts | `0.92` (`0.21` to `1.60`) | `3.78` (`3.78` to `3.79`) | |
+| `700` counts | `0.64` (`-0.03` to `0.66`) | | |
+| `720` counts | `0.07` (`0.06` to `0.13`) | | |
+| `800` counts | `0.01` (`0.01` to `0.01`) | `2.42` (`2.41` to `2.44`) | `3.79` (`3.79` to `3.79`) |
 
-- 壺が大きく進むときは、ヘッドが床に食いついたまま、壺がヘッドの上を越えて右へ跳びます。
-- 0.1秒で送るカウントを増やすほど、ヘッドが床を滑って進む距離は短くなり、800カウントではハンマーだけが左へ振り抜けます。600〜700カウントは、同じ入力でも回ごとに結果が大きく変わります。
-- 受け入れテストの`quickRowingStrokeVaultsThePotOverTheHead`は、400カウントを0.1秒が2.5±0.36ブロック(2回の幅)進むことを確かめます。`fasterRowingStrokeCarriesThePotLessFar`は、0.1秒で400･500･600･720･800カウントと増やすほど進む距離が短くなることを確かめます。`rowingFlickTooFastToGripLeavesThePotBehind`は、800カウントを0.1秒でハンマーが左へ振り抜け、壺が1ブロック未満しか進まないことを確かめます(計測の0.01までは確かめません)。`frameRateDoesNotChangeARowAlongTheFloor`は、0.1秒で400･600･720･800カウントを送る漕ぎが30〜240FPSで同じ結果になることを確かめます。
-- 0.1秒のそれぞれの距離(400カウント以外)と、0.2秒･0.4秒の列は、テストでは確かめません。
+- Long rightward travel vaults the pot up and over a gripping hammer head.
+- Increasing counts over `0.1` s breaks traction sooner and carries the pot less far; at `800` counts the head slips clean across to the left while leaving the pot behind. Between `600` and `700` counts, small timing differences cause wide variance.
+- `AcceptanceTest.quickRowingStrokeVaultsThePotOverTheHead` checks `400` counts/`0.1` s at `2.5 ± 0.36` blocks; `AcceptanceTest.fasterRowingStrokeCarriesThePotLessFar` checks monotonic distance decrease across `400`, `500`, `600`, `720`, and `800` counts over `0.1` s; `AcceptanceTest.rowingFlickTooFastToGripLeavesThePotBehind` checks that `800` counts/`0.1` s sweeps left while moving the pot `< 1` block; and `AcceptanceTest.frameRateDoesNotChangeARowAlongTheFloor` checks identical outcomes across `30` to `240` FPS.
+- Other individual `0.1` s distances and the `0.2` s and `0.4` s columns are not asserted in tests.
 
-受け入れテストの`swingingUnderThePotOnFlatGroundBarelyMovesIt`･`pullingUpOntoAStepLandsNearItsEdge`･`quickDownwardPushLaunchesHigh`･`shortestHammerSweepsUnderThePotWithoutTouchingTheFloor`が、上の表と、いちばん縮めたハンマーが床に届かないことを確かめます。
+`AcceptanceTest.swingingUnderThePotOnFlatGroundBarelyMovesIt`, `AcceptanceTest.pullingUpOntoAStepLandsNearItsEdge`, `AcceptanceTest.quickDownwardPushLaunchesHigh`, and `AcceptanceTest.shortestHammerSweepsUnderThePotWithoutTouchingTheFloor` verify the maneuver table and minimum-length floor clearance.
 
-### 空中での目標値
+### Airborne target measurements
 
-415カウントを0.0625秒で真下へ押して跳び、空中で測った値です。
+Measured in flight after launching straight up with `415` counts down over `0.0625` s:
 
-| 項目 | 目標 |
-|---|---|
-| 落ちる加速度 | 22〜25ブロック/秒² |
-| ハンマーを振ったときの体の動き | ヘッドが肩に対して動いた量の6〜8%だけ、体が逆へ動く |
-| 何もしないときの頂点 | 4.05〜4.08ブロック |
-| 左右へ600カウントを0.15秒ずつ3往復したときの頂点 | 4.00〜4.04ブロック |
-| 左右へ600カウントを0.075秒ずつ3往復したときの頂点 | 3.73〜3.78ブロック |
+| Property | Target |
+| --- | --- |
+| Downward acceleration | `22` to `25` blocks/s² |
+| Body recoil during midair swings | Body shifts opposite to relative head displacement by `6%` to `8%` |
+| Apex with no further input | `4.05` to `4.08` blocks |
+| Apex while swinging `600` counts left/right `3` round-trips at `0.15` s each | `4.00` to `4.04` blocks |
+| Apex while swinging `600` counts left/right `3` round-trips at `0.075` s each | `3.73` to `3.78` blocks |
 
-受け入れテストの`potFallsAtTheMeasuredGravity`･`swingingInTheAirShiftsThePotByTheHammersSmallShare`･`swingingInTheAirDoesNotPropelThePot`が上の2行を確かめます。振ったときの頂点の行は、テストでは確かめません。
+`AcceptanceTest.potFallsAtTheMeasuredGravity`, `AcceptanceTest.swingingInTheAirShiftsThePotByTheHammersSmallShare`, and `AcceptanceTest.swingingInTheAirDoesNotPropelThePot` verify gravity and recoil conservation. The midair-swing apex rows are not asserted in tests.
 
-## 実装の自由と条件
+## Implementation freedom and constraints
 
-- 積分の方法、衝突の解き方、カーソルの動かし方の式は自由に決めて構いません。
-- 結果は決定的で、フレームレートによりません(30〜240FPSで同じ操作が同じ結果になる)。
-- クライアントは320Hzで毎フレーム呼ぶので、1サブステップは軽くします(通常の地形で0.2ms未満が目安)。
+- Integration schemes, contact solver internals, and exact cursor-gain formulas are unconstrained as long as they satisfy the contract and acceptance suite.
+- Simulation is deterministic and frame-rate independent (`30` to `240` FPS produce identical trajectories for the same input).
+- Because the client runs `320` substeps per simulated second on the render thread, keep each substep lightweight (under `0.2` ms on typical terrain).

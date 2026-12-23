@@ -1,147 +1,139 @@
 # Pot & Sledge
 
-Pot & Sledgeは、[Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/)の独特なハンマー操作と物理挙動をMinecraftで再現するために制作したFabric Modです。
+English | [日本語](README.ja.md)
 
-大壺に入り、マウスでハンマーを操りながら、Minecraftの地形を自由に登ることができます。
+Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing physics of [Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/) into Minecraft. Climb into an iron pot, swing your hammer across a 2D plane, and rotate that plane at any angle to scale three-dimensional block terrain.
 
-**Pot & SledgeはMaru32768が開発･配布する非公式のMinecraft Modです。原作の公式移植ではありません。MojangおよびMicrosoftの承認は受けておらず、両社との提携関係もありません。**
+**Pot & Sledge is an unofficial Minecraft mod developed and distributed by Maru32768. It is not an official port of Getting Over It with Bennett Foddy, and it is not approved by or affiliated with Mojang or Microsoft.**
 
-## 導入方法
+## Requirements and installation
 
-Minecraft 1.21.1とJava 21が必要です。クライアントとサーバーの両方にFabric Loader 0.20.1以上、Fabric API 0.116.19+1.21.1、ModのJARを導入してください。
+- Minecraft `1.21.1`
+- Java `21`
+- Fabric Loader `0.20.1` or newer
+- Fabric API `0.116.19+1.21.1`
 
-## お問い合わせ
+Install Fabric Loader, Fabric API, and the Pot & Sledge mod JAR on both the client and the server.
 
-Maru32768へのお問い合わせはGoogleフォーム([日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge) / [English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en&usp=pp_url&entry.466085249=Pot%20%26%20Sledge))から送信できます。送信にはGoogleへのログインが必要です。返信先としてGoogleアカウントの確認済みメールアドレスを記録します。
+## How to play
 
-不具合は[GitHub Issues](https://github.com/Maru32768/potsledge/issues)に、Modのバージョンと再現手順を添えて報告してください。個人情報は書き込まないでください。
+Craft an **Iron Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting grid arrangement. In Creative mode, you can find the **Iron Pot** in the **Tools & Utilities** tab.
 
-## 遊び方
+1. Face the direction you want to travel and right-click a block face to place the pot. That direction becomes the right side of your screen.
+2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
+3. Move the mouse to swing and extend the hammer around your shoulder. Only the pot, your torso above it, and the hammer head collide with terrain. The shaft passes through blocks. Pull the head straight beneath the pot and push down fast to jump. To climb a ledge, raise the hammer high, hook the head over the lip, and pull down and inward.
+4. Hold **Sneak** for 15 ticks (0.75 seconds) to dismount. Attack an empty pot repeatedly to break and pick it up.
 
-大釜･棒･鉄インゴットを1つずつ、好きな配置でクラフトします。クリエイティブでは｢道具と実用品｣から大壺を入手できます。
+### Controls
 
-1. 進みたい方向を向き、ブロック面を右クリックして大壺を置きます。その方向が画面の右になります。
-2. 大壺を右クリックして乗ります。ハンマーは自動で表示され、手持ちのアイテムはそのまま残ります。
-3. マウスで肩を中心にハンマーを振ります。当たり判定は大壺とその上の上半身、先端のハンマーヘッドにあり、柄は地形に引っ掛かりません。真下に縮めてから素早く押し出すと跳べます。段差では一度ハンマーを高く上げ、先端を縁の上に載せてから手前下へ引きます。
-4. スニークを15tick(0.75秒)押し続けると降ります。空の大壺は続けて攻撃すると回収できます。
-
-| 操作 | 効果 |
+| Input | Action |
 | --- | --- |
-| マウス移動 | ハンマーの角度･長さを調整 |
-| W / S･ホイール | 固定横視点カメラの距離を2〜20ブロックにズームイン･ズームアウト |
-| A / D | 現在位置を中心に進行平面･横カメラ角をシームレスに回転 |
-| Z / C | 進行平面を0･90･180･270度の軸方向へスナップ回転 |
-| G | 設定画面を開く(ゲームメニューの｢設定...｣→｢壺とハンマーの設定...｣からも開ける) |
+| Mouse movement | Control hammer angle and extension |
+| `W` / `S` or Mouse Wheel | Zoom the side-view camera between `2` and `20` blocks |
+| `A` / `D` | Smoothly rotate the movement plane and camera around your position |
+| `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
+| `G` | Open **Pot & Sledge Settings** (also in **Options...**, then **Pot & Sledge Settings...**) |
 
-壁を真横に押したときに大壺が滑る距離は、押す強さと足元の摩擦で決まります。石の壁でも氷の壁でも、足元が石なら軽く押すと踏みとどまり、強く押すと壁から離れます。足元が氷なら軽く押すだけで滑ります。壁に沿ってハンマーを上下に動かすときは、石には先端が食いつき、氷･氷塊･青氷では滑りやすくなります。
+You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
 
-ブロックごとの摩擦は、設定画面の｢ブロック摩擦｣ボタン(またはキー設定で割り当てたキー)から開く専用画面で、バニラやほかのModが追加したブロックを画像付きの一覧から選んで`friction`(摩擦係数)と`gripSpeed`(ヘッドが食いつく速さの上限)を調整できます。変更はその場で物理に反映され、ワールドの設定ファイルの`blockSurfaces`に保存されます。既定の表には氷･氷塊･青氷があります。表に無いブロックには、次の材質ごとの既定値を使います。ただし、表に無くても、ほかのModが加えた氷のようにバニラの滑りやすさが0.95以上のブロックは、表の`minecraft:ice`の値で滑ります。壺の底の摩擦は、ブロックの摩擦係数に設定画面の｢壺の底の摩擦倍率｣(既定4.57倍)を掛けた値です。ヘッドの摩擦は｢ヘッドの摩擦倍率(低速)｣と｢ヘッドの摩擦倍率(高速)｣で、壺とは別に変えられます。
+While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control.
 
-| 材質 | `friction` | `gripSpeed` |
+## Terrain friction and surfaces
+
+When you push sideways against a wall while grounded, how far the pot slides depends on your push force and the friction under the pot, regardless of what the wall is made of. On stone ground, a gentle push holds firm while a strong push slides you away from the wall. On ice, even a light push slides the pot. When you move the hammer up or down along a wall, the wall's own friction determines grip: the head bites into stone, while ice, packed ice, and blue ice let it slip.
+
+To customize individual blocks, click **Block Friction** in **Pot & Sledge Settings** (or press its bound key). You can search and filter every vanilla and modded block with icons, then adjust its `friction` coefficient and `gripSpeed` threshold. Changes take effect immediately and save under `blockSurfaces` in the world's configuration file.
+
+### Built-in ice table and material defaults
+
+Three ice blocks have built-in entries in `blockSurfaces` by default:
+
+| Block | `friction` | `gripSpeed` |
 | --- | --- | --- |
-| 雪ブロック | 0.07 | 3 |
-| ガラス･アメジスト･黒曜石･彩釉テラコッタ | 0.1 | 4 |
-| 金属･銅 | 0.12 | 5 |
-| 磨かれた石･滑らかな石･クォーツ･コンクリート | 0.125 | 5 |
-| 骨･卵･シュルカーボックス･カボチャ･ろうそく | 0.14 | 5.5 |
-| 石･深層岩･安山岩･凝灰岩･鉱石 | 0.15 | 6 |
-| レンガ･深層岩タイル･銅の格子 | 0.16 | 6.5 |
-| 丸石･花崗岩･砂岩･テラコッタ･ネザーラック | 0.18 | 7 |
-| 板材･樹皮を剥いだ原木･木製品 | 0.19 | 7 |
-| 葉･キノコ･スカルク | 0.2 | 7.5 |
-| 原木 | 0.205 | 7.5 |
-| 砂利 | 0.21 | 7.5 |
-| 草ブロック･苔･菌糸･ナイリウム | 0.22 | 8 |
-| 土･粗い土･ポドゾル･耕地･ソウルソイル | 0.23 | 8 |
-| 干草の俵･コンポスター･的 | 0.24 | 8.5 |
-| 砂･コンクリートパウダー | 0.25 | 8.5 |
-| 羊毛･カーペット･ベッド･スポンジ･泥･粘土 | 0.27 | 9 |
-| ソウルサンド･サボテン | 0.3 | 10 |
-| スライムブロック･ハチミツブロック | 0.4 | 12 |
+| `minecraft:ice` | `0.005` | `2.0` |
+| `minecraft:packed_ice` | `0.003` | `1.0` |
+| `minecraft:blue_ice` | `0.00` | `0.5` |
 
-この値は、設定画面の｢地形の摩擦の基準｣が0.175、｢食いつく速さの上限｣が6.5(どちらも既定)のときのもので、スライダーを動かすと比例して変わります。ほかのModのブロックも、バニラの材質と同じ音を使うか、名前から材質が分かれば、同じ表で決まります。どちらでもなければ、スライダーの値をそのまま使います。全部の対応は`BlockMaterials`にあります。
+Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` entry. All other unlisted blocks use defaults based on their material:
 
-搭乗中は通常の歩行移動･ジャンプ･攻撃･アイテム使用･投棄･持ち替え･ホットバーの切り替えが無効になります。インベントリなどの画面を開くと通常のマウス操作に戻ります。
-
-## ハンマーで動かせるブロック
-
-大壺に乗ってハンマーの先端を勢いよく当てると、次のブロックが反応します。クリックは不要です。先端を押し当てたままにしたり、表面を擦ったり、壺で着地したりしても作動しません。
-
-| ブロック | 叩いたときの反応 |
-| --- | --- |
-| ボタン | ボタンの正面をハンマーの先端で叩くと、木のボタンは30tick、石のボタンと磨かれたブラックストーンのボタンは20tick、レッドストーン信号を出します。側面を叩いても押せません。 |
-| レバー | 棒を倒れている側から反対側へ押すように叩くと切り替わります。壁では上下、床･天井では東西か南北に動きます。台座を叩いたり、棒をほかの方向から叩いたりしても動きません。切り替わってから5tick(0.25秒)は跳ね返りで再作動しません。 |
-| 的 | 打撃が強いほど強いレッドストーン信号(1〜15)を8tick出します。信号が切れるまでは次の打撃を受け付けません。 |
-| 鐘 | 鐘が鳴ります。 |
-| 音符ブロック | 今の音程で鳴ります。音程は変わりません。 |
-| スカルクセンサー | 近くのブロックを叩くと、振動を検知します。羊毛による遮音も有効です。 |
-
-ボタンやレバーの棒･台座には、ハンマーの先端を引っ掛けたり、壺を載せたりできます。ボタンが押されると、出っ張りが2ピクセルから1ピクセルに縮みます。壺を載せるだけではボタンは押されません。
-
-レバーは棒の傾きに合わせて足場の位置も変わります。壁の上向きの棒に壺を載せ、真上に勢いよく跳ぶと、踏み切った拍子に棒が下がってONになります。乗ったまま休んだり、ゆっくり体を持ち上げたりしても棒は下がりません。
-
-柄が壁などを貫いているときは、壁の向こうのブロックを操作できません。マルチプレイでは、サーバーと搭乗者の両方がこの機能に対応しているときに使えます。
-
-## 大壺の色と光沢
-
-大壺と次の素材を一緒にクラフトすると、素材1個につき1段階、最大50段階まで色が濃くなります。並べ方は自由です。
-
-| 素材 | 仕上がり |
-| --- | --- |
-| 染料(全16色) | 光沢を抑えた染料の色 |
-| 鉄インゴット･銅インゴット･金インゴット | 見る角度に応じて、丸みに沿って光が反射する金属 |
-| ダイヤモンド･エメラルド･アメジストの欠片 | 金と同じ滑らかな光沢を持つ宝石色の大壺 |
-
-同じ素材を複数の枠に分けて置くと、1枠から1個ずつ使います。例えば、大壺を作業台の中央に置いて金インゴットで囲むと、一度に8段階進みます。合計が50段階を超えるときや、違う素材を一緒に置いたときはクラフトできません。
-
-**別の素材で塗り直すと、前の仕上げは消えます。** 新しい素材の個数がそのまま段階になります。完成品にカーソルを合わせると、素材と段階を確認できます。大壺を置いて回収しても仕上げは残ります。重さや滑りやすさは変わりません。
-
-## 設定
-
-| 設定 | 変えられる人 | 保存先 |
+| Material | `friction` | `gripSpeed` |
 | --- | --- | --- |
-| マウス感度、効果音の音量(自分のハンマーと壺が地形に当たる音) | 各プレイヤー(自分だけに効く) | クライアントの`config/potsledge.json` |
-| それ以外の物理の設定とブロックごとの摩擦 | シングルプレイとLAN公開ではワールドの持ち主。ほかの人は、サーバーのOPのように権限レベル2以上のコマンドを使えるとき(LAN公開で｢チートの許可｣をオンにした場合は参加者全員) | ワールドのフォルダの`potsledge.json` |
+| Snow blocks | `0.07` | `3` |
+| Glass, amethyst, obsidian, glazed terracotta | `0.1` | `4` |
+| Metal, copper | `0.12` | `5` |
+| Polished stone, smooth stone, quartz, concrete | `0.125` | `5` |
+| Bone, eggs, shulker boxes, pumpkins, candles | `0.14` | `5.5` |
+| Stone, deepslate, andesite, tuff, ores | `0.15` | `6` |
+| Bricks, deepslate tiles, copper grates | `0.16` | `6.5` |
+| Cobblestone, granite, sandstone, terracotta, netherrack | `0.18` | `7` |
+| Planks, stripped logs, wooden blocks | `0.19` | `7` |
+| Leaves, mushrooms, sculk | `0.2` | `7.5` |
+| Unstripped logs | `0.205` | `7.5` |
+| Gravel | `0.21` | `7.5` |
+| Grass blocks, moss, mycelium, nylium | `0.22` | `8` |
+| Dirt, coarse dirt, podzol, farmland, soul soil | `0.23` | `8` |
+| Hay bales, composters, target blocks | `0.24` | `8.5` |
+| Sand, concrete powder | `0.25` | `8.5` |
+| Wool, carpets, beds, sponges, mud, clay | `0.27` | `9` |
+| Soul sand, cactus | `0.3` | `10` |
+| Slime blocks, honey blocks | `0.4` | `12` |
 
-ワールドの設定はサーバーが持ち、参加した全員に同じ値が届きます。変更は、スライダーを離すか画面を閉じたときに全員へ反映されます。権限が無いと、マウス感度と効果音の音量のほかは閲覧だけになります。
+These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material. Unrecognized blocks fall back directly to the slider values.
 
-設定ファイルがワールドのフォルダにあるので、ワールドをコピーしたり配布したりすると、設定も付いてきます。まだ設定ファイルが無いワールドを開くと、そのゲーム(サーバー)の`config/potsledge.json`にある値から作ります。そこにも無ければ既定値を使います。
+Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
 
-設定を配らない古い版のサーバーでは、クライアントの`config/potsledge.json`の値で動き、マウス感度と効果音の音量だけを変えられます。
+## Interactive blocks
 
-## 開発
+Strike a block briskly with the hammer head while riding to trigger it. No mouse click is required. Pressing the head statically against a surface, scraping along a face, or landing on a block with the pot does not trigger an interaction.
 
-Gradle 9.8.2とLoom 1.19.7の起動用にJDK 25、コンパイル･テストとゲーム用にJDK 21が必要です。両方をGradleが検出できる場所に用意します。
+| Block | Hammer strike effect |
+| --- | --- |
+| Buttons | A direct hit to the front face presses the button, emitting redstone for `30` ticks on wooden buttons or `20` ticks on stone and polished blackstone buttons. Side hits have no effect. |
+| Levers | Striking the handle from the side it leans toward flips it to the opposite side (up or down on walls, and east-west or north-south on floors and ceilings). Hitting the base or striking the handle from other angles does nothing. A `5`-tick (`0.25` s) cooldown prevents rebound double-flips. |
+| Target blocks | Emits an `8`-tick redstone signal from `1` to `15` proportional to strike speed. Further hits are ignored until the signal turns off. |
+| Bells | Rings the bell. |
+| Note blocks | Plays the current note without changing its pitch. |
+| Sculk sensors | Striking nearby blocks emits vibrations that sculk sensors detect, respecting wool occlusion. |
 
-```powershell
-.\gradlew.bat spotlessApply
-.\gradlew.bat spotlessCheck
-.\gradlew.bat check
-.\gradlew.bat build --no-daemon
-.\gradlew.bat verifyProductionServer --no-daemon
-.\gradlew.bat runClientSmoke --no-daemon
-.\gradlew.bat physicsMetrics
-.\gradlew.bat pitestPhysics
-.\gradlew.bat jmhPhysics -PjmhQuick=true
-.\gradlew.bat runClient
-```
+Both the hammer head and the pot collide with buttons and with lever bases and handles, so you can hook them or perch the pot on top of them. Pressing a button shrinks its thickness from `2` pixels to `1` pixel. Resting the pot on a floor button does not press it.
 
-Javaの整形にはSpotlessと[Eclipseの設定](config/eclipse-formatter.xml)を使います。`spotlessApply`は、単文の`if`･`else`･`for`･`while`･`do`にも波括弧を付けて整形します。`else if`はつなげたままにします。`spotlessCheck`でファイルを書き換えずに書式を検査できます。
+A lever's collision shape moves with its handle angle. If you perch the pot on an upward-pointing wall lever and launch briskly straight up, pushing off flips the handle down into its `ON` position. Resting on the handle or lifting yourself slowly leaves it in place.
 
-`check`と`build`は書式検査、単体テスト(JUnit 5の実行順ランダム化･jqwikのメタモーフィック/Fuzz/同期状態機械検査･`demo/climb.txt`のリプレイ回帰)、`knotTest`(Fabric Loader Knot下での全14Mixin適用監査)、`runGameTest`(実サーバー統合テスト)を実行します。`verifyProductionServer`はremap済みの配布用JARを使って本番サーバーランチャーでGameTestを実行します。`runClientSmoke`は一時ワールドを作成し、クライアント予測･設定画面･描画･降車を確認します。`physicsMetrics`･`pitestPhysics`･`jmhPhysics`はそれぞれ仕様計測表出力、物理パッケージの変異テスト、処理時間ベンチマーク用です。MODとテストのコンパイル時にはError Proneが動き、警告もビルドエラーになります。enumのswitchで`default`を使うと、定数を追加したときに処理の漏れに気づけないため、独自の検査で禁止しています。NullAwayによるnullの検査は共通コードとクライアント専用コードが対象です。
+You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it. In multiplayer, hammer block interactions require support on both the server and the rider's client.
 
-配布用JARは`build/libs/potsledge-0.1.0.jar`です。クライアント物理は20Hzのゲームtickから分離された320Hz固定タイムステップで毎描画フレーム進行し、体とハンマー(質量は柄のヘッド寄りの1点)を2つの質点として、力に上限のある回転･伸縮のモーターと地形との接触を反復法でまとめて解きます。カーソルは既定ではワールドに固定され(マウスを止めているときと動かしているときで、体と一緒に動く割合を調整できます)、マウスが速いと同じカウントで大きく動き、ヘッドの近くにある間はヘッドへゆっくり戻ります。カメラは肩の位置を臨界減衰の2次遅れで追います(固有角振動数は既定8.5/秒で、設定画面の｢カメラの追従｣で変えられ、30で肩に固定)。そのため、跳んだり落ちたりしても十字は画面上であまり動きません。壺と中の体は、ブロックの端からはみ出して立つと、はみ出した側へ傾きます(設定画面の｢壺の底の平たさ｣と｢壺の起き上がり｣で変えられます)。物理の仕様は[docs/physics-spec.md](docs/physics-spec.md)にあります。サーバー同期は16サブステップ(50ms)単位の20Hzで送信され、サーバーは搭乗者･移動量･可動範囲･地形への侵入を検査します。
+## Pot finishes
 
-## デモコース
+Craft an **Iron Pot** together with one of the materials below in any arrangement to apply a finish. Each item adds `1` coat, up to `50` coats, deepening the color with every coat.
 
-`demo/stage.txt`は、スーパーフラットのワールドに建てるコースです。岩山の南面を、草地、坑道の棚、氷、アメジストと銅の晶洞と折り返しながら登ります。最後は岩を離れ、進行平面を3回変えて(南、東、北の順)、空中の足場を回り込んで山頂へ戻ります。山頂のビーコンの前がゴールです。向きを変える場所は、模様入りの銅の3×3の足場です。1文字が1ブロックの断面図で、書式はファイルの先頭にあります。バニラのブロックだけでできているので、このMODのほかに要るMODはありません。
+| Material | Finish |
+| --- | --- |
+| Dyes (all 16 colors) | Matte dyed color with subdued sheen |
+| Iron, Copper, or Gold Ingots | Metallic finish with directional specular highlights along the pot's curve |
+| Diamonds, Emeralds, or Amethyst Shards | Gem-colored finish with smooth gold-like specular gloss |
 
-```powershell
-.\gradlew.bat buildStage --args="demo/stage.txt <ワールドのフォルダ>/datapacks/stage"
-.\gradlew.bat climbStage
-```
+Placing the same material across multiple crafting slots consumes one item from each slot in a single craft. For example, surrounding a pot with eight Gold Ingots applies `8` coats at once. The recipe rejects totals above `50` coats and mixed materials.
 
-- `buildStage`は、断面図のブロックをゲーム自身のパーサで確かめてから、データパックを書き出します(引数を省くと`build/stage`)。ワールドはスーパーフラット、チートありで作ります。ゲーム内で`/reload`のあと`/function stage:build`を実行すると、コースが建ち、スタートに大壺が置かれます。建て直すと、コースの範囲に手で置いたブロックと、範囲の中の大壺･落ちているアイテムは消えます。`/function stage:check`は、壺が触れる列(奥行き3ブロックの各レーンの中央)のブロックが断面図と違う場所をチャットに出します。空いているはずの場所に置かれたブロックも出しますが、背景の岩は調べません。
-- `climbStage`は、スタートからゴールまで登れる入力を、ゲームと同じ物理と同じ座標(大壺を置いた位置からの距離とワールドの高さ)で探します。入力はマウスの移動だけで、200〜800カウントを0.1〜0.2秒で送るストロークと静止を並べます。断面図の`turn`の場所に静止するたびに進行平面をその向きへ変え、次の`turn`かゴールを目指します。区間ごとの試行回数(多いほど探索にとって難しい)を出し、見つけた手順を`build/climb.txt`に書き、それを最初から再生してゴールに着くことを確かめます。探索は、`turn`で区切った区間のどれかで試行回数が上限に達するか、全体で900秒たつと打ち切るので、見つかるかどうかは計算機の速さにもよります。見つからなければ失敗で終わりますが、探索が届かなかっただけのこともあります。引数は順に断面図のパス、乱数の種、`turn`で区切った1区間の試行回数の上限、探索を始める`turn`の番号です(1なら、最初の`turn`の場所に静止して向きを変えた状態から始めます。省くとスタートから)。
+**Crafting with a different material replaces the existing finish.** The new coat count equals the number of new items used. Hover over a pot item to inspect its material and coat count. Placing and recovering a pot preserves its finish, and finishes are purely cosmetic with no effect on mass or friction.
 
-大壺は進行平面を東へ向けて置かれるので、右クリックで乗ればそのまま登れます。銅の足場では、Z･Cキーで進行平面を90度回してから先へ進みます。
+## Settings and multiplayer
+
+| Setting group | Who can edit | Where it is saved |
+| --- | --- | --- |
+| **Mouse Sensitivity**, **Sound Volume** | Every player (affects only yourself) | Client `config/potsledge.json` |
+| All other physics settings and **Block Friction** overrides | The world owner in singleplayer or LAN, and players with permission level `2` or higher (server operators, or everyone when LAN cheats are enabled) | World folder `potsledge.json` |
+
+The server owns the world settings and synchronizes them to every connected player. Edits broadcast to all players when you release a slider, apply a change, or close the settings screen. Players without edit permission can inspect world settings in read-only mode.
+
+Because `potsledge.json` lives inside the world folder, copying or distributing a world carries its settings along automatically. Opening a world that does not yet have `potsledge.json` initializes it from the server's `config/potsledge.json`, or from built-in defaults if neither file exists.
+
+When connected to an older server that does not synchronize settings, the client runs with its local `config/potsledge.json` values and allows editing only **Mouse Sensitivity** and **Sound Volume**.
+
+## Support and bug reports
+
+- Contact Maru32768 via Google Forms ([English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en&usp=pp_url&entry.466085249=Pot%20%26%20Sledge) / [日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge)). Submitting requires Google sign-in and records your verified Google Account email address for replies.
+- Report bugs on [GitHub Issues](https://github.com/Maru32768/potsledge/issues) with the mod version and reproduction steps. Do not include personal information in issue reports.
+
+## Development and physics specification
+
+- Building from source, running tests, architecture notes, and generating the demo climbing course: [docs/development.md](docs/development.md)
+- 2D rigid-body and motor physics specification, target measurements, and sync rules: [docs/physics-spec.md](docs/physics-spec.md)

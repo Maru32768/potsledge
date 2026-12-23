@@ -1,0 +1,60 @@
+# Development guide
+
+## Toolchain requirements
+
+- **JDK 25** to run Gradle `9.8.2` and Fabric Loom `1.19.7`
+- **JDK 21** to compile, run tests, and launch Minecraft `1.21.1`
+
+Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_HOME_21_X64` and `JAVA_HOME_25_X64`). On Windows PowerShell, replace `./gradlew` with `.\gradlew.bat`.
+
+## Gradle tasks
+
+```sh
+./gradlew spotlessApply              # Format Java sources (including single-statement braces)
+./gradlew spotlessCheck              # Check formatting without modifying files
+./gradlew check                      # Formatting, static analysis, unit tests, knotTest, runGameTest
+./gradlew build --no-daemon          # Full build and verification (used by jigu gate)
+./gradlew verifyProductionServer --no-daemon # Run GameTests on the production launcher with the remapped JAR
+./gradlew runClientSmoke --no-daemon # Launch headless/windowed client smoke test (prediction, UI, rendering, dismount)
+./gradlew physicsMetrics             # Write spec measurement tables and substep latency (p50/p95/p99) to build/metrics.txt
+./gradlew pitestPhysics              # Run PITest mutation coverage on dev.marulabs.potsledge.physics
+./gradlew jmhPhysics -PjmhQuick=true # Run JMH benchmarks for physics substeps and terrain slicing
+./gradlew runClient                  # Launch the development Minecraft client
+```
+
+The distributable mod JAR is written to `build/libs/potsledge-0.1.0.jar`.
+
+## Formatting, static analysis, and tests
+
+Java formatting uses Spotless with [config/eclipse-formatter.xml](../config/eclipse-formatter.xml) and a custom brace pass (`JavaBraces`) that adds braces to single-statement `if`, `else`, `for`, `while`, and `do` blocks while keeping `else if` chains intact.
+
+Error Prone runs on both mod and test compilation with `-Werror`. A custom BugChecker (`DefaultInEnumSwitch`) forbids `default` branches in enum switches so adding an enum constant fails compilation wherever a case is missing, and `PhysicsBoundary` keeps `dev.marulabs.potsledge.physics` free of Minecraft, Fabric, Mixin, and outer mod dependencies. NullAway enforces null safety across `main` and `client` source sets.
+
+`check` and `build` run:
+
+- Formatting and Error Prone / NullAway static checks
+- Unit tests with randomized JUnit 5 class and method order, jqwik metamorphic, fuzz, and sync protocol state-machine properties, and golden climb replay against `demo/climb.txt`
+- `knotTest`, which boots Fabric Loader Knot to audit that all 14 `@Mixin` classes apply cleanly
+- `runGameTest`, which verifies recipe replacement, entity lifecycle and NBT persistence, hammer strike gimmicks, thin-wall occlusion, `PotDrive` integration, and legacy packet layout compatibility on a real server
+
+`verifyProductionServer` runs the GameTest suite against the remapped production JAR on the production server launcher. `runClientSmoke` creates a temporary flat world and verifies client prediction, the settings and block friction screens, pot finish rendering, and hold-to-dismount.
+
+## Architecture overview
+
+Client physics steps every render frame at a fixed `320` Hz (`16` substeps per `50` ms game tick), decoupled from Minecraft's `20` Hz tick loop. The solver models the body (pot plus torso) and the hammer (a point mass biased toward the head along the shaft) as two coupled point masses, resolving force-limited swing and extension motors jointly with terrain contacts in an iterative impulse loop.
+
+By default, the cursor stays pinned in world space (`cursorPin` and `cursorPinMoving` control how much body motion the cursor ignores when the mouse is idle or moving). Fast flicks cover more distance per mouse count than slow strokes, and when the cursor sits near the hammer head it drifts gently back toward the head. The side-view camera tracks the shoulder through a critically damped second-order spring (default natural frequency `8.5`/s via **Camera Follow**, where `30` locks to the shoulder), keeping the crosshair steady during jumps and falls. Standing past a block edge leans the pot and rider over the drop (tuned via **Pot Base Flatness** and **Pot Righting**).
+
+The client sends state synchronization packets at `20` Hz (every `16` substeps), and the server validates the rider, displacement bounds, hammer reach, and terrain collision. Full equations, invariants, and target measurements are specified in [docs/physics-spec.md](physics-spec.md).
+
+## Demo course (`demo/stage.txt`)
+
+`demo/stage.txt` defines a vanilla-block climbing course built on a Superflat world. The route climbs the south face of a rock peak across grass, quarry ledges, ice, and an amethyst-and-copper geode, then leaves the cliff face and rotates the movement plane three times (south, east, and north) across suspended platforms before returning to the summit beacon. Plane-rotation pads are `3x3` chiseled copper platforms. Each character in `demo/stage.txt` represents one block in a side-view cross-section, and the file header documents the syntax. Only vanilla blocks are used.
+
+```sh
+./gradlew buildStage --args="demo/stage.txt <world-folder>/datapacks/stage"
+./gradlew climbStage
+```
+
+- `buildStage` validates every block state through Minecraft's own block parser and writes a datapack (`build/stage` when no output path is given). Create a Superflat world with cheats enabled, run `/reload`, and then run `/function stage:build` to build the course and spawn an **Iron Pot** facing east at the start. Right-click the pot to begin climbing, and press `Z` or `C` on the copper pads to snap the movement plane by `90°`. Re-running `stage:build` clears any hand-placed blocks, pots, and dropped items inside the course bounds. `/function stage:check` compares the middle row of each `3`-block-deep lane (the only column the pot touches, including expected air cells) against `demo/stage.txt` and prints mismatches in chat. It does not inspect the outer lane rows or background rock.
+- `climbStage` searches for a sequence of mouse strokes and pauses that climbs from `start` to `goal` using the exact game physics and world coordinates. Strokes send `200` to `800` mouse counts over `0.1` to `0.2` seconds interleaved with idle holds. Each time the pot comes to rest on a `turn` target, the search rotates the movement plane to that waypoint's yaw and starts the next leg. It logs trial counts per stretch, writes a verified solution to `build/climb.txt`, and replays it end-to-end. The search aborts if any leg hits its trial budget or total elapsed time reaches `900` seconds, so a failure can mean the search budget ran out on slower hardware. Optional positional arguments are `<stage-path> <seed> <max-trials-per-leg> <starting-turn-index>` (`1` starts at rest after completing the first `turn`, while `0` or omitted starts from the bottom).

@@ -107,28 +107,31 @@ class LangTest {
 
     @Test
     void physicsSpecNamesExistingTestMethods() throws IOException, ClassNotFoundException {
-        var reference = Pattern.compile("受け入れテストの(?=`[a-z])|`(AcceptanceTest|HammerPhysicsTest)`の|`(?:(AcceptanceTest|HammerPhysicsTest)[.#])?([a-z]\\w*)(?:\\(\\))?`");
+        var reference = Pattern.compile("`(AcceptanceTest|HammerPhysicsTest)[.#](\\w+)(?:\\(\\))?`");
         var checked = new HashSet<String>();
+        int methods = 0;
         for (String line : Files.readAllLines(Path.of("docs/physics-spec.md"))) {
-            String owner = null;
             var match = reference.matcher(line);
             while (match.find()) {
-                if (match.group(3) == null) {
-                    owner = match.group(1) == null ? "AcceptanceTest" : match.group(1);
-                    continue;
-                }
-                String test = match.group(2) == null ? owner : match.group(2);
-                if (test != null) {
-                    var type = Class.forName("dev.marulabs.potsledge.physics." + test);
-                    String method = match.group(3);
+                String test = match.group(1);
+                var type = Class.forName("dev.marulabs.potsledge.physics." + test);
+                String member = match.group(2);
+                if (Character.isUpperCase(member.charAt(0))) {
+                    assertTrue(Arrays.stream(type.getDeclaredFields())
+                                     .anyMatch(f -> f.getName()
+                                                     .equals(member)),
+                               test + "." + member);
+                } else {
                     assertTrue(Arrays.stream(type.getDeclaredMethods())
                                      .anyMatch(m -> m.getName()
-                                                     .equals(method)),
-                               test + "." + method);
+                                                     .equals(member)),
+                               test + "." + member);
                     checked.add(test);
+                    methods++;
                 }
             }
         }
         assertEquals(Set.of("AcceptanceTest", "HammerPhysicsTest"), checked);
+        assertTrue(methods >= 30, "expected spec to reference acceptance methods, found " + methods);
     }
 }

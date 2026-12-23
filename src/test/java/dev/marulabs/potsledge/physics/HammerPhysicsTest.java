@@ -14,7 +14,7 @@ import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
 import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-// The invariants docs/physics-spec.md lists under "体とハンマーの動き", over random poses, terrain and input.
+// The invariants docs/physics-spec.md lists under "Body and hammer motion", over random poses, terrain and input.
 class HammerPhysicsTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
 
