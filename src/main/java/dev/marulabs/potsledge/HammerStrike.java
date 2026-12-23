@@ -164,7 +164,9 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
 
     private void activate(ServerLevel level, ServerPlayer driver, Origin origin, Vec3 head, float impact) {
         if (block.is(Blocks.LEVER)) {
-            LeverCollision.pull(level, pos, block);
+            if (LeverCollision.canFlipFrom(block, face)) {
+                LeverCollision.pull(level, pos, block);
+            }
             return;
         }
         // Buttons have an outline but no collision. The solver reports their support instead.

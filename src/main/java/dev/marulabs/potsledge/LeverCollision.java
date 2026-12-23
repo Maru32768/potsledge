@@ -34,6 +34,18 @@ final class LeverCollision {
         return Objects.requireNonNull(SHAPES.get(state));
     }
 
+    private static Direction lean(BlockState state) {
+        var off = state.getValue(LeverBlock.FACE) == AttachFace.WALL ? Direction.UP : state.getValue(LeverBlock.FACING)
+                                                                                           .getOpposite();
+        return state.getValue(LeverBlock.POWERED) ? off.getOpposite() : off;
+    }
+
+    static boolean canFlipFrom(BlockState state, Direction hitFace) {
+        return state.getValue(LeverBlock.FACE) != AttachFace.WALL || hitFace.getAxis()
+                                                                            .isHorizontal()
+                || hitFace == lean(state);
+    }
+
     private static List<AABB> model(BlockState state) {
         var face = state.getValue(LeverBlock.FACE);
         var facing = state.getValue(LeverBlock.FACING);
@@ -42,12 +54,8 @@ final class LeverCollision {
             case CEILING -> Direction.DOWN;
             case WALL -> facing;
         };
-        var lean = face == AttachFace.WALL ? Direction.UP : facing.getOpposite();
-        if (state.getValue(LeverBlock.POWERED)) {
-            lean = lean.getOpposite();
-        }
         var normal = Vec3.atLowerCornerOf(outward.getNormal());
-        var along = Vec3.atLowerCornerOf(lean.getNormal());
+        var along = Vec3.atLowerCornerOf(lean(state).getNormal());
         var across = normal.cross(along);
         var origin = new Vec3(.5, .5, .5).subtract(normal.scale(.5));
         var boxes = new ArrayList<AABB>();
