@@ -157,4 +157,42 @@ class PacketValidationTest {
         assertEquals(java.util.List.of(1), resent);
         assertEquals(1, queue.generation());
     }
+
+    @Test
+    void resetClearsPendingPacketsAndReportsPendingSize() {
+        var queue = new PotSyncQueue();
+        var state = new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0);
+        queue.accept(0, state, g -> fail("unexpected rejection"));
+        queue.accept(0, state, g -> fail("unexpected rejection"));
+        assertEquals(2, queue.pendingSize());
+
+        queue.reset();
+        assertEquals(0, queue.pendingSize());
+        assertEquals(1, queue.generation());
+        var applied = new AtomicInteger();
+        queue.drainTick(s -> {
+            applied.incrementAndGet();
+            return true;
+        }, g -> fail("unexpected rejection"));
+        assertEquals(0, applied.get());
+    }
+
+    @Test
+    void checksExactPlaneYawAngleControlAndEffectBoundaries() {
+        float pi = (float) Math.PI;
+        assertTrue(valid(new State(0, 0, 0.009, 0, 0, 1, 0, 0, 0, 0)));
+        assertFalse(valid(new State(0, 0, 0.011, 0, 0, 1, 0, 0, 0, 0)));
+        assertTrue(PacketValidation.valid(new State(0, 0, 0, 180, 0, 1, 0, 0, 0, 0), true, 0, 0, 0, 90));
+        assertTrue(PacketValidation.valid(new State(0, 0, 0, 105, 0, 1, 0, 0, 0, 0), true, 0, 0, 0, 0));
+        assertFalse(PacketValidation.valid(new State(0, 0, 0, 105.01f, 0, 1, 0, 0, 0, 0), true, 0, 0, 0, 0));
+        assertTrue(valid(new State(0, 0, 0, 0, pi, 1, 0, 0, 0, 0)));
+        assertTrue(valid(new State(0, 0, 0, 0, -pi, 1, 0, 0, 0, 0)));
+        assertFalse(valid(new State(0, 0, 0, 0, Math.nextUp(pi), 1, 0, 0, 0, 0)));
+        float cv = (float) PotPhysicsState.CONTROL_CENTER_V;
+        float cr = (float) PotPhysicsState.CONTROL;
+        assertTrue(valid(new State(0, 0, 0, 0, 0, 1, cr, cv, 0, 0)));
+        assertFalse(valid(new State(0, 0, 0, 0, 0, 1, cr + 0.01f, cv, 0, 0)));
+        assertTrue(valid(new State(0, 0, 0, 0, 0, 1, 0, cv - cr, 0, 0)));
+        assertFalse(valid(new State(0, 0, 0, 0, 0, 1, 0, cv - cr - 0.01f, 0, 0)));
+    }
 }

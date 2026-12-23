@@ -273,4 +273,22 @@ class PhysicsConfigStoreTest {
             assertEquals(PhysicsRules.parse(file.formatted(version)), PhysicsRules.parse(saved));
         }
     }
+
+    @Test
+    void switchingServersClearsUnconfirmedPendingEditsFromPreviousServer() {
+        PhysicsConfigStore.receive(0, true, rules(10));
+        PhysicsConfigStore.update("gravity", 35);
+        PhysicsConfigStore.save();
+        assertEquals(1, sent.size());
+
+        // Joining Server B triggers leave() before receiving Server B's rules.
+        PhysicsConfigStore.leave();
+        assertFalse(PhysicsConfigStore.canEdit());
+        PhysicsConfigStore.receive(0, true, rules(20));
+        assertEquals(20,
+                     PhysicsConfigStore.current()
+                                       .gravity());
+        PhysicsConfigStore.save();
+        assertEquals(1, sent.size(), "stale pending edit must not be resent to new server");
+    }
 }

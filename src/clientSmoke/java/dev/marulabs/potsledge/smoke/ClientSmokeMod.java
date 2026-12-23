@@ -1,0 +1,243 @@
+package dev.marulabs.potsledge.smoke;
+
+import dev.marulabs.potsledge.PotDismountC2SPayload;
+import dev.marulabs.potsledge.PotEntity;
+import dev.marulabs.potsledge.PotFinish;
+import dev.marulabs.potsledge.PotFinishRecipe;
+import dev.marulabs.potsledge.PotSledge;
+import dev.marulabs.potsledge.client.BlockSurfaceScreen;
+import dev.marulabs.potsledge.client.ClientPotController;
+import dev.marulabs.potsledge.client.PhysicsTuningScreen;
+import dev.marulabs.potsledge.physics.DismountHoldTracker;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public final class ClientSmokeMod implements ClientModInitializer {
+    private static final boolean ENABLED = Boolean.getBoolean("potsledge.clientSmokeTest");
+    private static final Path OUT_DIR = Path.of(System.getProperty("potsledge.smokeOut", "build/client-smoke"));
+
+    private final AtomicBoolean finished = new AtomicBoolean();
+    private volatile boolean setupDone;
+    private volatile int potId = -1;
+    private volatile int initialGen;
+    private volatile Throwable serverError;
+    private int tick;
+    private boolean creatingWorld;
+
+    @Override
+    public void onInitializeClient() {
+        if (!ENABLED) {
+            return;
+        }
+        var watchdog = new Thread(() -> {
+            try {
+                Thread.sleep(90_000L);
+            } catch (InterruptedException ignored) {
+                return;
+            }
+            if (!finished.get()) {
+                System.err.println("CLIENT SMOKE TIMEOUT after 90s");
+                Runtime.getRuntime()
+                       .halt(1);
+            }
+        }, "potsledge-smoke-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+    }
+
+    private void onTick(Minecraft mc) {
+        if (finished.get()) {
+            return;
+        }
+        try {
+            if (serverError != null) {
+                throw new AssertionError("Integrated server failure", serverError);
+            }
+            if (!creatingWorld
+                    && (mc.screen instanceof TitleScreen || mc.screen instanceof AccessibilityOnboardingScreen)
+                    && mc.getOverlay() == null) {
+                creatingWorld = true;
+                System.out.println("CLIENT SMOKE: creating flat world from " + mc.screen.getClass()
+                                                                                        .getSimpleName());
+                mc.options.onboardAccessibility = false;
+                mc.options.pauseOnLostFocus = false;
+                mc.options.renderDistance()
+                          .set(4);
+                mc.options.simulationDistance()
+                          .set(5);
+                mc.createWorldOpenFlows()
+                  .createFreshLevel("smoke-" + System.currentTimeMillis(),
+                                    new LevelSettings("smoke",
+                                                      GameType.CREATIVE,
+                                                      false,
+                                                      Difficulty.PEACEFUL,
+                                                      true,
+                                                      new GameRules(),
+                                                      WorldDataConfiguration.DEFAULT),
+                                    new WorldOptions(1L, false, false),
+                                    registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
+                                                            .getHolderOrThrow(WorldPresets.FLAT)
+                                                            .value()
+                                                            .createWorldDimensions(),
+                                    mc.screen);
+                return;
+            }
+            if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null
+                    || mc.getOverlay() != null) {
+                return;
+            }
+            tick++;
+            if (tick == 5) {
+                var recipes = mc.level.getRecipeManager();
+                require(recipes.byKey(PotSledge.id("pot_finish"))
+                               .orElseThrow()
+                               .value() instanceof PotFinishRecipe,
+                        "client pot_finish must be PotFinishRecipe");
+                require(!(recipes.byKey(ResourceLocation.withDefaultNamespace("armor_dye"))
+                                 .orElseThrow()
+                                 .value() instanceof PotFinishRecipe),
+                        "client armor_dye must stay vanilla");
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    try {
+                        setupPot(server.getPlayerList()
+                                       .getPlayers()
+                                       .getFirst());
+                    } catch (Throwable t) {
+                        serverError = t;
+                    }
+                });
+            } else if (tick == 15) {
+                require(setupDone, "integrated server setup did not finish");
+                require(mc.player.getVehicle() instanceof PotEntity pot && pot.getId() == potId,
+                        "client player must be riding placed pot");
+                var pot = (PotEntity) mc.player.getVehicle();
+                require(pot.finish()
+                           .material() == PotFinish.Material.GOLD
+                        && pot.finish()
+                              .coats() == 5,
+                        "client pot finish mismatch: " + pot.finish());
+            } else if (tick >= 16 && tick <= 45) {
+                ClientPotController.aim(tick < 30 ? 8 : -8, tick < 25 ? -6 : 4);
+            } else if (tick == 46) {
+                saveScreenshot(mc, "riding.png");
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    try {
+                        var player = server.getPlayerList()
+                                           .getPlayers()
+                                           .getFirst();
+                        require(player.getVehicle() instanceof PotEntity pot && pot.getId() == potId,
+                                "server player must still be riding");
+                        var pot = (PotEntity) player.getVehicle();
+                        require(pot.generation() == initialGen,
+                                "runaway PotCorrection detected: " + initialGen + " -> " + pot.generation());
+                    } catch (Throwable t) {
+                        serverError = t;
+                    }
+                });
+            } else if (tick == 50) {
+                mc.setScreen(new PhysicsTuningScreen(null));
+            } else if (tick == 55) {
+                require(mc.screen instanceof PhysicsTuningScreen, "PhysicsTuningScreen did not open");
+                saveScreenshot(mc, "tuning.png");
+                mc.setScreen(new BlockSurfaceScreen(null));
+            } else if (tick == 60) {
+                require(mc.screen instanceof BlockSurfaceScreen, "BlockSurfaceScreen did not open");
+                saveScreenshot(mc, "surfaces.png");
+                mc.setScreen(null);
+            } else if (tick == 65) {
+                var tracker = new DismountHoldTracker();
+                for (int i = 0; i < 14; i++) {
+                    require(!tracker.update(true), "dismount triggered early at tick " + (i + 1));
+                }
+                require(tracker.update(true), "dismount should trigger at tick 15");
+                ClientPlayNetworking.send(new PotDismountC2SPayload(potId));
+            } else if (tick == 72) {
+                require(mc.player.getVehicle() == null, "client should have dismounted cleanly");
+                System.out.println("CLIENT SMOKE PASS");
+                finished.set(true);
+                mc.stop();
+            }
+        } catch (Throwable t) {
+            finished.set(true);
+            t.printStackTrace();
+            Runtime.getRuntime()
+                   .halt(1);
+        }
+    }
+
+    private void setupPot(ServerPlayer player) {
+        var level = player.serverLevel();
+        var floor = new BlockPos(0, -61, 0);
+        level.setBlockAndUpdate(floor, Blocks.POLISHED_ANDESITE.defaultBlockState());
+        var stack = new ItemStack(PotSledge.POT_ITEM);
+        for (int i = 0; i < 5; i++) {
+            var input = CraftingInput.of(2, 1, List.of(stack, new ItemStack(Items.GOLD_INGOT)));
+            var recipe = level.getRecipeManager()
+                              .getRecipeFor(RecipeType.CRAFTING, input, level)
+                              .orElseThrow();
+            stack = recipe.value()
+                          .assemble(input, level.registryAccess());
+        }
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(floor.above()), Direction.UP, floor, false);
+        var placed = stack.useOn(new UseOnContext(level, player, InteractionHand.MAIN_HAND, stack, hit));
+        require(placed.consumesAction(), "failed to place pot");
+        var pot = level.getEntitiesOfClass(PotEntity.class, new AABB(floor.above()).inflate(.5))
+                       .getFirst();
+        pot.setPlane(0f);
+        require(player.startRiding(pot, true), "failed to mount pot");
+        potId = pot.getId();
+        initialGen = pot.generation();
+        setupDone = true;
+    }
+
+    private static void saveScreenshot(Minecraft mc, String fileName) throws IOException {
+        Files.createDirectories(OUT_DIR);
+        try (var image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            image.writeToFile(OUT_DIR.resolve(fileName)
+                                     .toFile());
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

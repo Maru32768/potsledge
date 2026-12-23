@@ -7,6 +7,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.function.Predicate;
+
 public record PotStateSyncC2SPayload(int entityId, int generation, State state,
         Layout layout) implements CustomPacketPayload {
     // Each layout adds to the one before it and has an id of its own. PLAIN is all the oldest copy of the mod
@@ -27,6 +29,16 @@ public record PotStateSyncC2SPayload(int entityId, int generation, State state,
 
         Layout(String id) {
             type = new Type<>(ResourceLocation.fromNamespaceAndPath(PotSledge.NAMESPACE, id));
+        }
+
+        public static Layout selectNewest(Predicate<Type<PotStateSyncC2SPayload>> canSend) {
+            Layout chosen = PLAIN;
+            for (var layout : values()) {
+                if (canSend.test(layout.type)) {
+                    chosen = layout;
+                }
+            }
+            return chosen;
         }
     }
 

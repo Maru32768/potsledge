@@ -54,4 +54,36 @@ class PlaneBasisTest {
         left.snapCardinal(-1);
         assertEquals(-90, left.plane.yawDeg(), 1e-9);
     }
+
+    @Test
+    void projectAndChordMatchAnalyticalAxisAndObliqueSlices() {
+        var east = new PlaneBasis(0);
+        assertEquals(3.0, east.project(3.0, 4.0), 1e-12);
+        var south = new PlaneBasis(90);
+        assertEquals(4.0, south.project(3.0, 4.0), 1e-12);
+
+        // Axis-aligned inclusion/exclusion at the exact halfWidth boundary.
+        var eastChord = east.chord(-1.0, 2.0, -0.5, 0.5, 0.25);
+        assertNotNull(eastChord);
+        assertEquals(-1.25, eastChord.enter(), 1e-12);
+        assertEquals(2.25, eastChord.exit(), 1e-12);
+        assertNull(east.chord(-1.0, 2.0, 0.26, 0.5, 0.25));
+        assertNull(east.chord(-1.0, 2.0, -0.5, -0.26, 0.25));
+
+        var southChord = south.chord(-0.5, 0.5, -1.0, 2.0, 0.25);
+        assertNotNull(southChord);
+        assertEquals(-1.25, southChord.enter(), 1e-12);
+        assertEquals(2.25, southChord.exit(), 1e-12);
+        assertNull(south.chord(0.26, 0.5, -1.0, 2.0, 0.25));
+        assertNull(south.chord(-0.5, -0.26, -1.0, 2.0, 0.25));
+
+        // Oblique yaw checks exact enter/exit math and rejects vanishing chords.
+        var oblique = new PlaneBasis(30);
+        var chord = oblique.chord(-0.5, 1.5, -0.25, 0.75, 0.25);
+        assertNotNull(chord);
+        double ux = Math.cos(Math.toRadians(30)), uz = Math.sin(Math.toRadians(30));
+        assertEquals(-0.75 / ux, chord.enter(), 1e-12);
+        assertEquals(1.0 / uz, chord.exit(), 1e-12);
+        assertNull(east.chord(-5e-10, 5e-10, -0.5, 0.5, 0.0));
+    }
 }

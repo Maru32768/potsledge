@@ -46,6 +46,27 @@ sourceSets {
         compileClasspath += sourceSets.main.output + sourceSets.client.output + sourceSets.client.compileClasspath
         runtimeClasspath += output + sourceSets.main.output + sourceSets.client.output + sourceSets.client.runtimeClasspath
     }
+    jmh {
+        java.srcDir 'src/jmh/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+    clientSmoke {
+        compileClasspath += sourceSets.main.output + sourceSets.client.output + sourceSets.client.compileClasspath
+        runtimeClasspath += output + sourceSets.main.output + sourceSets.client.output + sourceSets.client.runtimeClasspath
+    }
+}
+
+configurations {
+    pitest
+}
+
+loom.runs.create('clientSmoke') {
+    inherit loom.runs.getByName('client')
+    source sourceSets.clientSmoke
+    runDir 'build/run/clientSmoke'
+    vmArg '-Dpotsledge.clientSmokeTest=true'
+    property 'potsledge.smokeOut', layout.buildDirectory.dir('client-smoke').get().asFile.absolutePath
 }
 
 repositories { mavenCentral() }
@@ -69,12 +90,23 @@ dependencies {
     knotTestImplementation "net.fabricmc:fabric-loader-junit:${loader_version}"
     knotTestImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     knotTestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    pitest 'org.pitest:pitest-command-line:1.17.4'
+    pitest 'org.pitest:pitest-junit5-plugin:1.2.1'
+    pitest platform('org.junit:junit-bom:5.11.4')
+
+    jmhImplementation 'org.openjdk.jmh:jmh-core:1.37'
+    jmhAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
 }
 
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
+    if (name == 'compileJmhJava') {
+        options.errorprone.enabled = false
+        return
+    }
     options.compilerArgs.add('-Werror')
     options.errorprone {
         disableWarningsInGeneratedCode = true
@@ -91,7 +123,7 @@ tasks.withType(JavaCompile).configureEach {
         option('NullAway:KnownInitializers', 'net.minecraft.client.gui.screens.Screen.init')
         option('NullAway:AnnotatedPackages', 'dev.marulabs.potsledge')
         option('NullAway:ExcludedFieldAnnotations', 'org.spongepowered.asm.mixin.Shadow')
-        if (name in ['compileTestJava', 'compileKnotTestJava', 'compileGametestJava']) {
+        if (name in ['compileTestJava', 'compileKnotTestJava', 'compileGametestJava', 'compileClientSmokeJava']) {
             disable('NullAway')
         } else {
             error('NullAway')
@@ -174,4 +206,61 @@ tasks.register('climbStage', JavaExec) {
     systemProperty 'stage.root', projectDir
     maxHeapSize = '1g'
     args 'demo/stage.txt'
+}
+
+tasks.register('physicsMetrics', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.potsledge.physics.PhysicsMetrics'
+    workingDir projectDir
+    args layout.buildDirectory.file('metrics.txt').get().asFile.absolutePath
+}
+
+tasks.register('pitestPhysics', JavaExec) {
+    dependsOn tasks.named('classes'), tasks.named('testClasses')
+    mainClass = 'org.pitest.mutationtest.commandline.MutationCoverageReport'
+    classpath = configurations.pitest
+    def target = (findProperty('pitestTarget') ?: 'dev.marulabs.potsledge.physics.*').toString()
+    def reportDir = layout.buildDirectory.dir('reports/pitest').get().asFile
+    def cpFile = layout.buildDirectory.file('tmp/pitest/classpath.txt').get().asFile
+    def mutableCodePaths = sourceSets.main.output.classesDirs.files.collect { it.absolutePath }.join(',')
+    def cpFiles = (sourceSets.test.runtimeClasspath + configurations.pitest).files
+    doFirst {
+        reportDir.mkdirs()
+        cpFile.parentFile.mkdirs()
+        def uniquePaths = new LinkedHashSet<String>()
+        cpFiles.each { uniquePaths.add(it.absolutePath) }
+        cpFile.setText(uniquePaths.join(System.lineSeparator()) + System.lineSeparator(), 'UTF-8')
+    }
+    args '--reportDir', reportDir.absolutePath,
+            '--targetClasses', target,
+            '--targetTests', 'dev.marulabs.potsledge.physics.*',
+            '--sourceDirs', file('src/main/java').absolutePath,
+            '--mutableCodePaths', mutableCodePaths,
+            '--classPathFile', cpFile.absolutePath,
+            '--includeLaunchClasspath=false',
+            '--useClasspathJar=true',
+            '--outputFormats', 'HTML,XML',
+            '--threads', '4',
+            '--timestampedReports=false'
+}
+
+tasks.register('jmhPhysics', JavaExec) {
+    dependsOn tasks.named('jmhClasses')
+    mainClass = 'org.openjdk.jmh.Main'
+    classpath = sourceSets.jmh.runtimeClasspath
+    workingDir layout.buildDirectory
+    def quick = findProperty('jmhQuick')?.toString() == 'true'
+    if (quick) {
+        args 'PhysicsBenchmarks', '-wi', '1', '-i', '2', '-f', '1', '-r', '200ms', '-w', '200ms'
+    } else {
+        args 'PhysicsBenchmarks'
+    }
+}
+
+tasks.register('cleanClientSmokeRunDir', Delete) {
+    delete layout.buildDirectory.dir('run/clientSmoke')
+}
+
+tasks.named('runClientSmoke') {
+    dependsOn tasks.named('cleanClientSmokeRunDir')
 }

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "potsledge_client_smoke",
+  "version": "0.1.0",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.marulabs.potsledge.smoke.ClientSmokeMod"
+    ]
+  },
+  "depends": {
+    "potsledge": "*"
+  }
+}

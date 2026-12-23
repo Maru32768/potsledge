@@ -7,7 +7,8 @@
     "fabric-gametest": [
       "dev.marulabs.potsledge.gametest.PotLifecycleGameTest",
       "dev.marulabs.potsledge.gametest.HammerStrikeGameTest",
-      "dev.marulabs.potsledge.gametest.PotSyncAndTerrainGameTest"
+      "dev.marulabs.potsledge.gametest.PotSyncAndTerrainGameTest",
+      "dev.marulabs.potsledge.gametest.MultiplayerCompatGameTest"
     ]
   },
   "depends": {

@@ -101,19 +101,37 @@ public class WireCompatibilityTest {
     }
 
     @Test
-    void syncedDataKeepsItsSerializerOrder() throws IllegalAccessException {
-        var accessors = new ArrayList<EntityDataAccessor<?>>();
+    void syncedDataKeepsItsFieldAndSerializerOrder() throws IllegalAccessException {
+        record Entry(String name, EntityDataAccessor<?> accessor) {
+        }
+        var entries = new ArrayList<Entry>();
         for (var field : PotEntity.class.getDeclaredFields()) {
             if (field.getType() == EntityDataAccessor.class) {
                 field.setAccessible(true);
-                accessors.add((EntityDataAccessor<?>) field.get(null));
+                entries.add(new Entry(field.getName(), (EntityDataAccessor<?>) field.get(null)));
             }
         }
-        accessors.sort(Comparator.comparingInt(EntityDataAccessor::id));
+        entries.sort(Comparator.comparingInt(entry -> entry.accessor()
+                                                           .id()));
+        assertEquals(List.of("YAW", "ANGLE", "LENGTH", "TARGET_U", "TARGET_V", "SHAKE", "GENERATION"),
+                     entries.stream()
+                            .map(Entry::name)
+                            .toList());
         assertEquals(List.of(FLOAT, FLOAT, FLOAT, FLOAT, FLOAT, INT, INT),
-                     accessors.stream()
-                              .map(EntityDataAccessor::serializer)
-                              .toList());
+                     entries.stream()
+                            .map(entry -> entry.accessor()
+                                               .serializer())
+                            .toList());
+    }
+
+    @Test
+    void selectNewestPicksHighestSupportedLayoutForLegacyServers() {
+        assertEquals(Layout.PLAIN, Layout.selectNewest(type -> false));
+        assertEquals(Layout.PLAIN, Layout.selectNewest(type -> type.equals(Layout.PLAIN.type)));
+        assertEquals(Layout.EFFECTS, Layout.selectNewest(type -> type.equals(Layout.EFFECTS.type)));
+        assertEquals(Layout.TILT,
+                     Layout.selectNewest(type -> type.equals(Layout.PLAIN.type) || type.equals(Layout.TILT.type)));
+        assertEquals(Layout.STRIKE, Layout.selectNewest(type -> true));
     }
 
     // PotSledge.id triggers entity and item registration, which needs Fabric's changes to vanilla bootstrap.

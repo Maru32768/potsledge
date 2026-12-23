@@ -20,6 +20,10 @@ public final class PotSyncQueue {
         return generation;
     }
 
+    int pendingSize() {
+        return pending.size();
+    }
+
     public void reset() {
         pending.clear();
         budget = MAX_BURST;
@@ -40,6 +44,7 @@ public final class PotSyncQueue {
             reject(onReject);
             return;
         }
+        ticksSinceCorrection = 0;
         pending.addLast(state);
     }
 

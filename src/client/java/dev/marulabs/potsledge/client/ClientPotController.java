@@ -61,7 +61,7 @@ public final class ClientPotController implements ClientModInitializer {
     private static float viewYaw;
     private static int indicator;
     private static int turn;
-    private static int generation;
+    private static final PotSyncSession syncSession = new PotSyncSession();
     private static boolean leftHeld, rightHeld, tuneHeld, blockSurfacesHeld;
 
     private static double lastFrameTime;
@@ -115,8 +115,8 @@ public final class ClientPotController implements ClientModInitializer {
         HudRenderCallback.EVENT.register((g, time) -> draw(g, time.getGameTimeDeltaPartialTick(false)));
         ClientPlayNetworking.registerGlobalReceiver(PotCorrection.TYPE, (packet, context) -> {
             var update = packet.snapshot();
-            if (driven != null && driven == mounted() && update.entityId() == driven.getId()) {
-                generation = update.generation();
+            if (driven != null && driven == mounted()
+                    && syncSession.acceptCorrection(update.entityId(), update.generation())) {
                 var pose = reset(driven, update.state());
                 driven.applyClientFramePose(pose, Minecraft.getInstance().player);
                 var shoulder = driven.shoulder(driven.position(), driven.tilt());
@@ -241,7 +241,7 @@ public final class ClientPotController implements ClientModInitializer {
             mc.options.setCameraType(previousCamera);
         }
         driven = pot;
-        generation = pot.generation();
+        syncSession.attach(pot.getId(), pot.generation());
         indicator = 0;
         turn = 0;
         leftHeld = rightHeld = false;
@@ -267,6 +267,7 @@ public final class ClientPotController implements ClientModInitializer {
             mc.options.setCameraType(previousCamera);
         }
         driven = null;
+        syncSession.detach();
         cachedSlice = List.of();
         sliceValid = false;
         indicator = 0;
@@ -367,13 +368,11 @@ public final class ClientPotController implements ClientModInitializer {
 
             @Override
             public void onSyncTick(State synced) {
-                var layout = PotStateSyncC2SPayload.Layout.PLAIN;
-                for (var newer : PotStateSyncC2SPayload.Layout.values()) {
-                    if (ClientPlayNetworking.canSend(newer.type)) {
-                        layout = newer;
-                    }
-                }
-                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(), generation, synced, layout));
+                var layout = PotStateSyncC2SPayload.Layout.selectNewest(ClientPlayNetworking::canSend);
+                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
+                                                                     syncSession.generation(),
+                                                                     synced,
+                                                                     layout));
             }
         });
         pot.applyClientFramePose(drive.pose(), mc.player);

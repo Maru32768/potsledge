@@ -118,12 +118,17 @@ Gradle 9.8.2とLoom 1.19.7の起動用にJDK 25、コンパイル･テストと
 .\gradlew.bat spotlessCheck
 .\gradlew.bat check
 .\gradlew.bat build --no-daemon
+.\gradlew.bat verifyProductionServer --no-daemon
+.\gradlew.bat runClientSmoke --no-daemon
+.\gradlew.bat physicsMetrics
+.\gradlew.bat pitestPhysics
+.\gradlew.bat jmhPhysics -PjmhQuick=true
 .\gradlew.bat runClient
 ```
 
 Javaの整形にはSpotlessと[Eclipseの設定](config/eclipse-formatter.xml)を使います。`spotlessApply`は、単文の`if`･`else`･`for`･`while`･`do`にも波括弧を付けて整形します。`else if`はつなげたままにします。`spotlessCheck`でファイルを書き換えずに書式を検査できます。
 
-`check`と`build`は書式検査とテストを実行します。MODとテストのコンパイル時にはError Proneが動き、警告もビルドエラーになります。enumのswitchで`default`を使うと、定数を追加したときに処理の漏れに気づけないため、独自の検査で禁止しています。NullAwayによるnullの検査は共通コードとクライアント専用コードが対象です。
+`check`と`build`は書式検査、単体テスト(JUnit 5の実行順ランダム化･jqwikのメタモーフィック/Fuzz/同期状態機械検査･`demo/climb.txt`のリプレイ回帰)、`knotTest`(Fabric Loader Knot下での全14Mixin適用監査)、`runGameTest`(実サーバー統合テスト)を実行します。`verifyProductionServer`はremap済みの配布用JARを使って本番サーバーランチャーでGameTestを実行します。`runClientSmoke`は一時ワールドを作成し、クライアント予測･設定画面･描画･降車を確認します。`physicsMetrics`･`pitestPhysics`･`jmhPhysics`はそれぞれ仕様計測表出力、物理パッケージの変異テスト、処理時間ベンチマーク用です。MODとテストのコンパイル時にはError Proneが動き、警告もビルドエラーになります。enumのswitchで`default`を使うと、定数を追加したときに処理の漏れに気づけないため、独自の検査で禁止しています。NullAwayによるnullの検査は共通コードとクライアント専用コードが対象です。
 
 配布用JARは`build/libs/potsledge-0.1.0.jar`です。クライアント物理は20Hzのゲームtickから分離された320Hz固定タイムステップで毎描画フレーム進行し、体とハンマー(質量は柄のヘッド寄りの1点)を2つの質点として、力に上限のある回転･伸縮のモーターと地形との接触を反復法でまとめて解きます。カーソルは既定ではワールドに固定され(マウスを止めているときと動かしているときで、体と一緒に動く割合を調整できます)、マウスが速いと同じカウントで大きく動き、ヘッドの近くにある間はヘッドへゆっくり戻ります。カメラは肩の位置を臨界減衰の2次遅れで追います(固有角振動数は既定8.5/秒で、設定画面の｢カメラの追従｣で変えられ、30で肩に固定)。そのため、跳んだり落ちたりしても十字は画面上であまり動きません。壺と中の体は、ブロックの端からはみ出して立つと、はみ出した側へ傾きます(設定画面の｢壺の底の平たさ｣と｢壺の起き上がり｣で変えられます)。物理の仕様は[docs/physics-spec.md](docs/physics-spec.md)にあります。サーバー同期は16サブステップ(50ms)単位の20Hzで送信され、サーバーは搭乗者･移動量･可動範囲･地形への侵入を検査します。
 
