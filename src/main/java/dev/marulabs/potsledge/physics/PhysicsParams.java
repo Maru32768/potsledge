@@ -2,6 +2,7 @@ package dev.marulabs.potsledge.physics;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
+import java.util.List;
 
 // Masses are in units of the hammer's mass, so forces are in hammer masses x blocks/s^2.
 public record PhysicsParams(double mouseSensitivity, double soundVolume, double stoneFriction, double potGrip,
@@ -10,51 +11,69 @@ public record PhysicsParams(double mouseSensitivity, double soundVolume, double 
         double extendSpeed, double extendReach, double extendForce, double cursorSlowGain, double cursorFastGain,
         double cursorGainSpeed, double cursorReturn, double cursorReturnReach, double cursorPin, double cursorPinMoving,
         double cameraFollow, double tiltRock, double tiltRighting) {
-    // potGrip holds the pot at friction .8 on default ground, where the head works from .175.
-    public static final PhysicsParams DEFAULT = new PhysicsParams(1.95,
-                                                                  100,
-                                                                  .175,
-                                                                  .8 / .175,
-                                                                  6,
-                                                                  .1,
-                                                                  6.5,
-                                                                  22,
-                                                                  .22,
-                                                                  7,
-                                                                  .6,
-                                                                  1400,
-                                                                  75,
-                                                                  .5,
-                                                                  270,
-                                                                  40,
-                                                                  1.75,
-                                                                  700,
-                                                                  1.2,
-                                                                  10,
-                                                                  15500,
-                                                                  7.2,
-                                                                  1.1,
-                                                                  1,
-                                                                  1,
-                                                                  8.5,
-                                                                  .5,
-                                                                  7.5);
-
-    // {min, max} per component, in declaration order.
-    private static final double[][] RANGES = {{.1, 5}, {0, 100}, {0, 2}, {0, 20}, {0, 20}, {0, 20}, {.5, 40}, {5, 60}, {0, 2}, {2, 20}, {.5, 1}, {100, 3600}, {1, 200}, {.01, 2}, {0, 3000}, {5, 200}, {.3, 4}, {0, 3000}, {0, 10}, {.1, 30}, {1000, 40000}, {0, 100}, {.1, 10}, {0, 1}, {0, 1}, {1, CameraLag.FIXED}, {.1, 20}, {1, 60}};
-
     private static final RecordComponent[] COMPONENTS = PhysicsParams.class.getRecordComponents();
+
+    private record Def(String name, double standard, double min, double max) {
+    }
+
+    // potGrip holds the pot at friction .8 on default ground, where the head works from .175.
+    private static final List<Def> DEFS = List.of(new Def("mouseSensitivity", 1.95, .1, 5),
+                                                  new Def("soundVolume", 100, 0, 100),
+                                                  new Def("stoneFriction", .175, 0, 2),
+                                                  new Def("potGrip", .8 / .175, 0, 20),
+                                                  new Def("headGrip", 6, 0, 20),
+                                                  new Def("headSlip", .1, 0, 20),
+                                                  new Def("gripSpeed", 6.5, .5, 40),
+                                                  new Def("gravity", 22, 5, 60),
+                                                  new Def("airDrag", .22, 0, 2),
+                                                  new Def("bodyMass", 7, 2, 20),
+                                                  new Def("hammerBalance", .6, .5, 1),
+                                                  new Def("swingSpeed", 1400, 100, 3600),
+                                                  new Def("swingGain", 75, 1, 200),
+                                                  new Def("swingSoft", .5, .01, 2),
+                                                  new Def("swingForce", 270, 0, 3000),
+                                                  new Def("extendSpeed", 40, 5, 200),
+                                                  new Def("extendReach", 1.75, .3, 4),
+                                                  new Def("extendForce", 700, 0, 3000),
+                                                  new Def("cursorSlowGain", 1.2, 0, 10),
+                                                  new Def("cursorFastGain", 10, .1, 30),
+                                                  new Def("cursorGainSpeed", 15500, 1000, 40000),
+                                                  new Def("cursorReturn", 7.2, 0, 100),
+                                                  new Def("cursorReturnReach", 1.1, .1, 10),
+                                                  new Def("cursorPin", 1, 0, 1),
+                                                  new Def("cursorPinMoving", 1, 0, 1),
+                                                  new Def("cameraFollow", 8.5, 1, CameraLag.FIXED),
+                                                  new Def("tiltRock", .5, .1, 20),
+                                                  new Def("tiltRighting", 7.5, 1, 60));
+
+    static {
+        if (DEFS.size() != COMPONENTS.length) {
+            throw new IllegalStateException(DEFS.size() + " defs for " + COMPONENTS.length + " components");
+        }
+        for (int i = 0; i < COMPONENTS.length; i++) {
+            Def def = DEFS.get(i);
+            boolean ordered = Double.isFinite(def.min) && Double.isFinite(def.standard) && Double.isFinite(def.max)
+                    && def.min <= def.standard && def.standard <= def.max && def.min < def.max;
+            if (!def.name.equals(COMPONENTS[i].getName()) || !ordered) {
+                throw new IllegalStateException(def + " for " + COMPONENTS[i].getName());
+            }
+        }
+    }
+
+    public static final PhysicsParams DEFAULT = of(DEFS.stream()
+                                                       .mapToDouble(Def::standard)
+                                                       .toArray());
 
     public double get(String name) {
         return values()[index(name)];
     }
 
     public static double min(String name) {
-        return RANGES[index(name)][0];
+        return DEFS.get(index(name)).min;
     }
 
     public static double max(String name) {
-        return RANGES[index(name)][1];
+        return DEFS.get(index(name)).max;
     }
 
     public PhysicsParams with(String name, double value) {
@@ -64,9 +83,10 @@ public record PhysicsParams(double mouseSensitivity, double soundVolume, double 
     }
 
     public PhysicsParams sanitized() {
-        double[] v = values(), fallback = DEFAULT.values();
+        double[] v = values();
         for (int i = 0; i < v.length; i++) {
-            v[i] = Double.isFinite(v[i]) ? Math.clamp(v[i], RANGES[i][0], RANGES[i][1]) : fallback[i];
+            Def def = DEFS.get(i);
+            v[i] = Double.isFinite(v[i]) ? Math.clamp(v[i], def.min, def.max) : def.standard;
         }
         return of(v);
     }

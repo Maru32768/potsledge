@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge.client;
 
+import dev.marulabs.potsledge.client.PhysicsTuningCatalog.Spec;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,39 +19,6 @@ import java.util.List;
 import java.util.Locale;
 
 public final class PhysicsTuningScreen extends Screen {
-    private record Spec(String name, double min, double max, double step, String format) {
-    }
-
-    // The first row is this player's own (PhysicsRules.OWN); the rest are the world's.
-    private static final List<Spec> SPECS = List.of(new Spec("mouseSensitivity", .1, 5, .05, "%.2f"),
-                                                    new Spec("soundVolume", 0, 100, 1, "%.0f%%"),
-                                                    new Spec("stoneFriction", 0, 2, .005, "%.3f"),
-                                                    new Spec("potGrip", 0, 20, .01, "%.2f"),
-                                                    new Spec("headGrip", 0, 20, .5, "%.1f"),
-                                                    new Spec("headSlip", 0, 20, .05, "%.2f"),
-                                                    new Spec("gripSpeed", .5, 40, .5, "%.1f"),
-                                                    new Spec("gravity", 5, 60, 1, "%.0f"),
-                                                    new Spec("airDrag", 0, 2, .01, "%.2f"),
-                                                    new Spec("bodyMass", 2, 20, .5, "%.1f"),
-                                                    new Spec("hammerBalance", .5, 1, .01, "%.2f"),
-                                                    new Spec("swingSpeed", 100, 3600, 10, "%.0f"),
-                                                    new Spec("swingGain", 1, 200, 1, "%.0f"),
-                                                    new Spec("swingSoft", .01, 2, .01, "%.2f"),
-                                                    new Spec("swingForce", 0, 3000, 5, "%.0f"),
-                                                    new Spec("extendSpeed", 5, 200, 1, "%.0f"),
-                                                    new Spec("extendReach", .3, 4, .05, "%.2f"),
-                                                    new Spec("extendForce", 0, 3000, 10, "%.0f"),
-                                                    new Spec("cursorSlowGain", 0, 10, .05, "%.2f"),
-                                                    new Spec("cursorFastGain", .1, 30, .1, "%.1f"),
-                                                    new Spec("cursorGainSpeed", 1000, 40000, 500, "%.0f"),
-                                                    new Spec("cursorReturn", 0, 100, .1, "%.1f"),
-                                                    new Spec("cursorReturnReach", .1, 10, .05, "%.2f"),
-                                                    new Spec("cursorPin", 0, 1, .05, "%.2f"),
-                                                    new Spec("cursorPinMoving", 0, 1, .05, "%.2f"),
-                                                    new Spec("cameraFollow", 1, 30, .5, "%.1f"),
-                                                    new Spec("tiltRock", .1, 20, .05, "%.2f"),
-                                                    new Spec("tiltRighting", 1, 60, .5, "%.1f"));
-
     private static final int HEADER_H = 28;
     private static final int FOOTER_H = 32;
     private static final int ROW_PITCH = 22;
@@ -90,20 +58,14 @@ public final class PhysicsTuningScreen extends Screen {
         int colW = Math.min(170, (width - 28) / 2);
         int leftX = width / 2 - colW - 4;
         int rightX = width / 2 + 4;
-        int worldTop = LABEL_H + ROW_PITCH + LABEL_H;
-        int contentH = worldTop + (SPECS.size() - 1) / 2 * ROW_PITCH;
+        int worldTop = sectionHeight(PhysicsTuningCatalog.OWN_SPECS);
+        int contentH = worldTop + sectionHeight(PhysicsTuningCatalog.WORLD_SPECS);
         int viewH = Math.max(40, height - HEADER_H - FOOTER_H);
         maxScroll = Math.max(0, contentH - viewH + 6);
         scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
 
-        for (int i = 0; i < SPECS.size(); i++) {
-            Spec spec = SPECS.get(i);
-            int x = i % 2 == 0 ? leftX : rightX;
-            int y = HEADER_H + (i < 2 ? LABEL_H : worldTop + (i / 2 - 1) * ROW_PITCH);
-            ParamSlider slider = new ParamSlider(x, y, colW, 19, spec);
-            sliders.add(addRenderableWidget(slider));
-            baseYs.add(y);
-        }
+        addSection(PhysicsTuningCatalog.OWN_SPECS, HEADER_H, leftX, rightX, colW);
+        addSection(PhysicsTuningCatalog.WORLD_SPECS, HEADER_H + worldTop, leftX, rightX, colW);
         applyScrollLayout();
 
         int btnY = height - 25;
@@ -145,6 +107,19 @@ public final class PhysicsTuningScreen extends Screen {
                                   .bounds(startBtnX + (btnW + btnGap) * 3, btnY, btnW, 20)
                                   .build());
         syncFromStore();
+    }
+
+    // A section is its label and its sliders two to a row; an odd one out leaves the last cell empty.
+    private static int sectionHeight(List<Spec> specs) {
+        return LABEL_H + (specs.size() + 1) / 2 * ROW_PITCH;
+    }
+
+    private void addSection(List<Spec> specs, int top, int leftX, int rightX, int colW) {
+        for (int i = 0; i < specs.size(); i++) {
+            int y = top + LABEL_H + i / 2 * ROW_PITCH;
+            sliders.add(addRenderableWidget(new ParamSlider(i % 2 == 0 ? leftX : rightX, y, colW, 19, specs.get(i))));
+            baseYs.add(y);
+        }
     }
 
     private void syncFromStore() {
@@ -229,7 +204,7 @@ public final class PhysicsTuningScreen extends Screen {
         drawSection(g,
                     text(PhysicsConfigStore.canEdit() ? "tuning.world"
                             : minecraft.level == null ? "tuning.world.outside" : "tuning.world.read_only"),
-                    LABEL_H + ROW_PITCH);
+                    sectionHeight(PhysicsTuningCatalog.OWN_SPECS));
         if (copiedNotice) {
             g.drawCenteredString(font, text("tuning.copied"), width / 2, height - FOOTER_H - 10, 0xff98f5a4);
         }
@@ -248,7 +223,7 @@ public final class PhysicsTuningScreen extends Screen {
     }
 
     private static Component format(Spec spec, double value) {
-        return Component.literal(String.format(Locale.ROOT, spec.format, value));
+        return Component.literal(String.format(Locale.ROOT, spec.format(), value));
     }
 
     private static final class ParamSlider extends AbstractSliderButton {
@@ -262,39 +237,39 @@ public final class PhysicsTuningScreen extends Screen {
                   Component.empty(),
                   toRatio(spec,
                           PhysicsConfigStore.current()
-                                            .get(spec.name)));
+                                            .get(spec.name())));
             this.spec = spec;
-            setTooltip(Tooltip.create(CommonComponents.joinLines(text("param." + spec.name
-                    + ".tooltip"), text("param.default", format(spec, PhysicsParams.DEFAULT.get(spec.name))))));
+            setTooltip(Tooltip.create(CommonComponents.joinLines(text("param." + spec.name()
+                    + ".tooltip"), text("param.default", format(spec, PhysicsParams.DEFAULT.get(spec.name()))))));
             updateMessage();
         }
 
         private static double toRatio(Spec spec, double actual) {
-            return Mth.clamp((actual - spec.min) / (spec.max - spec.min), 0.0, 1.0);
+            return Mth.clamp((actual - spec.min()) / (spec.max() - spec.min()), 0.0, 1.0);
         }
 
         private double toActual() {
-            double raw = spec.min + value * (spec.max - spec.min);
-            double snapped = Math.round(raw / spec.step) * spec.step;
-            return Mth.clamp(snapped, spec.min, spec.max);
+            double raw = spec.min() + value * (spec.max() - spec.min());
+            double snapped = Math.round(raw / spec.step()) * spec.step();
+            return Mth.clamp(snapped, spec.min(), spec.max());
         }
 
         void syncFromStore() {
             this.value = toRatio(spec,
                                  PhysicsConfigStore.current()
-                                                   .get(spec.name));
-            this.active = PhysicsRules.OWN.contains(spec.name) || PhysicsConfigStore.canEdit();
+                                                   .get(spec.name()));
+            this.active = PhysicsRules.OWN.contains(spec.name()) || PhysicsConfigStore.canEdit();
             updateMessage();
         }
 
         @Override
         protected void updateMessage() {
-            setMessage(CommonComponents.optionNameValue(text("param." + spec.name), format(spec, toActual())));
+            setMessage(CommonComponents.optionNameValue(text("param." + spec.name()), format(spec, toActual())));
         }
 
         @Override
         protected void applyValue() {
-            PhysicsConfigStore.update(spec.name, toActual());
+            PhysicsConfigStore.update(spec.name(), toActual());
             updateMessage();
         }
 

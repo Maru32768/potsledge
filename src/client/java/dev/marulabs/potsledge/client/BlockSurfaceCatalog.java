@@ -4,14 +4,16 @@ import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.Surface;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalDouble;
+import java.util.TreeSet;
+import java.util.function.Function;
 
 final class BlockSurfaceCatalog {
-    static final double FRICTION_STEP = 0.005;
-    static final double GRIP_SPEED_STEP = 0.5;
     static final int ROW_HEIGHT = 26;
 
     record Entry(String id, String namespace, String modName, String displayName, boolean vanillaSlippery,
@@ -41,11 +43,74 @@ final class BlockSurfaceCatalog {
         }
     }
 
+    enum SurfaceField {
+        FRICTION("stoneFriction", 0.005),
+        GRIP_SPEED("gripSpeed", 0.5);
+
+        private final String param;
+        private final double step;
+
+        SurfaceField(String param, double step) {
+            this.param = param;
+            this.step = step;
+        }
+
+        String key() {
+            return switch (this) {
+                case FRICTION -> "block_surfaces.friction";
+                case GRIP_SPEED -> "block_surfaces.grip_speed";
+            };
+        }
+
+        double min() {
+            return PhysicsParams.min(param);
+        }
+
+        double max() {
+            return PhysicsParams.max(param);
+        }
+
+        double get(Surface surface) {
+            return switch (this) {
+                case FRICTION -> surface.friction();
+                case GRIP_SPEED -> surface.gripSpeed();
+            };
+        }
+
+        Surface with(Surface surface, double value) {
+            return switch (this) {
+                case FRICTION -> new Surface(value, surface.gripSpeed());
+                case GRIP_SPEED -> new Surface(surface.friction(), value);
+            };
+        }
+
+        double snap(double raw) {
+            double clamped = Math.clamp(raw, min(), max());
+            double snapped = Math.round(clamped / step) * step;
+            return Math.clamp(snapped, min(), max());
+        }
+
+        double step(double current, int direction) {
+            return snap(current + Integer.signum(direction) * step);
+        }
+
+        String format(double value) {
+            return switch (this) {
+                case FRICTION -> {
+                    double rounded = Math.round(value * 1000.0) / 1000.0;
+                    boolean thirdDecimal = Math.abs(rounded * 100.0 - Math.rint(rounded * 100.0)) > 1e-4;
+                    yield String.format(Locale.ROOT, thirdDecimal ? "%.3f" : "%.2f", rounded);
+                }
+                case GRIP_SPEED -> String.format(Locale.ROOT, "%.1f", Math.round(value * 10.0) / 10.0);
+            };
+        }
+    }
+
     record Preset(String key, double friction, double gripSpeed) {
     }
 
-    static final List<Preset> PRESETS = List.of(new Preset("block_surfaces.preset.blue_ice", 0.0, 0.5),
-                                                new Preset("block_surfaces.preset.ice", 0.005, 2.0),
+    static final List<Preset> PRESETS = List.of(tablePreset("block_surfaces.preset.blue_ice", "minecraft:blue_ice"),
+                                                tablePreset("block_surfaces.preset.ice", "minecraft:ice"),
                                                 new Preset("block_surfaces.preset.stone", 0.15, 6.0),
                                                 new Preset("block_surfaces.preset.high_friction", 1.5, 8.0));
 
@@ -70,6 +135,30 @@ final class BlockSurfaceCatalog {
     }
 
     private BlockSurfaceCatalog() {
+    }
+
+    private static Preset tablePreset(String key, String blockId) {
+        Surface surface = Objects.requireNonNull(Surface.DEFAULTS.get(blockId), blockId);
+        return new Preset(key, surface.friction(), surface.gripSpeed());
+    }
+
+    static List<Entry> reconcileEntries(List<Entry> registryEntries,
+                                        Map<String, Surface> surfaces,
+                                        Function<String, String> modNameResolver) {
+        var registered = new HashSet<String>();
+        for (Entry entry : registryEntries) {
+            registered.add(entry.id());
+        }
+        var result = new ArrayList<>(registryEntries);
+        // Preserve entries saved for blocks from mods that are not currently loaded. Sorted, since the table's
+        // own order can change from one revision of the rules to the next.
+        for (String id : new TreeSet<>(surfaces.keySet())) {
+            if (!registered.contains(id)) {
+                String namespace = namespaceOf(id);
+                result.add(new Entry(id, namespace, modNameResolver.apply(namespace), id, false, false, true));
+            }
+        }
+        return result;
     }
 
     static List<Entry> filter(List<Entry> all, Filter filter, String query, Map<String, Surface> surfaces) {
@@ -132,43 +221,6 @@ final class BlockSurfaceCatalog {
             }
         }
         return true;
-    }
-
-    static double snapFriction(double raw) {
-        double min = PhysicsParams.min("stoneFriction");
-        double max = PhysicsParams.max("stoneFriction");
-        double clamped = Math.clamp(raw, min, max);
-        double snapped = Math.round(clamped / FRICTION_STEP) * FRICTION_STEP;
-        return Math.clamp(snapped, min, max);
-    }
-
-    static double snapGripSpeed(double raw) {
-        double min = PhysicsParams.min("gripSpeed");
-        double max = PhysicsParams.max("gripSpeed");
-        double clamped = Math.clamp(raw, min, max);
-        double snapped = Math.round(clamped / GRIP_SPEED_STEP) * GRIP_SPEED_STEP;
-        return Math.clamp(snapped, min, max);
-    }
-
-    static double stepFriction(double current, int direction) {
-        return snapFriction(current + Integer.signum(direction) * FRICTION_STEP);
-    }
-
-    static double stepGripSpeed(double current, int direction) {
-        return snapGripSpeed(current + Integer.signum(direction) * GRIP_SPEED_STEP);
-    }
-
-    static String formatFriction(double value) {
-        double rounded = Math.round(value * 1000.0) / 1000.0;
-        if (Math.abs(rounded * 100.0 - Math.rint(rounded * 100.0)) > 1e-4) {
-            return String.format(Locale.ROOT, "%.3f", rounded);
-        }
-        return String.format(Locale.ROOT, "%.2f", rounded);
-    }
-
-    static String formatGripSpeed(double value) {
-        double rounded = Math.round(value * 10.0) / 10.0;
-        return String.format(Locale.ROOT, "%.1f", rounded);
     }
 
     static OptionalDouble parseNumber(String raw) {

@@ -4,6 +4,8 @@ import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Entry;
 import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Filter;
 import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Layout;
 import dev.marulabs.potsledge.client.BlockSurfaceCatalog.Rect;
+import dev.marulabs.potsledge.client.BlockSurfaceCatalog.SurfaceField;
+import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.Surface;
 import org.junit.jupiter.api.Test;
 
@@ -63,6 +65,14 @@ class BlockSurfaceCatalogTest {
                                                                 false,
                                                                 false,
                                                                 true));
+
+    private static final List<Entry> REGISTRY = SAMPLE.stream()
+                                                      .filter(entry -> !entry.missing())
+                                                      .toList();
+
+    private static String modName(String namespace) {
+        return "mod of " + namespace;
+    }
 
     @Test
     void filtersByModeAndSupportsModdedAndNearbyBlocks() {
@@ -130,31 +140,31 @@ class BlockSurfaceCatalogTest {
 
     @Test
     void stepsFrictionAndGripByExactSingleIncrementsWithinBounds() {
-        assertEquals(0.805, BlockSurfaceCatalog.stepFriction(0.8, 1), 1e-9);
-        assertEquals(0.795, BlockSurfaceCatalog.stepFriction(0.8, -1), 1e-9);
-        assertEquals(0.0, BlockSurfaceCatalog.stepFriction(0.0, -1), 1e-9);
-        assertEquals(2.0, BlockSurfaceCatalog.stepFriction(2.0, 1), 1e-9);
+        assertEquals(0.805, SurfaceField.FRICTION.step(0.8, 1), 1e-9);
+        assertEquals(0.795, SurfaceField.FRICTION.step(0.8, -1), 1e-9);
+        assertEquals(0.0, SurfaceField.FRICTION.step(0.0, -1), 1e-9);
+        assertEquals(2.0, SurfaceField.FRICTION.step(2.0, 1), 1e-9);
 
-        assertEquals(4.5, BlockSurfaceCatalog.stepGripSpeed(4.0, 1), 1e-9);
-        assertEquals(3.5, BlockSurfaceCatalog.stepGripSpeed(4.0, -1), 1e-9);
-        assertEquals(0.5, BlockSurfaceCatalog.stepGripSpeed(0.5, -1), 1e-9);
-        assertEquals(40.0, BlockSurfaceCatalog.stepGripSpeed(40.0, 1), 1e-9);
+        assertEquals(4.5, SurfaceField.GRIP_SPEED.step(4.0, 1), 1e-9);
+        assertEquals(3.5, SurfaceField.GRIP_SPEED.step(4.0, -1), 1e-9);
+        assertEquals(0.5, SurfaceField.GRIP_SPEED.step(0.5, -1), 1e-9);
+        assertEquals(40.0, SurfaceField.GRIP_SPEED.step(40.0, 1), 1e-9);
     }
 
     @Test
     void formatsSnapsAndParsesNumbersAccurately() {
-        assertEquals(0.015, BlockSurfaceCatalog.snapFriction(0.0149), 1e-9);
-        assertEquals(0.0, BlockSurfaceCatalog.snapFriction(-1.0), 1e-9);
-        assertEquals(2.0, BlockSurfaceCatalog.snapFriction(5.0), 1e-9);
-        assertEquals(0.5, BlockSurfaceCatalog.snapGripSpeed(0.1), 1e-9);
-        assertEquals(40.0, BlockSurfaceCatalog.snapGripSpeed(99.0), 1e-9);
+        assertEquals(0.015, SurfaceField.FRICTION.snap(0.0149), 1e-9);
+        assertEquals(0.0, SurfaceField.FRICTION.snap(-1.0), 1e-9);
+        assertEquals(2.0, SurfaceField.FRICTION.snap(5.0), 1e-9);
+        assertEquals(0.5, SurfaceField.GRIP_SPEED.snap(0.1), 1e-9);
+        assertEquals(40.0, SurfaceField.GRIP_SPEED.snap(99.0), 1e-9);
 
-        assertEquals("0.015", BlockSurfaceCatalog.formatFriction(0.015));
-        assertEquals("0.03", BlockSurfaceCatalog.formatFriction(0.03));
-        assertEquals("0.80", BlockSurfaceCatalog.formatFriction(0.8));
-        assertEquals("0.00", BlockSurfaceCatalog.formatFriction(0.0));
-        assertEquals("2.0", BlockSurfaceCatalog.formatGripSpeed(2.0));
-        assertEquals("0.5", BlockSurfaceCatalog.formatGripSpeed(0.5));
+        assertEquals("0.015", SurfaceField.FRICTION.format(0.015));
+        assertEquals("0.03", SurfaceField.FRICTION.format(0.03));
+        assertEquals("0.80", SurfaceField.FRICTION.format(0.8));
+        assertEquals("0.00", SurfaceField.FRICTION.format(0.0));
+        assertEquals("2.0", SurfaceField.GRIP_SPEED.format(2.0));
+        assertEquals("0.5", SurfaceField.GRIP_SPEED.format(0.5));
 
         assertEquals(0.015,
                      BlockSurfaceCatalog.parseNumber("０．０１５")
@@ -170,6 +180,98 @@ class BlockSurfaceCatalogTest {
                                       .isEmpty());
         assertTrue(BlockSurfaceCatalog.parseNumber("NaN")
                                       .isEmpty());
+    }
+
+    @Test
+    void surfaceFieldsReadAndReplaceTheirOwnNumber() {
+        var surface = new Surface(0.25, 6.0);
+        assertEquals(0.25, SurfaceField.FRICTION.get(surface));
+        assertEquals(6.0, SurfaceField.GRIP_SPEED.get(surface));
+        assertEquals(new Surface(1.5, 6.0), SurfaceField.FRICTION.with(surface, 1.5));
+        assertEquals(new Surface(0.25, 9.0), SurfaceField.GRIP_SPEED.with(surface, 9.0));
+
+        assertEquals(PhysicsParams.min("stoneFriction"), SurfaceField.FRICTION.min());
+        assertEquals(PhysicsParams.max("stoneFriction"), SurfaceField.FRICTION.max());
+        assertEquals(PhysicsParams.min("gripSpeed"), SurfaceField.GRIP_SPEED.min());
+        assertEquals(PhysicsParams.max("gripSpeed"), SurfaceField.GRIP_SPEED.max());
+    }
+
+    @Test
+    void presetsForIceTakeTheirValuesFromTheDefaultTable() {
+        var byKey = new HashMap<String, Surface>();
+        for (var preset : BlockSurfaceCatalog.PRESETS) {
+            byKey.put(preset.key(), new Surface(preset.friction(), preset.gripSpeed()));
+        }
+        assertEquals(Surface.DEFAULTS.get("minecraft:blue_ice"), byKey.get("block_surfaces.preset.blue_ice"));
+        assertEquals(Surface.DEFAULTS.get("minecraft:ice"), byKey.get("block_surfaces.preset.ice"));
+        assertEquals(new Surface(0.15, 6.0), byKey.get("block_surfaces.preset.stone"));
+        assertEquals(new Surface(1.5, 8.0), byKey.get("block_surfaces.preset.high_friction"));
+    }
+
+    @Test
+    void reconcileAddsARowForEachConfiguredBlockTheRegistryLacks() {
+        var surfaces = new HashMap<String, Surface>();
+        surfaces.put("minecraft:ice", new Surface(0.005, 2.0));
+        surfaces.put("oldmod:missing_tile", new Surface(1.2, 6.0));
+        surfaces.put("gone:slab", new Surface(0.4, 3.0));
+
+        var entries = BlockSurfaceCatalog.reconcileEntries(REGISTRY, surfaces, BlockSurfaceCatalogTest::modName);
+
+        assertEquals(REGISTRY, entries.subList(0, REGISTRY.size()));
+        assertEquals(List.of(new Entry("gone:slab", "gone", "mod of gone", "gone:slab", false, false, true),
+                             new Entry("oldmod:missing_tile",
+                                       "oldmod",
+                                       "mod of oldmod",
+                                       "oldmod:missing_tile",
+                                       false,
+                                       false,
+                                       true)),
+                     entries.subList(REGISTRY.size(), entries.size()));
+    }
+
+    @Test
+    void reconcileDoesNotRepeatABlockOfTheRegistry() {
+        Map<String, Surface> surfaces = Map.of("minecraft:ice",
+                                               new Surface(0.005, 2.0),
+                                               "create:brass_block",
+                                               new Surface(0.4, 3.0));
+        assertEquals(REGISTRY,
+                     BlockSurfaceCatalog.reconcileEntries(REGISTRY, surfaces, BlockSurfaceCatalogTest::modName));
+        assertEquals(REGISTRY,
+                     BlockSurfaceCatalog.reconcileEntries(REGISTRY, Map.of(), BlockSurfaceCatalogTest::modName));
+    }
+
+    @Test
+    void reconcileFollowsTheSurfacesThroughAResetAndItsRejection() {
+        Map<String, Surface> server = Map.of("oldmod:missing_tile", new Surface(1.2, 6.0));
+        var before = BlockSurfaceCatalog.reconcileEntries(REGISTRY, server, BlockSurfaceCatalogTest::modName);
+        assertEquals(REGISTRY.size() + 1, before.size());
+        assertTrue(before.getLast()
+                         .missing());
+
+        // The player resets the row: it is gone from what the screen shows before the server answers.
+        var afterReset = BlockSurfaceCatalog.reconcileEntries(REGISTRY, Map.of(), BlockSurfaceCatalogTest::modName);
+        assertEquals(REGISTRY, afterReset);
+
+        // The server turns the reset down, so its table still holds the row.
+        assertEquals(before, BlockSurfaceCatalog.reconcileEntries(REGISTRY, server, BlockSurfaceCatalogTest::modName));
+    }
+
+    @Test
+    void reconcileDropsARowAnotherPlayerRemoved() {
+        var server = new HashMap<String, Surface>();
+        server.put("oldmod:missing_tile", new Surface(1.2, 6.0));
+        server.put("gone:slab", new Surface(0.4, 3.0));
+        assertEquals(REGISTRY.size() + 2,
+                     BlockSurfaceCatalog.reconcileEntries(REGISTRY, server, BlockSurfaceCatalogTest::modName)
+                                        .size());
+
+        server.remove("oldmod:missing_tile");
+        var entries = BlockSurfaceCatalog.reconcileEntries(REGISTRY, server, BlockSurfaceCatalogTest::modName);
+        assertEquals(REGISTRY.size() + 1, entries.size());
+        assertEquals("gone:slab",
+                     entries.getLast()
+                            .id());
     }
 
     @Test
