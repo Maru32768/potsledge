@@ -10,7 +10,7 @@ import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RobustnessTest {
-    private static final PhysicsParams MEASURED = AcceptanceTest.MEASURED.with("mouseSensitivity", 1.926);
+    private static final PhysicsParams RECORDED = AcceptanceTest.MEASURED.with("mouseSensitivity", 1.926);
     private static final PhysicsParams DEFAULT = PhysicsParams.DEFAULT;
 
     private static double launchApex(PhysicsParams params,
@@ -69,7 +69,7 @@ class RobustnessTest {
             double countScale = 1.0 + random.nextDouble(-.03, .03);
             double offset = random.nextDouble(-.02, .02);
             int shift = random.nextInt(-2, 3);
-            double apex = launchApex(MEASURED, 830 * countScale, .125, offset, shift);
+            double apex = launchApex(RECORDED, 830 * countScale, .125, offset, shift);
             assertTrue(Double.isFinite(apex));
             if (apex > 3.2) {
                 passed++;
@@ -87,7 +87,7 @@ class RobustnessTest {
             double countScale = 1.0 + random.nextDouble(-.03, .03);
             double offset = random.nextDouble(-.02, .02);
             int shift = random.nextInt(-2, 3);
-            double dist = rowDistance(MEASURED, 400 * countScale, .1, offset, shift);
+            double dist = rowDistance(RECORDED, 400 * countScale, .1, offset, shift);
             assertTrue(Double.isFinite(dist));
             if (dist > 1.5 && dist < 3.8) {
                 passed++;
@@ -99,7 +99,7 @@ class RobustnessTest {
     @Test
     void boundaryStrokesFromSpecStayFiniteAndBoundedOnMeasuredAndDefault() {
         double[][] boundaries = {{415, .125}, {830, .375}, {600, .3}, {600, .5}};
-        for (PhysicsParams params : List.of(MEASURED, DEFAULT)) {
+        for (PhysicsParams params : List.of(RECORDED, DEFAULT)) {
             for (double[] spec : boundaries) {
                 for (double scale : new double[]{.95, 1.0, 1.05}) {
                     double apex = launchApex(params, spec[0] * scale, spec[1], 0, 0);

@@ -6,6 +6,7 @@ import net.jqwik.api.Property;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
 
@@ -45,7 +46,7 @@ class SyncProtocolStateMachineTest {
         int entityId = 42;
         var c2s = new ArrayList<Envelope>();
         var s2c = new ArrayList<Correction>();
-        var seqGen = new java.util.HashMap<Integer, Integer>();
+        var seqGen = new HashMap<Integer, Integer>();
         int[] lastS2cTick = {0};
 
         // Start with a possible stale-generation mount race.

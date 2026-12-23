@@ -2,6 +2,7 @@ package dev.marulabs.potsledge;
 
 import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.crafting.ArmorDyeRecipe;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -65,7 +66,7 @@ class MixinAuditTest {
         Bootstrap.bootStrap();
         var potFinish = new RecipeHolder<>(PotSledge.id("pot_finish"), new ArmorDyeRecipe(CraftingBookCategory.MISC));
         assertInstanceOf(PotFinishRecipe.class, potFinish.value());
-        var vanillaDye = new RecipeHolder<>(net.minecraft.resources.ResourceLocation.withDefaultNamespace("armor_dye"),
+        var vanillaDye = new RecipeHolder<>(ResourceLocation.withDefaultNamespace("armor_dye"),
                                             new ArmorDyeRecipe(CraftingBookCategory.MISC));
         assertSame(ArmorDyeRecipe.class,
                    vanillaDye.value()

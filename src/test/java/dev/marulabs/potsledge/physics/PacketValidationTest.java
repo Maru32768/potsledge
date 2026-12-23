@@ -4,6 +4,7 @@ import dev.marulabs.potsledge.physics.PacketValidation.State;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -154,7 +155,7 @@ class PacketValidationTest {
 
         queue.drainTick(s -> true, resent::add);
         queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), resent::add);
-        assertEquals(java.util.List.of(1), resent);
+        assertEquals(List.of(1), resent);
         assertEquals(1, queue.generation());
 
         // After the single mount-race resend, sustained stale packets must not resend again.
@@ -162,7 +163,7 @@ class PacketValidationTest {
             queue.drainTick(s -> true, resent::add);
             queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), resent::add);
         }
-        assertEquals(java.util.List.of(1), resent);
+        assertEquals(List.of(1), resent);
     }
 
     @Test
@@ -172,12 +173,12 @@ class PacketValidationTest {
         for (int i = 0; i < 9; i++) {
             queue.accept(0, new State(i * .1, 0, 0, 0, 0, 1, 0, 0, 0, 0), corrections::add);
         }
-        assertEquals(java.util.List.of(1), corrections);
+        assertEquals(List.of(1), corrections);
         for (int tick = 0; tick < 30; tick++) {
             queue.drainTick(s -> true, corrections::add);
             queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), corrections::add);
         }
-        assertEquals(java.util.List.of(1), corrections);
+        assertEquals(List.of(1), corrections);
         assertEquals(1, queue.generation());
     }
 

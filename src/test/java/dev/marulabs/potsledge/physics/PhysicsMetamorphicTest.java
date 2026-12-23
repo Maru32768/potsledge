@@ -120,14 +120,19 @@ class PhysicsMetamorphicTest {
                        new Box(-8, 0, -4, 1, P.stoneFriction(), P.gripSpeed(), 3));
     }
 
-    @Property(tries = 40)
-    void tileSubdivisionProducesIdenticalTrajectory(@ForAll long seed) {
-        var random = new Random(seed);
-        var wide = sampleCourse();
+    private static List<Box> tiledCourse(List<Box> wide) {
         var tiled = new ArrayList<Box>();
         for (Box b : wide) {
             tiled.addAll(unitTiles(b));
         }
+        return tiled;
+    }
+
+    @Property(tries = 40)
+    void tileSubdivisionProducesIdenticalTrajectory(@ForAll long seed) {
+        var random = new Random(seed);
+        var wide = sampleCourse();
+        var tiled = tiledCourse(wide);
         var a = initialGroundState(random);
         var b = a.copy();
         for (double[] in : strokes(random, 96)) {
@@ -140,11 +145,7 @@ class PhysicsMetamorphicTest {
     @Property(tries = 40)
     void boxPermutationProducesIdenticalTrajectory(@ForAll long seed) {
         var random = new Random(seed);
-        var wide = sampleCourse();
-        var tiled = new ArrayList<Box>();
-        for (Box b : wide) {
-            tiled.addAll(unitTiles(b));
-        }
+        var tiled = tiledCourse(sampleCourse());
         var shuffled = new ArrayList<>(tiled);
         Collections.shuffle(shuffled, random);
         var a = initialGroundState(random);

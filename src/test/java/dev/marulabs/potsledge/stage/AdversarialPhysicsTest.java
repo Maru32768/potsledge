@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.ToDoubleFunction;
 
 import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,7 +22,7 @@ class AdversarialPhysicsTest {
                                                         List<Box> terrain,
                                                         int budget,
                                                         long seed,
-                                                        java.util.function.ToDoubleFunction<PotPhysicsState> score) {
+                                                        ToDoubleFunction<PotPhysicsState> score) {
         var random = new Random(seed);
         var pool = new ArrayList<PotPhysicsState>();
         pool.add(start.copy());

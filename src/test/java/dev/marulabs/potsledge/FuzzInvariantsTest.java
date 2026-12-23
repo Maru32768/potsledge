@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge;
 
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.marulabs.potsledge.PotStateSyncC2SPayload.Layout;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
@@ -65,7 +66,7 @@ class FuzzInvariantsTest {
             if (random.nextInt(4) == 0) {
                 String name = component.getName();
                 switch (random.nextInt(5)) {
-                    case 0 -> patch.add(name, com.google.gson.JsonNull.INSTANCE);
+                    case 0 -> patch.add(name, JsonNull.INSTANCE);
                     case 1 -> patch.addProperty(name, random.nextDouble(-1e6, 1e6));
                     case 2 -> patch.addProperty(name, "not-a-number");
                     case 3 -> patch.addProperty(name, random.nextBoolean());
@@ -82,7 +83,7 @@ class FuzzInvariantsTest {
             surfaces.add("minecraft:stone", row);
         }
         if (random.nextBoolean()) {
-            surfaces.add("minecraft:ice", com.google.gson.JsonNull.INSTANCE);
+            surfaces.add("minecraft:ice", JsonNull.INSTANCE);
         }
         patch.add(PhysicsRules.SURFACES, surfaces);
 
