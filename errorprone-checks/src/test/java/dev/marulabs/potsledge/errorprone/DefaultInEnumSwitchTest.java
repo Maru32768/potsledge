@@ -66,4 +66,35 @@ class DefaultInEnumSwitchTest {
                               "}")
               .doTest();
     }
+
+    @Test
+    void aCombinedNullAndDefaultLabelStillCatchesFutureConstants() {
+        helper.addSourceLines("Test.java",
+                              "class Test {",
+                              "  enum Kind { A, B }",
+                              "  int of(Kind kind) {",
+                              "    return switch (kind) {",
+                              "      case A -> 1;",
+                              "      // BUG: Diagnostic contains: DefaultInEnumSwitch",
+                              "      case null, default -> 2;",
+                              "    };",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
+    void exhaustiveEnumAndNonEnumExpressionsPass() {
+        helper.addSourceLines("Test.java",
+                              "class Test {",
+                              "  enum Kind { A, B }",
+                              "  int of(Kind kind) {",
+                              "    return switch (kind) { case A -> 1; case B -> 2; };",
+                              "  }",
+                              "  int of(int n) {",
+                              "    return switch (n) { case 1 -> 1; default -> 2; };",
+                              "  }",
+                              "}")
+              .doTest();
+    }
 }

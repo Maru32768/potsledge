@@ -1,0 +1,94 @@
+package dev.marulabs.potsledge.errorprone;
+
+import com.google.errorprone.CompilationTestHelper;
+import org.junit.jupiter.api.Test;
+
+class PhysicsBoundaryTest {
+    private final CompilationTestHelper helper = CompilationTestHelper.newInstance(PhysicsBoundary.class, getClass());
+
+    @Test
+    void evenUnusedImportsAreDependencies() {
+        helper.addSourceLines("Level.java", "package net.minecraft.world;", "public class Level {}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "// BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "import net.minecraft.world.Level;",
+                              "class Test {}")
+              .doTest();
+    }
+
+    @Test
+    void qualifiedNamesAndWildcardImportsInSubpackagesAreChecked() {
+        helper.addSourceLines("Api.java", "package net.fabricmc;", "public class Api {}")
+              .addSourceLines("Mixin.java", "package org.spongepowered.asm.mixin;", "public @interface Mixin {}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics.solver;",
+                              "// BUG: Diagnostic contains: org.spongepowered.asm.mixin",
+                              "import org.spongepowered.asm.mixin.*;",
+                              "class Test {",
+                              "  // BUG: Diagnostic contains: net.fabricmc.Api",
+                              "  net.fabricmc.Api api;",
+                              "}")
+              .doTest();
+    }
+
+    @Test
+    void modAdaptersCannotHideGameDependencies() {
+        helper.addSourceLines("Adapter.java", "package dev.marulabs.potsledge;", "public class Adapter {}")
+              .addSourceLines("Driver.java",
+                              "package dev.marulabs.potsledge.client;",
+                              "public class Driver { public static int value; }")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "// BUG: Diagnostic contains: dev.marulabs.potsledge.client.Driver",
+                              "import static dev.marulabs.potsledge.client.Driver.value;",
+                              "class Test {",
+                              "  // BUG: Diagnostic contains: dev.marulabs.potsledge.Adapter",
+                              "  dev.marulabs.potsledge.Adapter adapter;",
+                              "}")
+              .doTest();
+    }
+
+    @Test
+    void membersAreCheckedEvenWhenTheReceiverTypeIsInferred() {
+        helper.addSourceLines("Adapter.java",
+                              "package dev.marulabs.potsledge.client;",
+                              "public class Adapter { public int read() { return 1; } }")
+              .addSourceLines("Bridge.java",
+                              "package library;",
+                              "public class Bridge {",
+                              "  public static dev.marulabs.potsledge.client.Adapter adapter() { return null; }",
+                              "}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "class Test {",
+                              "  // BUG: Diagnostic contains: dev.marulabs.potsledge.client.Adapter",
+                              "  int value = library.Bridge.adapter().read();",
+                              "  // BUG: Diagnostic contains: dev.marulabs.potsledge.client.Adapter",
+                              "  java.util.function.IntSupplier reader = library.Bridge.adapter()::read;",
+                              "}")
+              .doTest();
+    }
+
+    @Test
+    void physicsAndLibraryTypesAreAllowedAndTextIsIgnored() {
+        helper.addSourceLines("Gson.java", "package com.google.gson;", "public class Gson {}")
+              .addSourceLines("Nullable.java", "package org.jetbrains.annotations;", "public @interface Nullable {}")
+              .addSourceLines("Solver.java", "package dev.marulabs.potsledge.physics.solver;", "public class Solver {}")
+              .addSourceLines("Game.java", "package net.minecraft;", "public class Game {}")
+              .addSourceLines("Client.java",
+                              "package dev.marulabs.potsledge.physicsclient;",
+                              "class Client { net.minecraft.Game game; }")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "import java.util.List;",
+                              "import com.google.gson.Gson;",
+                              "import dev.marulabs.potsledge.physics.solver.Solver;",
+                              "import org.jetbrains.annotations.Nullable;",
+                              "class Test {",
+                              "  @Nullable List<Solver> solvers; Gson gson;",
+                              "  String text = \"net.minecraft.Game\"; // net.fabricmc.Api",
+                              "}")
+              .doTest();
+    }
+}

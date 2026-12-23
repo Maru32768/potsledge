@@ -1,13 +1,67 @@
 package dev.marulabs.potsledge.physics;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsRulesTest {
+    private static Set<String> worldParameters() {
+        var names = new HashSet<String>();
+        for (var component : PhysicsParams.class.getRecordComponents()) {
+            names.add(component.getName());
+        }
+        assertTrue(names.containsAll(PhysicsRules.OWN));
+        names.removeAll(PhysicsRules.OWN);
+        return names;
+    }
+
+    @Test
+    void theWorldStoresExactlyTheSharedParametersAndMetadata() {
+        var expected = worldParameters();
+        expected.add("schemaVersion");
+        expected.add("blockSurfaces");
+        assertEquals(expected,
+                     PhysicsRules.DEFAULT.toTree()
+                                         .keySet());
+    }
+
+    @Test
+    void patchesCannotChangePersonalSettings() {
+        for (String name : PhysicsRules.OWN) {
+            var patch = new JsonObject();
+            patch.addProperty(PhysicsRules.VERSION, PhysicsRules.SCHEMA_VERSION);
+            double value = PhysicsParams.DEFAULT.get(name) == PhysicsParams.min(name) ? PhysicsParams.max(name)
+                    : PhysicsParams.min(name);
+            patch.addProperty(name, value);
+            assertEquals(PhysicsRules.DEFAULT, PhysicsRules.DEFAULT.patched(patch), name);
+
+            var personalized = new PhysicsRules(PhysicsParams.DEFAULT.with(name, value), Surface.DEFAULTS);
+            patch.add(name, null);
+            assertEquals(personalized, personalized.patched(patch), name);
+        }
+    }
+
+    @Test
+    void meaningChangesReferToSharedParametersAndReleasedVersions() throws ReflectiveOperationException {
+        var field = PhysicsRules.class.getDeclaredField("MEANING_SINCE");
+        field.setAccessible(true);
+        var changes = (Map<?, ?>) field.get(null);
+        var names = worldParameters();
+        for (var entry : changes.entrySet()) {
+            String name = (String) entry.getKey();
+            int version = (Integer) entry.getValue();
+            assertTrue(names.contains(name), name);
+            assertTrue(version >= 1 && version <= PhysicsRules.SCHEMA_VERSION, entry.toString());
+        }
+    }
+
     @Test
     void roundTripsModdedAndVanillaBlockSurfacesThroughJson() {
         var table = new TreeMap<>(Surface.DEFAULTS);

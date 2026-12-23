@@ -8,7 +8,10 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,36 +43,92 @@ class LangTest {
     }
 
     @Test
-    void everyTextOfTheScreensIsInTheLangFiles() throws IOException {
-        var keys = new ArrayList<String>();
+    void everyReferencedTranslationIsInBothLanguages() throws IOException {
+        var keys = new HashSet<String>();
         for (var component : PhysicsParams.class.getRecordComponents()) {
-            keys.add("param." + component.getName());
-            keys.add("param." + component.getName() + ".tooltip");
+            keys.add(PREFIX + "param." + component.getName());
+            keys.add(PREFIX + "param." + component.getName() + ".tooltip");
         }
         for (var filter : BlockSurfaceCatalog.Filter.values()) {
-            keys.add(filter.key());
+            keys.add(PREFIX + filter.key());
         }
         for (var preset : BlockSurfaceCatalog.PRESETS) {
-            keys.add(preset.key());
-            keys.add(preset.key() + ".tooltip");
+            keys.add(PREFIX + preset.key());
+            keys.add(PREFIX + preset.key() + ".tooltip");
         }
-        var literal = Pattern.compile("\"((?:tuning|block_surfaces|copy_json|options_button|param\\.default)[a-z_.]*)\"");
-        try (var files = Files.walk(Path.of("src/client/java"))) {
-            for (var file : files.filter(Files::isRegularFile)
-                                 .toList()) {
-                var found = literal.matcher(Files.readString(file));
-                while (found.find()) {
-                    if (!found.group(1)
-                              .endsWith(".")) {
-                        keys.add(found.group(1));
+        var literal = Pattern.compile("\"([a-z_]+(?:\\.[a-z_]+)*\\.potsledge(?:\\.[\\w.-]*[\\w-])?)\"");
+        var screen = Pattern.compile("\"((?:tuning|block_surfaces|copy_json|options_button|param\\.default)[\\w.]*)\"");
+        var binding = Pattern.compile("\\bregister\\s*\\(\\s*\"([\\w.-]+)\"");
+        var registration = Pattern.compile("Registry\\.register\\s*\\(\\s*BuiltInRegistries\\.(ENTITY_TYPE|ITEM)\\s*,\\s*id\\s*\\(\\s*\"([\\w.-]+)\"");
+        for (String sourceSet : List.of("main", "client")) {
+            try (var files = Files.walk(Path.of("src", sourceSet, "java"))) {
+                for (var file : files.filter(path -> path.toString()
+                                                         .endsWith(".java"))
+                                     .toList()) {
+                    String source = Files.readString(file);
+                    literal.matcher(source)
+                           .results()
+                           .forEach(match -> keys.add(match.group(1)));
+                    screen.matcher(source)
+                          .results()
+                          .map(match -> match.group(1))
+                          .filter(key -> !key.endsWith("."))
+                          .forEach(key -> keys.add(PREFIX + key));
+                    if (source.contains("\"key.potsledge.\"")) {
+                        binding.matcher(source)
+                               .results()
+                               .forEach(match -> keys.add("key.potsledge." + match.group(1)));
                     }
+                    registration.matcher(source)
+                                .results()
+                                .forEach(match -> {
+                                    String kind = match.group(1)
+                                                       .equals("ENTITY_TYPE") ? "entity" : "item";
+                                    keys.add(kind + ".potsledge." + match.group(2));
+                                });
                 }
             }
         }
-        assertTrue(keys.contains("tuning.world.read_only") && keys.contains("block_surfaces.empty.no_mods"));
-        var en = lang("en_us");
-        for (String key : keys) {
-            assertTrue(en.has(PREFIX + key), key);
+        assertTrue(keys.containsAll(Set.of("screen.potsledge.tuning.world.read_only",
+                                           "screen.potsledge.block_surfaces.empty.no_mods",
+                                           "entity.potsledge.pot",
+                                           "item.potsledge.pot",
+                                           "item.potsledge.sledgehammer",
+                                           "key.categories.potsledge",
+                                           "key.potsledge.open_tuning",
+                                           "message.potsledge.dismount",
+                                           "item.potsledge.pot.finish")));
+        for (String language : List.of("en_us", "ja_jp")) {
+            var missing = new HashSet<>(keys);
+            missing.removeAll(lang(language).keySet());
+            assertTrue(missing.isEmpty(), language + ": " + missing);
         }
+    }
+
+    @Test
+    void physicsSpecNamesExistingTestMethods() throws IOException, ClassNotFoundException {
+        var reference = Pattern.compile("受け入れテストの(?=`[a-z])|`(AcceptanceTest|HammerPhysicsTest)`の|`(?:(AcceptanceTest|HammerPhysicsTest)[.#])?([a-z]\\w*)(?:\\(\\))?`");
+        var checked = new HashSet<String>();
+        for (String line : Files.readAllLines(Path.of("docs/physics-spec.md"))) {
+            String owner = null;
+            var match = reference.matcher(line);
+            while (match.find()) {
+                if (match.group(3) == null) {
+                    owner = match.group(1) == null ? "AcceptanceTest" : match.group(1);
+                    continue;
+                }
+                String test = match.group(2) == null ? owner : match.group(2);
+                if (test != null) {
+                    var type = Class.forName("dev.marulabs.potsledge.physics." + test);
+                    String method = match.group(3);
+                    assertTrue(Arrays.stream(type.getDeclaredMethods())
+                                     .anyMatch(m -> m.getName()
+                                                     .equals(method)),
+                               test + "." + method);
+                    checked.add(test);
+                }
+            }
+        }
+        assertEquals(Set.of("AcceptanceTest", "HammerPhysicsTest"), checked);
     }
 }

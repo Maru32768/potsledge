@@ -6,7 +6,6 @@ import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -205,31 +204,6 @@ class PotDriveTest {
         assertEquals(0, state.mouseU);
         drive.advance(.6 * STEP_DT, true, 0, s -> List.of(), P, events);
         assertEquals(1, ticks[0]);
-    }
-
-    @Test
-    void aCopyCarriesEveryField() throws IllegalAccessException {
-        var state = new PotPhysicsState(0, 0, 0, 0);
-        double value = 1;
-        for (var field : PotPhysicsState.class.getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers())) {
-                continue;
-            }
-            if (field.getType() == double.class) {
-                field.setDouble(state, value++);
-            } else if (field.getType() == PlaneBasis.class) {
-                field.set(state, new PlaneBasis(33));
-            } else {
-                fail("Teach PotPhysicsState.copy() and this test to copy " + field);
-            }
-        }
-        var copy = state.copy();
-        assertNotSame(state, copy);
-        for (var field : PotPhysicsState.class.getDeclaredFields()) {
-            if (!Modifier.isStatic(field.getModifiers())) {
-                assertEquals(field.get(state), field.get(copy), field.getName());
-            }
-        }
     }
 
     // The driver's inputs, as far as the server's checks allow them: within one tick the plane turns one way

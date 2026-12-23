@@ -151,8 +151,14 @@ class PotFinishTest {
     }
 
     @Test
-    void aDifferentNbtNumberTypeCannotTurnIntoGoldByTruncation() {
+    void onlyAnIntTagCanStoreAFinish() {
         var tag = new CompoundTag();
+        tag.putByte("potsledge:finish", (byte) 50);
+        assertEquals(PotFinish.BARE, PotFinish.read(tag));
+        tag.putShort("potsledge:finish", (short) 4914);
+        assertEquals(PotFinish.BARE, PotFinish.read(tag));
+        tag.putString("potsledge:finish", "4914");
+        assertEquals(PotFinish.BARE, PotFinish.read(tag));
         tag.putLong("potsledge:finish", (1L << 32) + 4914);
         assertEquals(PotFinish.BARE, PotFinish.read(tag));
         tag.putDouble("potsledge:finish", 4914.9);
