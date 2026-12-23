@@ -5,6 +5,8 @@ import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.PotSyncQueue;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -30,6 +32,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -62,6 +66,7 @@ public final class PotEntity extends Entity {
     }
 
     private final PotSyncQueue syncQueue = new PotSyncQueue();
+    private final LeverCollision.Takeoff takeoff = new LeverCollision.Takeoff();
     private float previousAngle, renderAngle, previousLength = 1, renderLength = 1, previousTilt, renderTilt;
     private long lastStrike = -100, lastScrape = -100, lastLanding = -100;
     private Vec3 destination = Vec3.ZERO;
@@ -234,6 +239,7 @@ public final class PotEntity extends Entity {
         if (!level().isClientSide) {
             setXRot(0);
             syncQueue.reset();
+            takeoff.reset();
             entityData.set(GENERATION, syncQueue.generation());
         }
     }
@@ -331,12 +337,28 @@ public final class PotEntity extends Entity {
             setDeltaMovement(Vec3.ZERO);
             syncQueue.drainTick(next -> simulate(player, next), gen -> sendCorrection(player, gen));
         } else {
-            if (!isNoGravity()) {
-                setDeltaMovement(getDeltaMovement().add(0, -.04, 0));
-            }
-            move(MoverType.SELF, getDeltaMovement());
-            setDeltaMovement(getDeltaMovement().multiply(.9, onGround() ? 0 : .98, .9));
+            tickEmpty();
         }
+    }
+
+    private void tickEmpty() {
+        if (!isNoGravity()) {
+            setDeltaMovement(getDeltaMovement().add(0, -.04, 0));
+        }
+        var motion = getDeltaMovement();
+        var support = motion.y < 0 ? LeverCollision.below(this::loadedBlock, position(), -motion.y) : null;
+        if (support != null) {
+            motion = motion.with(Direction.Axis.Y, support.height() - getY());
+        }
+        move(MoverType.SELF, motion);
+        if (support != null && Math.abs(getY() - support.height()) < 1e-6) {
+            setOnGround(true);
+        }
+        setDeltaMovement(getDeltaMovement().multiply(.9, onGround() ? 0 : .98, .9));
+    }
+
+    private BlockState loadedBlock(BlockPos pos) {
+        return level().isLoaded(pos) ? level().getBlockState(pos) : Blocks.AIR.defaultBlockState();
     }
 
     public void accept(ServerPlayer player, int generation, State state) {
@@ -346,6 +368,7 @@ public final class PotEntity extends Entity {
     }
 
     private void sendCorrection(ServerPlayer player, int gen) {
+        takeoff.reset();
         entityData.set(GENERATION, gen);
         ServerPlayNetworking.send(player,
                                   new PotCorrection(new PotStateSyncC2SPayload(getId(),
@@ -358,6 +381,14 @@ public final class PotEntity extends Entity {
         if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
                 || !clearPath(state)) {
             return false;
+        }
+        var support = takeoff.advance(this::loadedBlock, position(), state);
+        if (support != null && !player.isSpectator()) {
+            var seat = new HammerStrike.Origin(shoulder(position(), tilt()),
+                                               position().add(0, SEAT_Y + player.getEyeHeight(), 0));
+            if (HammerStrike.allowed(player, player.serverLevel(), seat, support.pos())) {
+                LeverCollision.pull(player.serverLevel(), support.pos(), support.lever());
+            }
         }
         var origin = state.strike() != null && state.strike()
                                                     .matchesPose(planeYaw(), state)

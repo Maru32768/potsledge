@@ -190,10 +190,52 @@ class HammerStrikeTest {
     }
 
     @Test
-    void bothLeverPositionsRequireTheirOwnOutlineAndSupportFace() {
-        var lever = Blocks.LEVER.defaultBlockState();
-        checkSwitchFaces(lever.setValue(BlockStateProperties.POWERED, false));
-        checkSwitchFaces(lever.setValue(BlockStateProperties.POWERED, true));
+    void aStrikeMustMeetTheCurrentLeverHandleOrBase() {
+        var lever = Blocks.LEVER.defaultBlockState()
+                                .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL)
+                                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        for (boolean powered : new boolean[]{false, true}) {
+            var state = lever.setValue(BlockStateProperties.POWERED, powered);
+            var wall = Blocks.STONE.defaultBlockState();
+            var level = blocks(Map.of(BlockPos.ZERO, state, BlockPos.ZERO.west(), wall));
+            int id = Block.getId(state);
+            var context = CollisionContext.empty();
+            var tip = new Vec3(.549 + PotPhysicsState.HEAD, powered ? .1 : .9, .5);
+            var hit = HammerStrike.find(level, pos -> true, context, EAST, tip, id);
+            assertEquals(new HammerStrike(BlockPos.ZERO, state, Direction.EAST), hit);
+            var other = new Vec3(tip.x, 1 - tip.y, tip.z);
+            assertNull(HammerStrike.find(level, pos -> true, context, EAST, other, id));
+            var base = new Vec3(2.98 / 16 + PotPhysicsState.HEAD, powered ? .7 : .3, .5);
+            assertEquals(hit, HammerStrike.find(level, pos -> true, context, EAST, base, id));
+            assertNull(HammerStrike.find(level, pos -> true, context, EAST, tip, Block.getId(wall)));
+        }
+    }
+
+    @Test
+    void floorAndCeilingHandlesReverseAcrossThePivot() {
+        for (var face : new AttachFace[]{AttachFace.FLOOR, AttachFace.CEILING}) {
+            for (boolean powered : new boolean[]{false, true}) {
+                var state = Blocks.LEVER.defaultBlockState()
+                                        .setValue(BlockStateProperties.ATTACH_FACE, face)
+                                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST)
+                                        .setValue(BlockStateProperties.POWERED, powered);
+                var level = blocks(Map.of(BlockPos.ZERO, state));
+                var tip = new Vec3(powered ? .9 : .1, face == AttachFace.FLOOR ? .689 : .311, .5);
+                var hit = HammerStrike.find(level,
+                                            pos -> true,
+                                            CollisionContext.empty(),
+                                            EAST,
+                                            tip,
+                                            Block.getId(state));
+                assertEquals(face == AttachFace.FLOOR ? Direction.UP : Direction.DOWN, hit.face());
+                assertNull(HammerStrike.find(level,
+                                             pos -> true,
+                                             CollisionContext.empty(),
+                                             EAST,
+                                             new Vec3(1 - tip.x, tip.y, .5),
+                                             Block.getId(state)));
+            }
+        }
     }
 
     private void checkSwitchFaces(BlockState initial) {
@@ -213,10 +255,10 @@ class HammerStrikeTest {
             var other = new HammerStrike(BlockPos.ZERO.relative(face), support, face.getOpposite());
             Vec3 normal = Vec3.atLowerCornerOf(face.getNormal());
             Vec3 head = new Vec3(.5, .5, .5).subtract(normal.scale(.5 - PotPhysicsState.HEAD));
-            assertTrue(hit.touchesSwitch(level, BlockPos.ZERO, state, head), face.toString());
-            assertFalse(other.touchesSwitch(level, BlockPos.ZERO, state, head));
+            assertTrue(hit.touchesButton(level, BlockPos.ZERO, state, head), face.toString());
+            assertFalse(other.touchesButton(level, BlockPos.ZERO, state, head));
             Vec3 miss = face.getAxis() == Direction.Axis.X ? head.add(0, .45, 0) : head.add(.45, 0, 0);
-            assertFalse(hit.touchesSwitch(level, BlockPos.ZERO, state, miss));
+            assertFalse(hit.touchesButton(level, BlockPos.ZERO, state, miss));
         }
     }
 

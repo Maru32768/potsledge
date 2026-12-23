@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -77,6 +78,11 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                       surfaces);
     }
 
+    static List<AABB> boxes(BlockGetter blocks, BlockPos pos, BlockState block, CollisionContext context) {
+        return block.is(Blocks.LEVER) ? LeverCollision.boxes(block) : block.getCollisionShape(blocks, pos, context)
+                                                                           .toAabbs();
+    }
+
     // Hands over each box of the block's collision shape that the plane cuts, whole and as the physics meets it.
     public static void sliceBlock(BlockGetter blocks,
                                   CollisionContext context,
@@ -87,8 +93,7 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                   double originZ,
                                   Surface surface,
                                   BiConsumer<AABB, Box> consumer) {
-        for (var local : block.getCollisionShape(blocks, pos, context)
-                              .toAabbs()) {
+        for (var local : boxes(blocks, pos, block, context)) {
             var box = local.move(pos);
             var sliced = plane.sliceAabb(box.minX - originX,
                                          box.maxX - originX,
