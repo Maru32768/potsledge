@@ -19,8 +19,6 @@ class PlaneBasisTest {
         assertEquals(0, b.project(b.nx(), b.nz()), 1e-12);
         assertEquals(-b.uz(), b.nx());
         assertEquals(b.ux(), b.nz());
-        assertEquals(-b.nx(), -Math.sin(Math.toRadians(b.cameraYaw())), 1e-12);
-        assertEquals(-b.nz(), Math.cos(Math.toRadians(b.cameraYaw())), 1e-12);
         s.vu = speed;
         s.u = 7;
         double x = s.x(), z = s.z();

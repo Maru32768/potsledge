@@ -42,7 +42,7 @@ public final class PotEntity extends Entity {
     public static DriverSound driverSound = (x, y, z, sound, volume, pitch) -> {
     };
     // The weakest blows, in blocks per second, that make a sound, and the fewest ticks between two of a kind.
-    public static final float STRIKE = 4, SCRAPE = 5, LANDING = 5;
+    public static final float STRIKE = PacketValidation.STRIKE_THRESHOLD, SCRAPE = 5, LANDING = 5;
     public static final int STRIKE_GAP = 1, SCRAPE_GAP = 4, LANDING_GAP = 2;
     static final double SEAT_Y = -.18;
 
@@ -112,7 +112,7 @@ public final class PotEntity extends Entity {
 
     // The hammer's pivot above a pot standing at base, which a leaning pot carries to one side.
     public Vec3 shoulder(Vec3 base, float tilt) {
-        double side = PotPhysicsState.SHOULDER * Math.sin(tilt), yaw = Math.toRadians(planeYaw());
+        double side = PotPhysicsState.shoulderSide(tilt), yaw = Math.toRadians(planeYaw());
         return base.add(side * Math.cos(yaw), PotPhysicsState.SHOULDER, side * Math.sin(yaw));
     }
 
@@ -440,7 +440,7 @@ public final class PotEntity extends Entity {
             } else {
                 lastScrape = tickCount;
             }
-            double reach = PotPhysicsState.SHOULDER * Math.sin(state.tilt()) + length() * Math.cos(angle());
+            double reach = PotPhysicsState.shoulderSide(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
             headEffect(driver,
                        getX() + reach * Math.cos(yaw),

@@ -43,6 +43,15 @@ public final class HammerPhysics {
                                  double mouseCountsU,
                                  double mouseCountsV,
                                  PhysicsParams params) {
+        return substepWithSolver(state, terrain, mouseCountsU, mouseCountsV, params).impact;
+    }
+
+    // The whole substep, handing back the solver it ran so that a test can read the contacts it settled on.
+    static Solver substepWithSolver(PotPhysicsState state,
+                                    List<Box> terrain,
+                                    double mouseCountsU,
+                                    double mouseCountsV,
+                                    PhysicsParams params) {
         double dt = STEP_DT;
         // One bad report from the mouse would otherwise turn the whole state into NaN for good.
         if (!Double.isFinite(mouseCountsU + mouseCountsV)) {
@@ -71,6 +80,46 @@ public final class HammerPhysics {
             state.aim(state.targetU + (state.headRelU() - headRelU) * pin, state.targetV);
         }
 
+        Solver solver = solveSubstep(state, terrain, moveU, moveV, params);
+
+        double du = solver.px[Solver.BODY] - state.u, dv = solver.py[Solver.BODY] - state.v;
+        state.u = solver.px[Solver.BODY];
+        state.v = solver.py[Solver.BODY];
+        state.vu = solver.vx[Solver.BODY];
+        state.vv = solver.vy[Solver.BODY];
+        state.overhang = solver.overhang;
+        state.load = solver.load;
+        state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
+                            solver.py[Solver.HAMMER] - state.v - SHOULDER);
+        // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
+        if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) {
+            state.length = clamp(state.length, MIN, MAX);
+        }
+        double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;
+        double cos = cos(state.angle), sin = sin(state.angle);
+        state.extensionSpeed = relU * cos + relV * sin;
+        state.omega = (relV * cos - relU * sin) / state.length;
+
+        // A cursor pinned to the world shifts against the body's own motion before it drifts back to the head.
+        // Only a cursor near the head drifts: one flung far ahead stays there until the head has swung most of
+        // the way to it.
+        double cursorU = state.targetU - du * pin, cursorV = state.targetV - dv * pin;
+        double gapU = state.headRelU() - cursorU, gapV = state.headRelV() - cursorV;
+        double far = (gapU * gapU + gapV * gapV) / (params.cursorReturnReach() * params.cursorReturnReach());
+        double back = -expm1(-params.cursorReturn() * exp(-far) * dt);
+        state.aim(cursorU + gapU * back, cursorV + gapV * back);
+        return solver;
+    }
+
+    // What the motors want of the hammer for the cursor and the pose the state is in, and the solve of the
+    // two masses against the terrain for it. (moveU, moveV) is how far the mouse moved in this substep. The
+    // state is only read.
+    static Solver solveSubstep(PotPhysicsState state,
+                               List<Box> terrain,
+                               double moveU,
+                               double moveV,
+                               PhysicsParams params) {
+        double dt = STEP_DT;
         double length = state.length, cos = cos(state.angle), sin = sin(state.angle);
         double distance = hypot(state.targetU, state.targetV);
         double near = smoothstep((distance - SWING_FADE_START) / (SWING_FADE_END - SWING_FADE_START));
@@ -108,45 +157,17 @@ public final class HammerPhysics {
                      state.headV(),
                      state.vu + state.extensionSpeed * cos - state.omega * length * sin,
                      state.vv + state.extensionSpeed * sin + state.omega * length * cos);
-        Impact impact = solver.step(cos,
-                                    sin,
-                                    length,
-                                    swing * length,
-                                    params.swingForce() * dt,
-                                    extend,
-                                    params.extendForce() * dt,
-                                    wallSpeed,
-                                    wallWeight,
-                                    params);
-
-        double du = solver.px[Solver.BODY] - state.u, dv = solver.py[Solver.BODY] - state.v;
-        state.u = solver.px[Solver.BODY];
-        state.v = solver.py[Solver.BODY];
-        state.vu = solver.vx[Solver.BODY];
-        state.vv = solver.vy[Solver.BODY];
-        state.overhang = solver.overhang;
-        state.load = solver.load;
-        state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
-                            solver.py[Solver.HAMMER] - state.v - SHOULDER);
-        // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
-        if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) {
-            state.length = clamp(state.length, MIN, MAX);
-        }
-        double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;
-        cos = cos(state.angle);
-        sin = sin(state.angle);
-        state.extensionSpeed = relU * cos + relV * sin;
-        state.omega = (relV * cos - relU * sin) / state.length;
-
-        // A cursor pinned to the world shifts against the body's own motion before it drifts back to the head.
-        // Only a cursor near the head drifts: one flung far ahead stays there until the head has swung most of
-        // the way to it.
-        double cursorU = state.targetU - du * pin, cursorV = state.targetV - dv * pin;
-        double gapU = state.headRelU() - cursorU, gapV = state.headRelV() - cursorV;
-        double far = (gapU * gapU + gapV * gapV) / (params.cursorReturnReach() * params.cursorReturnReach());
-        double back = -expm1(-params.cursorReturn() * exp(-far) * dt);
-        state.aim(cursorU + gapU * back, cursorV + gapV * back);
-        return impact;
+        solver.step(cos,
+                    sin,
+                    length,
+                    swing * length,
+                    params.swingForce() * dt,
+                    extend,
+                    params.extendForce() * dt,
+                    wallSpeed,
+                    wallWeight,
+                    params);
+        return solver;
     }
 
     // The pot rocks on its base as a critically damped spring, stepped exactly. The load on the base drives
@@ -178,7 +199,7 @@ public final class HammerPhysics {
         double headU = state.headU(), headV = state.headV();
         double relU = state.extensionSpeed * cos(state.angle) - state.omega * state.length * sin(state.angle);
         double relV = state.extensionSpeed * sin(state.angle) + state.omega * state.length * cos(state.angle);
-        double shoulder = state.u + SHOULDER * sin(tilt), up = state.headRelV();
+        double shoulder = state.u + shoulderSide(tilt), up = state.headRelV();
         double side = headU - shoulder, reach = hypot(side, up);
         // Only a head that has to move can run into a block; one that stays may be touching a wall.
         if (reach < MIN || reach > MAX) {

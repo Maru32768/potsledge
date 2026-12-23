@@ -3,16 +3,13 @@ package dev.marulabs.potsledge.stage;
 import dev.marulabs.potsledge.physics.CollisionWorld;
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PhysicsParams;
-import dev.marulabs.potsledge.physics.PlaneBasis;
+import dev.marulabs.potsledge.physics.PotDrive;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -29,25 +26,6 @@ import static java.lang.Math.*;
 public final class StageClimber {
     private static final int SECONDS = 900;
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
-    private static final Field[] FIELDS = Arrays.stream(PotPhysicsState.class.getDeclaredFields())
-                                                .filter(f -> !Modifier.isStatic(f.getModifiers()))
-                                                .toArray(Field[]::new);
-
-    private static PotPhysicsState copy(PotPhysicsState state) {
-        var next = new PotPhysicsState(0, 0, 0, 0);
-        try {
-            for (var f : FIELDS) {
-                if (!f.getType()
-                      .isPrimitive() && f.getType() != PlaneBasis.class) {
-                    throw new IllegalStateException("Need a copy strategy for " + f);
-                }
-                f.set(next, f.get(state));
-            }
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
-        }
-        return next;
-    }
 
     sealed interface Move {
         void play(PotPhysicsState s, CollisionWorld terrain);
@@ -58,8 +36,7 @@ public final class StageClimber {
     record Turn(int yaw) implements Move {
         @Override
         public void play(PotPhysicsState s, CollisionWorld terrain) {
-            s.setPlaneYaw(yaw);
-            HammerPhysics.fitToPlane(s, terrain);
+            PotDrive.turnTo(s, yaw, terrain);
         }
     }
 
@@ -119,7 +96,7 @@ public final class StageClimber {
         if (!atGoal(s)) {
             return false;
         }
-        var next = copy(s);
+        var next = s.copy();
         for (int i = 0; i < SETTLE.hold * HammerPhysics.STEPS; i++) {
             HammerPhysics.substep(next, terrain.slice(next), 0, 0, PhysicsParams.DEFAULT);
             if (!atGoal(next)) {
@@ -147,7 +124,7 @@ public final class StageClimber {
 
     private record Node(PotPhysicsState state, Node parent, Stroke stroke, int depth) {
         Node extend(Stroke move, CollisionWorld terrain) {
-            var next = copy(state);
+            var next = state.copy();
             move.play(next, terrain);
             return new Node(next, this, move, depth + 1);
         }
@@ -233,7 +210,7 @@ public final class StageClimber {
                     break;
                 }
                 var turn = new Turn(end.yaw());
-                from = copy(found.last.state);
+                from = found.last.state.copy();
                 turn.play(from, worlds.get());
                 route.add(turn);
             }

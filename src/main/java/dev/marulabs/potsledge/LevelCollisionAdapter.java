@@ -2,22 +2,29 @@ package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.physics.CollisionWorld;
 import dev.marulabs.potsledge.physics.PhysicsParams;
+import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 // surfaces is keyed by block id, such as minecraft:ice.
 public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams params,
         Map<String, Surface> surfaces) implements CollisionWorld {
+    // How far from the shoulder, along the plane and in height, the blocks of a slice are taken.
+    public static final double REACH = 4.1;
+
     @Override
     public List<Box> slice(PotPhysicsState state) {
         // A block that some mod made slippery has no row of its own, so it slides like the plainest ice.
@@ -28,45 +35,74 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
         double x = state.x() + state.shoulderU() * plane.ux(), y = state.v + PotPhysicsState.SHOULDER;
         double z = state.z() + state.shoulderU() * plane.uz();
         double half = PotPhysicsState.WIDTH * .5;
-        double ex = Math.abs(plane.ux()) * 4.1 + half;
-        double ez = Math.abs(plane.uz()) * 4.1 + half;
-        var bounds = new AABB(x - ex, y - 4.1, z - ez, x + ex, y + 4.1, z + ez);
+        double ex = Math.abs(plane.ux()) * REACH + half;
+        double ez = Math.abs(plane.uz()) * REACH + half;
+        var bounds = new AABB(x - ex, y - REACH, z - ez, x + ex, y + REACH, z + ez);
         var context = CollisionContext.of(pot);
+        BiConsumer<AABB, Box> keep = (whole, cut) -> {
+            if (bounds.intersects(whole)) {
+                result.add(cut);
+            }
+        };
         for (var pos : BlockPos.betweenClosed(BlockPos.containing(bounds.minX - 1, bounds.minY - 1, bounds.minZ - 1),
                                               BlockPos.containing(bounds.maxX + 1, bounds.maxY + 1, bounds.maxZ + 1))) {
             var block = level.getBlockState(pos);
             if (block.isAir()) {
                 continue;
             }
-            var surface = Surface.resolveSurface(BuiltInRegistries.BLOCK.getKey(block.getBlock())
-                                                                        .toString(),
-                                                 block.getBlock()
-                                                      .getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
-                                                 BlockMaterials.of(block.getBlock())
-                                                               .scaled(params),
-                                                 slippery,
-                                                 surfaces);
-            var shape = block.getCollisionShape(level, pos, context);
-            for (var local : shape.toAabbs()) {
-                var box = local.move(pos);
-                if (!bounds.intersects(box)) {
-                    continue;
-                }
-                var sliced = plane.sliceAabb(box.minX - state.originX,
-                                             box.maxX - state.originX,
-                                             box.minZ - state.originZ,
-                                             box.maxZ - state.originZ,
-                                             box.minY,
-                                             box.maxY,
-                                             half,
-                                             surface.friction(),
-                                             surface.gripSpeed(),
-                                             Block.getId(block));
-                if (sliced != null) {
-                    result.add(sliced);
-                }
-            }
+            sliceBlock(level,
+                       context,
+                       pos,
+                       block,
+                       plane,
+                       state.originX,
+                       state.originZ,
+                       surfaceOf(block.getBlock(), params, slippery, surfaces),
+                       keep);
         }
         return result;
+    }
+
+    // How a block grips: its own row of surfaces, else slippery for one the game makes slide, else its material's.
+    public static Surface surfaceOf(Block block,
+                                    PhysicsParams params,
+                                    Surface slippery,
+                                    Map<String, Surface> surfaces) {
+        return Surface.resolveSurface(BuiltInRegistries.BLOCK.getKey(block)
+                                                             .toString(),
+                                      block.getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
+                                      BlockMaterials.of(block)
+                                                    .scaled(params),
+                                      slippery,
+                                      surfaces);
+    }
+
+    // Hands over each box of the block's collision shape that the plane cuts, whole and as the physics meets it.
+    public static void sliceBlock(BlockGetter blocks,
+                                  CollisionContext context,
+                                  BlockPos pos,
+                                  BlockState block,
+                                  PlaneBasis plane,
+                                  double originX,
+                                  double originZ,
+                                  Surface surface,
+                                  BiConsumer<AABB, Box> consumer) {
+        for (var local : block.getCollisionShape(blocks, pos, context)
+                              .toAabbs()) {
+            var box = local.move(pos);
+            var sliced = plane.sliceAabb(box.minX - originX,
+                                         box.maxX - originX,
+                                         box.minZ - originZ,
+                                         box.maxZ - originZ,
+                                         box.minY,
+                                         box.maxY,
+                                         PotPhysicsState.WIDTH * .5,
+                                         surface.friction(),
+                                         surface.gripSpeed(),
+                                         Block.getId(block));
+            if (sliced != null) {
+                consumer.accept(box, sliced);
+            }
+        }
     }
 }

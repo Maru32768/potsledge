@@ -34,7 +34,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 public final class ClientPotController implements ClientModInitializer {
-    private static final double SMOOTH_TURN_DEG_PER_SEC = 120.0;
     private static final double SMOOTH_ZOOM_RATE = 1.3;
     private static final double MIN_DISTANCE = 2.0, MAX_DISTANCE = 20.0;
     // How far, per block of zoom, the camera may trail the shoulder: about two thirds of the way from the
@@ -54,7 +53,8 @@ public final class ClientPotController implements ClientModInitializer {
     private static final DismountHoldTracker hold = new DismountHoldTracker();
 
     private static @Nullable PotEntity driven;
-    private static @Nullable PotPhysicsState state;
+    // Holds a pot's physics only while driven is set; reset() starts it again for each pot mounted.
+    private static final PotDrive drive = new PotDrive(new PotPhysicsState(0, 0, 0, 0));
     private static @Nullable KeyMapping left, right, tune, blockSurfaces;
     private static @Nullable CameraType previousCamera;
     private static double distance = 6.5;
@@ -65,15 +65,8 @@ public final class ClientPotController implements ClientModInitializer {
     private static boolean leftHeld, rightHeld, tuneHeld, blockSurfacesHeld;
 
     private static double lastFrameTime;
-    private static double accumulator;
-    private static double pendingMouseU, pendingMouseV;
-    private static int substepsSinceSync;
-    private static float syncImpact, syncScrape, syncPot;
-    private static @Nullable Strike syncStrike;
-    private static int syncStrikeBlock, syncScrapeBlock;
     // Substeps since the driver's own client last played each kind of blow.
     private static int sinceStrike, sinceScrape, sinceLanding;
-    private static @Nullable State prevSubstepPose, currSubstepPose;
     private static List<CollisionWorld.Box> cachedSlice = List.of();
     private static boolean sliceValid;
     private static double sliceU, sliceV;
@@ -147,54 +140,9 @@ public final class ClientPotController implements ClientModInitializer {
         return mounted() != null && Minecraft.getInstance().screen == null;
     }
 
-    private static State capturePose(PotPhysicsState state,
-                                     float impact,
-                                     float scrape,
-                                     int block,
-                                     float potSpeed,
-                                     @Nullable Strike strike) {
-        float clampedAngle = Mth.clamp((float) state.angle, -(float) Math.PI, (float) Math.PI);
-        return new State(state.x(),
-                         state.v,
-                         state.z(),
-                         (float) state.plane.yawDeg(),
-                         clampedAngle,
-                         state.clampedLength(),
-                         (float) state.targetU,
-                         (float) state.targetV,
-                         Mth.clamp(impact, 0f, 160f),
-                         Mth.clamp(scrape, 0f, 160f),
-                         block,
-                         Mth.clamp(potSpeed, 0f, 160f),
-                         (float) state.tilt,
-                         strike);
-    }
-
-    private static State capturePose(PotPhysicsState state) {
-        return capturePose(state, 0, 0, 0, 0, null);
-    }
-
-    private static State interpolatePose(PotPhysicsState state, State a, State b, float alpha) {
-        float yaw = a.yaw() + alpha * Mth.wrapDegrees(b.yaw() - a.yaw());
-        float angle = a.angle() + alpha * (float) Math.IEEEremainder(b.angle() - a.angle(), Math.PI * 2);
-        return new State(Mth.lerp(alpha, a.x(), b.x()),
-                         Mth.lerp(alpha, a.y(), b.y()),
-                         Mth.lerp(alpha, a.z(), b.z()),
-                         (float) PotPhysicsState.normalizeYaw(yaw),
-                         angle,
-                         Mth.lerp(alpha, a.length(), b.length()),
-                         (float) state.targetU,
-                         (float) state.targetV,
-                         0,
-                         0,
-                         0,
-                         0,
-                         Mth.lerp(alpha, a.tilt(), b.tilt()));
-    }
-
     private static List<CollisionWorld.Box> frameSlice(Minecraft mc, PotEntity pot, PotPhysicsState target) {
-        // The slice spans 4.1 blocks around the shoulder; within a block of travel it still holds the full reach,
-        // but a fast fall in one slow frame would leave it.
+        // The slice spans LevelCollisionAdapter.REACH blocks around the shoulder; within a block of travel it
+        // still holds the full reach, but a fast fall in one slow frame would leave it.
         if (!sliceValid || Math.abs(target.u - sliceU) > 1 || Math.abs(target.v - sliceV) > 1) {
             cachedSlice = collision(mc.level, pot).slice(target);
             sliceU = target.u;
@@ -209,31 +157,18 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static State reset(PotEntity pot, State data) {
-        state = new PotPhysicsState(data.x(), data.y(), data.z(), data.yaw());
-        state.length = Mth.clamp(data.length(), PotPhysicsState.MIN, PotPhysicsState.MAX);
-        state.angle = data.angle();
-        state.tilt = Mth.clamp(data.tilt(), -PotPhysicsState.MAX_TILT, PotPhysicsState.MAX_TILT);
-        state.aim(data.targetU(), data.targetV());
         sliceValid = false;
-        HammerPhysics.fitToPlane(state, collision(pot.level(), pot));
-        viewYaw = (float) state.plane.yawDeg();
-        accumulator = 0;
-        pendingMouseU = pendingMouseV = 0;
-        substepsSinceSync = 0;
-        syncImpact = syncScrape = syncPot = 0;
-        syncStrike = null;
-        syncStrikeBlock = syncScrapeBlock = 0;
+        State pose = drive.reset(data, collision(pot.level(), pot));
+        viewYaw = (float) drive.state().plane.yawDeg();
         lastFrameTime = Blaze3D.getTime();
-        prevSubstepPose = currSubstepPose = capturePose(state);
-        return currSubstepPose;
+        return pose;
     }
 
     public static void aim(double dx, double dy) {
-        if (state == null) {
+        if (driven == null) {
             return;
         }
-        pendingMouseU += dx;
-        pendingMouseV -= dy;
+        drive.addMouse(dx, -dy);
     }
 
     public static void zoom(double steps) {
@@ -332,9 +267,6 @@ public final class ClientPotController implements ClientModInitializer {
             mc.options.setCameraType(previousCamera);
         }
         driven = null;
-        state = null;
-        prevSubstepPose = currSubstepPose = null;
-        pendingMouseU = pendingMouseV = 0;
         cachedSlice = List.of();
         sliceValid = false;
         indicator = 0;
@@ -370,9 +302,6 @@ public final class ClientPotController implements ClientModInitializer {
         if (driven != pot) {
             attach(mc, pot, tune);
         }
-        if (state == null || prevSubstepPose == null || currSubstepPose == null) {
-            return;
-        }
         double now = Blaze3D.getTime();
         double dt = Mth.clamp(now - lastFrameTime, 0, .1);
         lastFrameTime = now;
@@ -390,7 +319,7 @@ public final class ClientPotController implements ClientModInitializer {
         }
         if (mc.isPaused()) {
             turn = 0;
-            pendingMouseU = pendingMouseV = 0;
+            drive.clearMouse();
             return;
         }
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -406,90 +335,48 @@ public final class ClientPotController implements ClientModInitializer {
                 distance = Mth.clamp(distance * Math.exp(zoomDir * SMOOTH_ZOOM_RATE * dt), MIN_DISTANCE, MAX_DISTANCE);
             }
             if (isPhysicalDown(mc, mc.options.keyLeft)) {
-                smoothTurn -= SMOOTH_TURN_DEG_PER_SEC;
+                smoothTurn -= PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC;
             }
             if (isPhysicalDown(mc, mc.options.keyRight)) {
-                smoothTurn += SMOOTH_TURN_DEG_PER_SEC;
+                smoothTurn += PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC;
             }
         }
+        CollisionWorld world = s -> frameSlice(mc, pot, s);
         if (active() && cardinal != 0) {
-            state.snapCardinal(cardinal);
             sliceValid = false;
-            HammerPhysics.fitToPlane(state, s -> frameSlice(mc, pot, s));
-            prevSubstepPose = currSubstepPose = capturePose(state);
+            drive.snapCardinal(cardinal, world);
             indicator = 20;
         }
 
         float blend = 1f - (float) Math.exp(-22.0 * dt);
         viewYaw = (float) PotPhysicsState.normalizeYaw(viewYaw
-                + Mth.wrapDegrees((float) state.plane.yawDeg() - viewYaw) * blend);
+                + Mth.wrapDegrees((float) drive.state().plane.yawDeg() - viewYaw) * blend);
 
-        accumulator += dt;
-        int steps = (int) (accumulator / HammerPhysics.STEP_DT);
-        double stepMu = 0, stepMv = 0;
-        if (steps > 0) {
-            if (active()) {
-                stepMu = pendingMouseU / steps;
-                stepMv = pendingMouseV / steps;
-            }
-            pendingMouseU = pendingMouseV = 0;
-        }
         PhysicsParams params = PhysicsConfigStore.current();
-        for (int i = 0; i < steps; i++) {
-            accumulator -= HammerPhysics.STEP_DT;
-            if (smoothTurn != 0) {
-                // A turn takes away the part of the speed and of the lean that points across the new plane,
-                // so it is made a substep at a time: slices as long as the frame would take a different
-                // amount at each frame rate.
-                state.rotateDegrees(smoothTurn * HammerPhysics.STEP_DT);
+        drive.advance(dt, active(), smoothTurn, world, params, new PotDrive.Events() {
+            @Override
+            public void onTurn(PotPhysicsState turned) {
                 sliceValid = false;
-                HammerPhysics.fitToPlane(state, s -> frameSlice(mc, pot, s));
-                currSubstepPose = capturePose(state);
                 indicator = 20;
             }
-            prevSubstepPose = currSubstepPose;
-            var hit = HammerPhysics.substep(state, frameSlice(mc, pot, state), stepMu, stepMv, params);
-            effects(mc, pot, state, hit);
-            if (hit.speed() > syncImpact) {
-                syncImpact = hit.speed();
-                syncStrikeBlock = hit.strikeBlock();
-                if (syncImpact >= PotEntity.STRIKE) {
-                    syncStrike = Strike.at(state, substepsSinceSync + 1);
-                }
+
+            @Override
+            public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact hit, int stepOfTick) {
+                effects(mc, pot, stepped, hit, stepOfTick);
             }
-            if (hit.scrape() > syncScrape) {
-                syncScrape = hit.scrape();
-                syncScrapeBlock = hit.scrapeBlock();
-            }
-            syncPot = Math.max(syncPot, hit.potSpeed());
-            currSubstepPose = capturePose(state);
-            if (++substepsSinceSync >= HammerPhysics.STEPS) {
-                // The server sounds a strike in preference to a scrape, so the block goes with that choice.
-                int block = syncImpact >= PotEntity.STRIKE ? syncStrikeBlock : syncScrapeBlock;
+
+            @Override
+            public void onSyncTick(State synced) {
                 var layout = PotStateSyncC2SPayload.Layout.PLAIN;
                 for (var newer : PotStateSyncC2SPayload.Layout.values()) {
                     if (ClientPlayNetworking.canSend(newer.type)) {
                         layout = newer;
                     }
                 }
-                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
-                                                                     generation,
-                                                                     capturePose(state,
-                                                                                 syncImpact,
-                                                                                 syncScrape,
-                                                                                 block,
-                                                                                 syncPot,
-                                                                                 syncStrike),
-                                                                     layout));
-                substepsSinceSync = 0;
-                syncImpact = syncScrape = syncPot = 0;
-                syncStrike = null;
-                syncStrikeBlock = syncScrapeBlock = 0;
+                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(), generation, synced, layout));
             }
-        }
-
-        float alpha = Mth.clamp((float) (accumulator / HammerPhysics.STEP_DT), 0f, 1f);
-        pot.applyClientFramePose(interpolatePose(state, prevSubstepPose, currSubstepPose, alpha), mc.player);
+        });
+        pot.applyClientFramePose(drive.pose(), mc.player);
         // Turning the plane keeps an upright pot's shoulder where it is, so the lag carries on through it.
         var shoulder = pot.shoulder(pot.position(), pot.tilt());
         cameraLag.follow(shoulder.x,
@@ -542,7 +429,11 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     // The server plays these for everyone else, a sync later; the driver hears them as they happen.
-    private static void effects(Minecraft mc, PotEntity pot, PotPhysicsState state, HammerPhysics.Impact hit) {
+    private static void effects(Minecraft mc,
+                                PotEntity pot,
+                                PotPhysicsState state,
+                                HammerPhysics.Impact hit,
+                                int stepOfTick) {
         sinceStrike++;
         sinceScrape++;
         sinceLanding++;
@@ -554,7 +445,7 @@ public final class ClientPotController implements ClientModInitializer {
             } else {
                 sinceScrape = 0;
             }
-            Strike head = Strike.at(state, substepsSinceSync + 1);
+            Strike head = Strike.at(state, stepOfTick);
             pot.headEffect(mc.player,
                            head.x(),
                            head.y(),
@@ -602,9 +493,10 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static void draw(GuiGraphics g, float partial) {
-        if (state == null || driven == null || driven != mounted() || !active()) {
+        if (driven == null || driven != mounted() || !active()) {
             return;
         }
+        PotPhysicsState state = drive.state();
         Minecraft mc = Minecraft.getInstance();
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
         // The camera trails the shoulder, so the cursor is projected from where it is in the world, as the

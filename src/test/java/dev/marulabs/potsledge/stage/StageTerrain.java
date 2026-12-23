@@ -1,7 +1,7 @@
 package dev.marulabs.potsledge.stage;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import dev.marulabs.potsledge.BlockMaterials;
+import dev.marulabs.potsledge.LevelCollisionAdapter;
 import dev.marulabs.potsledge.physics.CollisionWorld;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
@@ -13,9 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.EmptyBlockGetter;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,7 +31,7 @@ import java.util.Map;
 // there.
 public final class StageTerrain implements CollisionWorld {
     private static final String[] FLAT_WORLD = {"minecraft:grass_block", "minecraft:dirt", "minecraft:dirt", "minecraft:bedrock"};
-    private static final double HALF = PotPhysicsState.WIDTH * .5, REACH = 4.1;
+    private static final double HALF = PotPhysicsState.WIDTH * .5, REACH = LevelCollisionAdapter.REACH;
 
     private record Cut(AABB whole, Box cut) {
     }
@@ -156,33 +156,21 @@ public final class StageTerrain implements CollisionWorld {
         List<Cut> cuts = List.of();
         if (block != null && !block.isAir()) {
             var params = PhysicsParams.DEFAULT;
-            // As LevelCollisionAdapter picks it.
-            var surface = Surface.resolve(BuiltInRegistries.BLOCK.getKey(block.getBlock())
-                                                                 .toString(),
-                                          block.getBlock()
-                                               .getFriction() >= Surface.SLIPPERY_VANILLA_FRICTION,
-                                          BlockMaterials.of(block.getBlock()),
-                                          params,
-                                          Surface.DEFAULTS)
-                                 .surface();
-            cuts = new ArrayList<>();
-            for (var local : block.getCollisionShape(EmptyBlockGetter.INSTANCE, pos)
-                                  .toAabbs()) {
-                var box = local.move(pos);
-                var cut = plane.sliceAabb(box.minX - originX,
-                                          box.maxX - originX,
-                                          box.minZ - originZ,
-                                          box.maxZ - originZ,
-                                          box.minY,
-                                          box.maxY,
-                                          HALF,
-                                          surface.friction(),
-                                          surface.gripSpeed(),
-                                          Block.getId(block));
-                if (cut != null) {
-                    cuts.add(new Cut(box, cut));
-                }
-            }
+            var surface = LevelCollisionAdapter.surfaceOf(block.getBlock(),
+                                                          params,
+                                                          Surface.slipperyFallback(params, Surface.DEFAULTS),
+                                                          Surface.DEFAULTS);
+            var found = new ArrayList<Cut>();
+            LevelCollisionAdapter.sliceBlock(EmptyBlockGetter.INSTANCE,
+                                             CollisionContext.empty(),
+                                             pos,
+                                             block,
+                                             plane,
+                                             originX,
+                                             originZ,
+                                             surface,
+                                             (whole, cut) -> found.add(new Cut(whole, cut)));
+            cuts = found;
         }
         cells.put(pos.asLong(), cuts);
         return cuts;

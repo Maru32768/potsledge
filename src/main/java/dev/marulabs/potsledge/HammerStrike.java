@@ -42,7 +42,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         var strike = Objects.requireNonNull(end.strike());
         double t = (double) strike.step() / HammerPhysics.STEPS;
         Vec3 base = start.lerp(new Vec3(end.x(), end.y(), end.z()), t);
-        double side = PotPhysicsState.SHOULDER * Math.sin(tilt + t * (end.tilt() - tilt));
+        double side = PotPhysicsState.shoulderSide(tilt + t * (end.tilt() - tilt));
         var plane = new PlaneBasis(strike.yaw());
         return new Origin(base.add(side * plane.ux(), PotPhysicsState.SHOULDER, side * plane.uz()),
                           base.add(0, PotEntity.SEAT_Y + eyeHeight, 0));
@@ -144,19 +144,12 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
     }
 
     static @Nullable Direction contact(PlaneBasis plane, Vec3 head, AABB box) {
-        var slice = plane.sliceAabb(box.minX - head.x,
-                                    box.maxX - head.x,
-                                    box.minZ - head.z,
-                                    box.maxZ - head.z,
-                                    box.minY - head.y,
-                                    box.maxY - head.y,
-                                    PotPhysicsState.WIDTH / 2,
-                                    0,
-                                    0,
-                                    0);
-        if (slice == null) {
+        var chord = plane.chord(box.minX
+                - head.x, box.maxX - head.x, box.minZ - head.z, box.maxZ - head.z, PotPhysicsState.WIDTH / 2);
+        if (chord == null) {
             return null;
         }
+        var slice = chord.box(box.minY - head.y, box.maxY - head.y, PotPhysicsState.WIDTH / 2, 0, 0, 0);
         double u = Math.max(slice.left(), -slice.right()), v = Math.max(slice.bottom(), -slice.top());
         if (Math.abs(Math.max(u, v) - PotPhysicsState.HEAD) > .025) {
             return null;
@@ -164,9 +157,9 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         if (v >= u) {
             return slice.top() < 0 ? Direction.UP : Direction.DOWN;
         }
-        // Undo sliceAabb's inset to find the face that the plane entered, even on an off-centre block.
-        double edge = slice.left() > 0 ? slice.left() - PotPhysicsState.WIDTH / 2
-                : slice.right() + PotPhysicsState.WIDTH / 2;
+        // The end of the chord on the head's side is on the face that the plane entered, even on an
+        // off-centre block.
+        double edge = slice.left() > 0 ? chord.enter() : chord.exit();
         double x = head.x + edge * plane.ux(), z = head.z + edge * plane.uz();
         return Direction.getNearest(x - Math.clamp(x, box.minX, box.maxX), 0, z - Math.clamp(z, box.minZ, box.maxZ));
     }

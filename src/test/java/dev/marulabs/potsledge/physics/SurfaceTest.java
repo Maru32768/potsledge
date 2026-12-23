@@ -15,12 +15,10 @@ class SurfaceTest {
         var ice = Surface.resolve("minecraft:ice", true, STONE, PhysicsParams.DEFAULT, Surface.DEFAULTS);
         assertEquals(Surface.DEFAULTS.get("minecraft:ice"), ice.surface());
         assertEquals(Surface.Source.DEFAULT_TABLE, ice.source());
-        assertTrue(ice.hasTableEntry());
 
         var stone = Surface.resolve("minecraft:stone", false, STONE, PhysicsParams.DEFAULT, Surface.DEFAULTS);
         assertEquals(STONE, stone.surface());
         assertEquals(Surface.Source.MATERIAL_DEFAULT, stone.source());
-        assertFalse(stone.hasTableEntry());
     }
 
     @Test

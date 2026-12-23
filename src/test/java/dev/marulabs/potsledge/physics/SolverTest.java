@@ -16,52 +16,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class SolverTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
 
-    private static Solver runSubstep(PotPhysicsState state, List<Box> terrain, PhysicsParams params) {
-        double length = state.length, cos = Math.cos(state.angle), sin = Math.sin(state.angle);
-        double distance = Math.hypot(state.targetU, state.targetV);
-        double t = Math.clamp((distance - .1) / (.4 - .1), 0, 1);
-        double near = t * t * (3 - 2 * t);
-        double error = near > 0
-                ? Math.IEEEremainder(Math.atan2(state.targetV, state.targetU) - state.angle, 2 * Math.PI) : 0;
-        if (Math.abs(error) > Math.PI - .1) {
-            error = Math.copySign(Math.abs(error), -cos);
-        }
-        double maxSwing = Math.toRadians(params.swingSpeed());
-        double swing = Math.clamp(params.swingGain() * error * Math.min(1, Math.abs(error) / params.swingSoft()),
-                                  -maxSwing,
-                                  maxSwing) * near;
-        double facing = 1 - near * (1 - Math.cos(error));
-        double reach = distance - length;
-        double r = reach / params.extendReach();
-        double demand = Math.clamp(r * Math.abs(r), -1, 1);
-        double extend = (facing >= 0 ? demand : -1) * (reach > 0 && facing > 0 ? Math.pow(facing, 8)
-                : facing * facing) * params.extendSpeed();
-        double gapX = state.targetU - length * cos, gapY = state.targetV - length * sin;
-        double wr = gapX / params.extendReach();
-        double wallSpeed = Math.clamp(wr * Math.abs(wr), -1, 1) * params.extendSpeed();
-        double gx2 = gapX * gapX;
-        double wallWeight = gx2 == 0 ? 0 : gx2 / (gx2 + gapY * gapY);
-
-        var solver = new Solver(terrain, params.bodyMass(), params.hammerBalance(), state.shoulderU(), STEP_DT);
-        solver.place(Solver.BODY, state.u, state.v, state.vu, state.vv);
-        solver.place(Solver.HAMMER,
-                     state.headU(),
-                     state.headV(),
-                     state.vu + state.extensionSpeed * cos - state.omega * length * sin,
-                     state.vv + state.extensionSpeed * sin + state.omega * length * cos);
-        solver.step(cos,
-                    sin,
-                    length,
-                    swing * length,
-                    params.swingForce() * STEP_DT,
-                    extend,
-                    params.extendForce() * STEP_DT,
-                    wallSpeed,
-                    wallWeight,
-                    params);
-        return solver;
-    }
-
     private static double[] momentum(PotPhysicsState s, PhysicsParams p) {
         double c = p.hammerBalance();
         double headVu = s.vu + s.extensionSpeed * Math.cos(s.angle) - s.omega * s.length * Math.sin(s.angle);
@@ -98,10 +52,13 @@ class SolverTest {
         double ledgeTop = s.headV() - HEAD;
         var ledge = new Box(s.headU() - 1, ledgeTop - 1, s.headU() + 1, ledgeTop, P.stoneFriction(), P.gripSpeed(), 1);
 
-        Solver solver = runSubstep(s, List.of(ledge), P);
+        // The solver of the very substep that the public contract is then checked on.
+        double[] before = momentum(s, P);
+        Solver solver = HammerPhysics.substepWithSolver(s, List.of(ledge), 0, 0, P);
+        double[] after = momentum(s, P);
         assertFrictionWithinCoulombCone(solver, "tilted pull");
 
-        int headFloor = Solver.HAMMER * 4 + 2;
+        int headFloor = Solver.slot(Solver.HAMMER, Solver.FLOOR);
         assertTrue(solver.normalImpulse[headFloor] > .1,
                    "expected settled positive normal load on stone ledge, got " + solver.normalImpulse[headFloor]);
         assertTrue(Math.abs(solver.tangentImpulse[headFloor]) > .1,
@@ -109,9 +66,6 @@ class SolverTest {
                            + solver.tangentImpulse[headFloor]);
 
         // Cross-check through the public HammerPhysics contract via total external impulse.
-        double[] before = momentum(s, P);
-        HammerPhysics.substep(s, List.of(ledge), 0, 0, P);
-        double[] after = momentum(s, P);
         double keep = Math.exp(-P.airDrag() * STEP_DT);
         double expectedPx = before[0] * keep;
         double expectedPy = (before[1] - (P.bodyMass() + 1) * P.gravity() * STEP_DT) * keep;
@@ -130,8 +84,8 @@ class SolverTest {
         s.setHeadOffset(1.36, -.8);
         for (int i = 0; i < 64; i++) {
             s.aim(1.60, -.88);
-            assertFrictionWithinCoulombCone(runSubstep(s, List.of(floor, wall), P), "wall brace step=" + i);
-            HammerPhysics.substep(s, List.of(floor, wall), 0, 0, P);
+            assertFrictionWithinCoulombCone(HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P),
+                                            "wall brace step=" + i);
         }
 
         // Head barely on the left edge of a ledge while moving swiftly past its corner.
@@ -140,8 +94,9 @@ class SolverTest {
         edge.setHeadOffset(1.0 - HEAD + .002, 1.0 + HEAD - (.5 + SHOULDER));
         edge.vu = -6;
         edge.aim(edge.headRelU(), edge.headRelV());
-        Solver edgeSolver = runSubstep(edge, List.of(floor, corner), P);
-        assertTrue(edgeSolver.passing[Solver.HAMMER * 4 + 2], "expected head floor contact to release past corner");
+        Solver edgeSolver = HammerPhysics.solveSubstep(edge, List.of(floor, corner), 0, 0, P);
+        assertTrue(edgeSolver.passing[Solver.slot(Solver.HAMMER, Solver.FLOOR)],
+                   "expected head floor contact to release past corner");
         assertFrictionWithinCoulombCone(edgeSolver, "corner release");
     }
 
@@ -164,14 +119,15 @@ class SolverTest {
         withWallState.vv = -9;
         withWallState.aim(1.5, 0);
 
-        Solver floorOnly = runSubstep(floorOnlyState, List.of(floor), P);
-        Solver withWall = runSubstep(withWallState, List.of(wall, floor), P);
+        Solver floorOnly = HammerPhysics.solveSubstep(floorOnlyState, List.of(floor), 0, 0, P);
+        Solver withWall = HammerPhysics.solveSubstep(withWallState, List.of(wall, floor), 0, 0, P);
 
-        assertTrue(withWall.passing[Solver.HAMMER * 4 + 1], "expected brushed wall contact to release via passing");
+        assertTrue(withWall.passing[Solver.slot(Solver.HAMMER, Solver.RIGHT)],
+                   "expected brushed wall contact to release via passing");
         assertFrictionWithinCoulombCone(floorOnly, "floor only");
         assertFrictionWithinCoulombCone(withWall, "passed wall + floor");
 
-        int headFloor = Solver.HAMMER * 4 + 2;
+        int headFloor = Solver.slot(Solver.HAMMER, Solver.FLOOR);
         assertEquals(floorOnly.normalImpulse[headFloor], withWall.normalImpulse[headFloor], 1e-6);
         assertEquals(floorOnly.tangentImpulse[headFloor], withWall.tangentImpulse[headFloor], 1e-6);
         assertEquals(floorOnly.vx[Solver.HAMMER], withWall.vx[Solver.HAMMER], 1e-6);
@@ -241,9 +197,8 @@ class SolverTest {
             if (step % 8 == 0) {
                 s.aim(random.nextDouble(-CONTROL, CONTROL), random.nextDouble(-CONTROL, CONTROL));
             }
-            Solver solver = runSubstep(s, boxes, params);
+            Solver solver = HammerPhysics.substepWithSolver(s, boxes, 0, 0, params);
             assertFrictionWithinCoulombCone(solver, "seed=" + seed + " step=" + step);
-            HammerPhysics.substep(s, boxes, 0, 0, params);
         }
     }
 }

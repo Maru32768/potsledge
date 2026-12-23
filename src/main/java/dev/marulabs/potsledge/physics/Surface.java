@@ -28,9 +28,6 @@ public record Surface(double friction, double gripSpeed) {
     }
 
     public record Resolved(Surface surface, Source source) {
-        public boolean hasTableEntry() {
-            return source == Source.CUSTOM || source == Source.DEFAULT_TABLE;
-        }
     }
 
     public Surface sanitized() {

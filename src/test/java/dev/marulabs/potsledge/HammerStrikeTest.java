@@ -150,6 +150,26 @@ class HammerStrikeTest {
         assertEquals(Direction.WEST, HammerStrike.contact(plane, head, BLOCK));
     }
 
+    // On this plane only a corner of the widened block is in the hammer's way, which the solver meets as one line.
+    @Test
+    void cornerSliverIsStruckOnTheFaceTowardsTheHead() {
+        var plane = new PlaneBasis(45);
+        Vec3 sliver = new Vec3(-.2875, .5, 1.2875);
+        Vec3 reach = new Vec3(plane.ux(), 0, plane.uz()).scale(PotPhysicsState.HEAD);
+        assertEquals(Direction.WEST, HammerStrike.contact(plane, sliver.subtract(reach), BLOCK));
+        assertEquals(Direction.SOUTH, HammerStrike.contact(plane, sliver.add(reach), BLOCK));
+        assertNull(HammerStrike.contact(plane, sliver, BLOCK));
+    }
+
+    @Test
+    void thinBlockIsStruckOnEitherFace() {
+        var pane = new AABB(.4375, 0, 0, .5625, 1, 1);
+        assertEquals(Direction.WEST, HammerStrike.contact(EAST, new Vec3(.4375 - .14, .5, .5), pane));
+        assertEquals(Direction.EAST, HammerStrike.contact(EAST, new Vec3(.5625 + .14, .5, .5), pane));
+        assertEquals(Direction.UP, HammerStrike.contact(EAST, new Vec3(.5, 1.14, .5), pane));
+        assertNull(HammerStrike.contact(EAST, new Vec3(.5, .5, .5), pane));
+    }
+
     @Test
     void targetOutputScalesFromAQuietStrikeToFullVolume() {
         assertEquals(1, HammerStrike.power(PotEntity.STRIKE));

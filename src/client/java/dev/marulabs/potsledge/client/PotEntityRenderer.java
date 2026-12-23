@@ -155,7 +155,7 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
             var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
             float len = pot.length(partial);
             // Where the physics has the shoulder: to the side by the lean, at its upright height.
-            pose.translate(PotPhysicsState.SHOULDER * Math.sin(tilt), PotPhysicsState.SHOULDER, 0);
+            pose.translate(PotPhysicsState.shoulderSide(tilt), PotPhysicsState.SHOULDER, 0);
             pose.mulPose(Axis.ZP.rotation(pot.angle(partial)));
             grip.render(pose, vertices, light, OverlayTexture.NO_OVERLAY);
             pose.pushPose();

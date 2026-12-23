@@ -5,6 +5,10 @@ import org.jetbrains.annotations.Nullable;
 public final class PacketValidation {
     public static final double MAX_STEP_DIST = HammerPhysics.MAX_POT_SPEED * .05 + .2;
     private static final double MAX_STEP_DIST_SQ = MAX_STEP_DIST * MAX_STEP_DIST;
+    // The weakest blow of the head, in blocks per second, that counts as a strike and not a scrape.
+    public static final float STRIKE_THRESHOLD = 4f;
+    // A tick of smooth turning, with room for the rounding of yaws sent as floats.
+    private static final double MAX_TICK_TURN = PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC * 0.05 + 0.01;
 
     public record Strike(double x, double y, double z, float yaw, int step) {
         public static Strike at(PotPhysicsState state, int step) {
@@ -22,11 +26,11 @@ public final class PacketValidation {
             }
             if (step < HammerPhysics.STEPS) {
                 // A cardinal snap can fall on either side of the blow. Smooth turning covers at most 6° per tick.
-                return Math.abs(Math.IEEEremainder(yaw - previousYaw, 360)) <= 6.01
-                        || Math.abs(Math.IEEEremainder(yaw - end.yaw, 360)) <= 6.01;
+                return Math.abs(Math.IEEEremainder(yaw - previousYaw, 360)) <= MAX_TICK_TURN
+                        || Math.abs(Math.IEEEremainder(yaw - end.yaw, 360)) <= MAX_TICK_TURN;
             }
             var plane = new PlaneBasis(yaw);
-            double side = PotPhysicsState.SHOULDER * Math.sin(end.tilt) + end.length * Math.cos(end.angle);
+            double side = PotPhysicsState.shoulderSide(end.tilt) + end.length * Math.cos(end.angle);
             double height = PotPhysicsState.SHOULDER + end.length * Math.sin(end.angle);
             return yaw == end.yaw && Math.abs(x - end.x - side * plane.ux()) < .025
                     && Math.abs(z - end.z - side * plane.uz()) < .025 && Math.abs(y - end.y - height) < .025;

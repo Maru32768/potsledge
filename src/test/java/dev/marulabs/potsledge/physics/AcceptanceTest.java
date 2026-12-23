@@ -251,7 +251,7 @@ class AcceptanceTest {
         }
     }
 
-    // Mirrors the client: each frame's counts are spread evenly over the substeps that frame runs.
+    // The client's own frame loop, given the mouse's counts a frame at a time.
     private static void playAtFrameRate(PotPhysicsState st,
                                         int fps,
                                         double countsPerSecondU,
@@ -260,20 +260,19 @@ class AcceptanceTest {
                                         double seconds,
                                         PhysicsParams p,
                                         Runnable eachStep) {
-        double frameDt = 1.0 / fps, acc = 0;
-        for (int f = 0; f < Math.round(seconds * fps); f++) {
-            double share = f < pushSeconds * fps ? frameDt : 0;
-            acc += frameDt;
-            int n = (int) (acc / STEP_DT);
-            for (int i = 0; i < n; i++) {
-                acc -= STEP_DT;
-                HammerPhysics.substep(st,
-                                      List.of(STONE),
-                                      countsPerSecondU * share / n,
-                                      countsPerSecondV * share / n,
-                                      p);
+        var drive = new PotDrive(st);
+        var terrain = List.of(STONE);
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSubstep(PotPhysicsState state, HammerPhysics.Impact impact, int stepOfTick) {
                 eachStep.run();
             }
+        };
+        double frameDt = 1.0 / fps;
+        for (int f = 0; f < Math.round(seconds * fps); f++) {
+            double share = f < pushSeconds * fps ? frameDt : 0;
+            drive.addMouse(countsPerSecondU * share, countsPerSecondV * share);
+            drive.advance(frameDt, true, 0, state -> terrain, p, events);
         }
     }
 

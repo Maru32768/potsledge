@@ -1,0 +1,312 @@
+package dev.marulabs.potsledge.physics;
+
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
+import dev.marulabs.potsledge.physics.PacketValidation.State;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import static dev.marulabs.potsledge.physics.HammerPhysics.STEPS;
+import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
+import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PotDriveTest {
+    private static final PhysicsParams P = AcceptanceTest.MEASURED;
+    private static final int[] FRAME_RATES = {30, 60, 144, 240, 500, 1000};
+    private static final List<Box> FLOOR = List.of(new Box(-100, -1, 100, 0, P.stoneFriction(), P.gripSpeed(), 1));
+    private static final PotDrive.Events QUIET = new PotDrive.Events() {
+    };
+
+    private static PotPhysicsState headOnFloor() {
+        var state = new PotPhysicsState(0, 0, 0, 0);
+        state.setHeadOffset(.15, HEAD - SHOULDER);
+        state.aim(state.headRelU(), state.headRelV());
+        return state;
+    }
+
+    // How high a push down of 800 counts in 0.15 s throws the pot, the counts arriving a frame at a time.
+    private static double pushPeak(int fps) {
+        var state = headOnFloor();
+        var drive = new PotDrive(state);
+        double[] peak = {0};
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact impact, int stepOfTick) {
+                peak[0] = Math.max(peak[0], stepped.v);
+            }
+        };
+        for (int f = 0; f < fps; f++) {
+            double from = Math.min(.15, (double) f / fps), to = Math.min(.15, (f + 1.0) / fps);
+            drive.addMouse(0, -5333 * (to - from));
+            drive.advance(1.0 / fps, true, 0, s -> FLOOR, P, events);
+        }
+        return peak[0];
+    }
+
+    @Test
+    void aPushThrowsThePotAsHighAtEveryFrameRate() {
+        var state = headOnFloor();
+        double fixed = 0;
+        for (int i = 0; i < 320; i++) {
+            HammerPhysics.substep(state, FLOOR, 0, i < 48 ? -5333 * STEP_DT : 0, P);
+            fixed = Math.max(fixed, state.v);
+        }
+        assertTrue(fixed > 2, "the push only reached " + fixed);
+        for (int fps : FRAME_RATES) {
+            assertEquals(fixed, pushPeak(fps), Math.max(.1, fixed * .08), "diverged at " + fps + " FPS");
+        }
+    }
+
+    // At 1000 FPS two frames in three are shorter than a substep and run none.
+    @Test
+    void countsWaitForAFrameThatRunsASubstep() {
+        var state = headOnFloor();
+        var twin = state.copy();
+        var drive = new PotDrive(state);
+        for (int frame = 0; frame < 3; frame++) {
+            drive.addMouse(10, -5);
+            drive.advance(.001, true, 0, s -> FLOOR, P, QUIET);
+            assertEquals(0, state.mouseU, "a frame shorter than a substep ran one");
+        }
+        drive.addMouse(10, -5);
+        drive.advance(.001, true, 0, s -> FLOOR, P, QUIET);
+        HammerPhysics.substep(twin, FLOOR, 40, -20, P);
+        assertEquals(twin.mouseU, state.mouseU);
+        assertEquals(twin.mouseV, state.mouseV);
+        assertEquals(twin.targetV, state.targetV);
+    }
+
+    @Test
+    void anInactiveDriverMovesNothingButTheClock() {
+        var state = headOnFloor();
+        var twin = state.copy();
+        var drive = new PotDrive(state);
+        drive.addMouse(500, 500);
+        drive.advance(.05, false, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> FLOOR, P, QUIET);
+        for (int i = 0; i < STEPS; i++) {
+            HammerPhysics.substep(twin, FLOOR, 0, 0, P);
+        }
+        assertEquals(0, state.plane.yawDeg());
+        assertEquals(twin.targetU, state.targetU);
+        assertEquals(twin.v, state.v);
+        // The counts were dropped, not kept for when the driver is active again.
+        drive.advance(.05, true, 0, s -> FLOOR, P, QUIET);
+        assertEquals(0, state.mouseU);
+    }
+
+    // A turn takes speed across the new plane away, so a turn made a frame at a time would leave a pot at
+    // 30 FPS three percent slower than one at 240 FPS. Made a substep at a time, the frame rate decides only
+    // when a substep runs and never what it does.
+    @Test
+    void aHeldTurnIsTheSameSubstepsAtEveryFrameRate() {
+        var fixed = new PotPhysicsState(0, 50, 0, 0);
+        fixed.vu = 6;
+        for (int i = 0; i < 160; i++) {
+            fixed.rotateDegrees(MAX_SMOOTH_TURN_DEG_PER_SEC * STEP_DT);
+            HammerPhysics.substep(fixed, List.of(), 0, 0, P);
+        }
+        assertEquals(60, fixed.plane.yawDeg(), 1e-9);
+        assertTrue(fixed.vu < 5.99, "the turn took no speed: " + fixed.vu);
+        for (int fps : FRAME_RATES) {
+            var state = new PotPhysicsState(0, 50, 0, 0);
+            state.vu = 6;
+            var drive = new PotDrive(state);
+            int[] turns = {0}, steps = {0};
+            PotPhysicsState[] after160 = {null};
+            var events = new PotDrive.Events() {
+                @Override
+                public void onTurn(PotPhysicsState turned) {
+                    turns[0]++;
+                }
+
+                @Override
+                public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact impact, int stepOfTick) {
+                    assertEquals(++steps[0], turns[0], fps + " FPS");
+                    if (steps[0] == 160) {
+                        after160[0] = stepped.copy();
+                    }
+                }
+            };
+            for (int f = 0; f < fps / 2; f++) {
+                drive.advance(1.0 / fps, true, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
+            }
+            // The frames add up to half a second only as closely as their lengths round.
+            assertEquals(160, steps[0], 1, fps + " FPS");
+            drive.advance(2 * STEP_DT, true, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
+            assertEquals(fixed.plane, after160[0].plane, fps + " FPS");
+            assertEquals(fixed.vu, after160[0].vu, fps + " FPS");
+            assertEquals(fixed.vv, after160[0].vv, fps + " FPS");
+            assertEquals(fixed.x(), after160[0].x(), fps + " FPS");
+            assertEquals(fixed.z(), after160[0].z(), fps + " FPS");
+            assertEquals(fixed.angle, after160[0].angle, fps + " FPS");
+        }
+    }
+
+    @Test
+    void thePoseToDrawLiesBetweenTheLastTwoSubsteps() {
+        var state = new PotPhysicsState(0, 50, 0, 0);
+        var drive = new PotDrive(state);
+        drive.advance(1.5 * STEP_DT, true, 0, s -> List.of(), P, QUIET);
+        double after = state.v;
+        State pose = drive.pose();
+        assertEquals((50 + after) / 2, pose.y(), 1e-9);
+        assertEquals(0, pose.impact());
+        drive.snapCardinal(1, s -> List.of());
+        assertEquals(90,
+                     drive.pose()
+                          .yaw());
+        assertEquals(after,
+                     drive.pose()
+                          .y());
+    }
+
+    @Test
+    void resetStartsAgainFromTheServersPose() {
+        var drive = new PotDrive(headOnFloor());
+        drive.addMouse(300, 0);
+        drive.advance(.03, true, 0, s -> FLOOR, P, QUIET);
+        drive.addMouse(300, 0);
+        var held = new State(4, 2, -1, 90, .5f, 5f, 9, 9, 3, 3, 7, 3, 2f);
+        State pose = drive.reset(held, s -> List.of());
+        var state = drive.state();
+        assertEquals(new State(4,
+                               2,
+                               -1,
+                               90,
+                               .5f,
+                               (float) MAX,
+                               (float) state.targetU,
+                               (float) state.targetV,
+                               0,
+                               0,
+                               0,
+                               0,
+                               (float) MAX_TILT),
+                     pose);
+        assertEquals(pose, drive.pose());
+        assertTrue(Math.hypot(state.targetU, state.targetV - CONTROL_CENTER_V) <= CONTROL + 1e-9);
+        int[] ticks = {0};
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSyncTick(State synced) {
+                ticks[0]++;
+            }
+        };
+        // The substeps the first tick had gathered, the fraction of one the clock was into and the counts that
+        // waited are gone.
+        drive.advance(15.5 * STEP_DT, true, 0, s -> List.of(), P, events);
+        assertEquals(0, ticks[0]);
+        assertEquals(0, state.mouseU);
+        drive.advance(.6 * STEP_DT, true, 0, s -> List.of(), P, events);
+        assertEquals(1, ticks[0]);
+    }
+
+    @Test
+    void aCopyCarriesEveryField() throws IllegalAccessException {
+        var state = new PotPhysicsState(0, 0, 0, 0);
+        double value = 1;
+        for (var field : PotPhysicsState.class.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+            if (field.getType() == double.class) {
+                field.setDouble(state, value++);
+            } else if (field.getType() == PlaneBasis.class) {
+                field.set(state, new PlaneBasis(33));
+            } else {
+                fail("Teach PotPhysicsState.copy() and this test to copy " + field);
+            }
+        }
+        var copy = state.copy();
+        assertNotSame(state, copy);
+        for (var field : PotPhysicsState.class.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                assertEquals(field.get(state), field.get(copy), field.getName());
+            }
+        }
+    }
+
+    // The driver's inputs, as far as the server's checks allow them: within one tick the plane turns one way
+    // only, smoothly or by a single snap. A turn that the same tick takes back leaves the pot off the plane it
+    // is checked against.
+    @Property(tries = 60)
+    void everySyncedTickPassesTheServersChecks(@ForAll long seed) {
+        var random = new Random(seed);
+        var boxes = new ArrayList<Box>();
+        boxes.add(new Box(-50, -1, 50, 0, P.stoneFriction(), P.gripSpeed(), 1));
+        for (int i = 0; i < 6; i++) {
+            double left = random.nextDouble(-6, 6), bottom = random.nextDouble(0, 4);
+            boxes.add(new Box(left,
+                              bottom,
+                              left + random.nextDouble(.2, 2),
+                              bottom + random.nextDouble(.2, 2),
+                              random.nextBoolean() ? P.stoneFriction() : .03,
+                              P.gripSpeed(),
+                              i + 2));
+        }
+        var state = new PotPhysicsState(random.nextDouble(-9, 9), 0, random.nextDouble(-9, 9), random.nextInt(360));
+        state.setHeadOffset(.15, HEAD - SHOULDER);
+        state.aim(state.headRelU(), state.headRelV());
+        var drive = new PotDrive(state);
+        State[] last = {drive.pose()};
+        int[] step = {0}, turned = {-STEPS}, ticks = {0};
+        var events = new PotDrive.Events() {
+            @Override
+            public void onTurn(PotPhysicsState now) {
+                turned[0] = step[0];
+            }
+
+            @Override
+            public void onSubstep(PotPhysicsState now, HammerPhysics.Impact impact, int stepOfTick) {
+                assertEquals(step[0] % STEPS + 1, stepOfTick);
+                step[0]++;
+            }
+
+            @Override
+            public void onSyncTick(State synced) {
+                String at = "seed=" + seed + " tick=" + ticks[0] + " " + last[0] + " -> " + synced;
+                assertEquals(0, step[0] % STEPS, at);
+                assertTrue(PacketValidation.valid(synced, true, last[0].x(), last[0].y(), last[0].z(), last[0].yaw()),
+                           at);
+                assertEquals(synced.impact() >= PacketValidation.STRIKE_THRESHOLD, synced.strike() != null, at);
+                if (synced.strike() != null) {
+                    assertTrue(synced.strike()
+                                     .matchesPose(last[0].yaw(), synced),
+                               at);
+                }
+                last[0] = synced;
+                ticks[0]++;
+            }
+        };
+        double rateU = 0, rateV = 0;
+        int turn = 0, snapped = -STEPS;
+        while (ticks[0] < 60) {
+            double dt = random.nextInt(4) == 0 ? random.nextDouble(.0005, .1)
+                    : 1.0 / FRAME_RATES[random.nextInt(FRAME_RATES.length)];
+            if (random.nextInt(8) == 0) {
+                rateU = random.nextDouble(-6000, 6000);
+                rateV = random.nextDouble(-6000, 6000);
+            }
+            boolean settled = step[0] - turned[0] >= STEPS;
+            if (random.nextInt(8) == 0) {
+                int wanted = random.nextInt(3) - 1;
+                turn = wanted == turn || settled ? wanted : 0;
+            }
+            if (settled && step[0] - snapped >= STEPS && random.nextInt(40) == 0) {
+                drive.snapCardinal(random.nextBoolean() ? 1 : -1, s -> boxes);
+                snapped = step[0];
+            }
+            if (step[0] - snapped < STEPS) {
+                turn = 0;
+            }
+            drive.addMouse(rateU * dt, rateV * dt);
+            drive.advance(dt, true, turn * MAX_SMOOTH_TURN_DEG_PER_SEC, s -> boxes, P, events);
+        }
+    }
+}

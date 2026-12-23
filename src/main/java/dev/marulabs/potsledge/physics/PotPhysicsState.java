@@ -6,6 +6,8 @@ public final class PotPhysicsState {
     public static final double MIN = .89, MAX = 2.37;
     public static final double CONTROL = 2.8, CONTROL_CENTER_V = -.28;
     public static final double MAX_TILT = .9;
+    // The fastest the plane turns while a turn key is held. The server allows a strike's plane this much a tick.
+    public static final double MAX_SMOOTH_TURN_DEG_PER_SEC = 120.0;
 
     public double u, v, vu, vv, originX, originZ;
     public PlaneBasis plane;
@@ -31,6 +33,28 @@ public final class PotPhysicsState {
         plane = new PlaneBasis(normalizeYaw(yaw));
     }
 
+    public PotPhysicsState copy() {
+        var next = new PotPhysicsState(originX, v, originZ, plane.yawDeg());
+        next.u = u;
+        next.vu = vu;
+        next.vv = vv;
+        next.plane = plane;
+        next.angle = angle;
+        next.omega = omega;
+        next.length = length;
+        next.extensionSpeed = extensionSpeed;
+        next.targetU = targetU;
+        next.targetV = targetV;
+        next.tilt = tilt;
+        next.tiltSpeed = tiltSpeed;
+        next.overhang = overhang;
+        next.load = load;
+        next.mouseSpeed = mouseSpeed;
+        next.mouseU = mouseU;
+        next.mouseV = mouseV;
+        return next;
+    }
+
     public static double normalizeYaw(double yaw) {
         double wrapped = Math.IEEEremainder(yaw, 360);
         return wrapped == -180 ? 180 : wrapped;
@@ -52,8 +76,13 @@ public final class PotPhysicsState {
         return length * Math.sin(angle);
     }
 
-    public double shoulderU() {
+    // How far to the side a pot leaning by tilt carries the shoulder.
+    public static double shoulderSide(double tilt) {
         return SHOULDER * Math.sin(tilt);
+    }
+
+    public double shoulderU() {
+        return shoulderSide(tilt);
     }
 
     public double headU() {
@@ -98,10 +127,6 @@ public final class PotPhysicsState {
 
     public void rotateDegrees(double deltaDeg) {
         setPlaneYaw(plane.yawDeg() + deltaDeg);
-    }
-
-    public void rotate(int quarterTurns) {
-        rotateDegrees(quarterTurns * 90.0);
     }
 
     public void snapCardinal(int direction) {

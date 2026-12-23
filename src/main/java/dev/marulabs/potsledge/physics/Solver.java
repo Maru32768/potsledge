@@ -35,9 +35,11 @@ final class Solver {
 
     // {left, bottom, right, top} of every shape, relative to its mass's position.
     private static final double[][][] SHAPES = {{{-WIDTH / 2, 0, WIDTH / 2, HEIGHT}, {-TORSO_WIDTH / 2, HEIGHT, TORSO_WIDTH / 2, TORSO_TOP}}, {{-HEAD, -HEAD, HEAD, HEAD}}};
-    // A contact slot is mass * 4 + the direction the terrain pushes in.
+    // A contact slot is mass * 4 + the direction the terrain pushes in, named for the side of the mass that
+    // terrain is on.
+    static final int LEFT = 0, RIGHT = 1, FLOOR = 2, CEILING = 3;
     private static final int[] NORMAL_X = {1, -1, 0, 0}, NORMAL_Y = {0, 0, 1, -1};
-    private static final int FLOOR = 2;
+    private static final Impact NONE = new Impact(0, 0, 0, 0, 0);
 
     final double[] px = new double[2], py = new double[2], vx = new double[2], vy = new double[2];
     private final List<Box> terrain;
@@ -50,6 +52,7 @@ final class Solver {
     // After a step: how far the middle of the pot's bottom is past the end of the faces it rests on, and
     // how hard they push up.
     double overhang, load;
+    Impact impact = NONE;
     private final double[] pairImpulse = new double[4];
     private final double[] gap = new double[8], depth = new double[8];
     final double[] friction = new double[8];
@@ -79,6 +82,18 @@ final class Solver {
         headShare = (bodyMass + 1 - balance) / (bodyMass + 1);
     }
 
+    static int slot(int mass, int dir) {
+        return mass * 4 + dir;
+    }
+
+    static int massOf(int slot) {
+        return slot >> 2;
+    }
+
+    static int dirOf(int slot) {
+        return slot & 3;
+    }
+
     void place(int mass, double x, double y, double velocityX, double velocityY) {
         px[mass] = x;
         py[mass] = y;
@@ -87,17 +102,17 @@ final class Solver {
     }
 
     // (cos, sin) is the shaft's direction from the shoulder. The motors aim for swingSpeed across the shaft
-    // and extendSpeed along it, each with at most the given impulse.
-    Impact step(double cos,
-                double sin,
-                double length,
-                double swingSpeed,
-                double swingImpulse,
-                double extendSpeed,
-                double extendImpulse,
-                double wallSpeed,
-                double wallWeight,
-                PhysicsParams params) {
+    // and extendSpeed along it, each with at most the given impulse. What the masses met is left in impact.
+    void step(double cos,
+              double sin,
+              double length,
+              double swingSpeed,
+              double swingImpulse,
+              double extendSpeed,
+              double extendImpulse,
+              double wallSpeed,
+              double wallWeight,
+              PhysicsParams params) {
         double approachX = vx[HAMMER], approachY = vy[HAMMER], bodyX = vx[BODY], bodyY = vy[BODY];
         double[] startX = px.clone(), startY = py.clone();
         double startOutside = outsideTravel();
@@ -116,8 +131,8 @@ final class Solver {
         double shortest = min(0, (MIN - length) / dt), longest = max(0, (MAX - length) / dt);
         // A rigid first pass can lift a resting pot off the floor when the head is in a corner.
         // Test the initial contact too, before that lift can rule out a gentler push.
-        boolean onFloor = gap[BODY * 4 + FLOOR] <= TOUCH && bodyY <= SETTLED;
-        int leftWall = HAMMER * 4, rightWall = leftWall + 1;
+        boolean onFloor = gap[slot(BODY, FLOOR)] <= TOUCH && bodyY <= SETTLED;
+        int leftWall = slot(HAMMER, LEFT), rightWall = slot(HAMMER, RIGHT);
         int wall = wallSpeed < 0 ? leftWall : rightWall;
         // Friction whose limit follows the normal impulse of the same solve can feed on itself: a head pulled
         // along a wall by the shaft presses harder the more it rubs, and the passes then diverge. So each
@@ -197,7 +212,7 @@ final class Solver {
                 }
             }
             boolean pushing = abs(wallSpeed) > SETTLED && (gap[wall] <= TOUCH || normalImpulse[wall] > SETTLED);
-            if (motorResponse == 1 && (onFloor || normalImpulse[BODY * 4 + FLOOR] > SETTLED)
+            if (motorResponse == 1 && (onFloor || normalImpulse[slot(BODY, FLOOR)] > SETTLED)
                     && (pushing || normalImpulse[leftWall] > SETTLED || normalImpulse[rightWall] > SETTLED)) {
                 // A diagonal push can load the floor only once the wall grips. Recompute both loads
                 // with motor force bodyMass * (target - speed) / WALL_PUSH_TIME, up to its usual limit.
@@ -241,8 +256,8 @@ final class Solver {
                 if (passing[slot] || normalImpulse[slot] <= 0) {
                     continue;
                 }
-                int mass = slot >> 2;
-                double along = (NORMAL_X[slot & 3] != 0 ? vy[mass] : vx[mass]) * dt;
+                int mass = massOf(slot);
+                double along = (NORMAL_X[dirOf(slot)] != 0 ? vy[mass] : vx[mass]) * dt;
                 passing[slot] = along > clearAhead[slot] || -along > clearBack[slot];
                 released |= passing[slot];
             }
@@ -261,9 +276,9 @@ final class Solver {
             if (normalImpulse[slot] <= 0) {
                 continue;
             }
-            held[slot >> 2] = true;
-            int nx = NORMAL_X[slot & 3], ny = NORMAL_Y[slot & 3];
-            if (slot >> 2 != HAMMER) {
+            held[massOf(slot)] = true;
+            int nx = NORMAL_X[dirOf(slot)], ny = NORMAL_Y[dirOf(slot)];
+            if (massOf(slot) != HAMMER) {
                 pot = max(pot, -(bodyX * nx + bodyY * ny));
                 continue;
             }
@@ -303,7 +318,7 @@ final class Solver {
             px[mass] += freeX;
             // A contact that already closed its gap can overshoot by solver tolerance; let the next substep
             // resolve the remaining impact velocity with friction instead of zeroing it frictionlessly here.
-            int slotY = mass * 4 + (wantY < 0 ? FLOOR : 3);
+            int slotY = slot(mass, wantY < 0 ? FLOOR : CEILING);
             if (freeY != wantY && !(normalImpulse[slotY] > 0 && abs(freeY - wantY) <= TOUCH)) {
                 double speed = abs(vy[mass]);
                 if (mass == BODY) {
@@ -314,7 +329,7 @@ final class Solver {
                 }
                 stop(mass, 0, 1);
             }
-            int slotX = mass * 4 + (wantX < 0 ? 0 : 1);
+            int slotX = slot(mass, wantX < 0 ? LEFT : RIGHT);
             if (freeX != wantX && !(normalImpulse[slotX] > 0 && abs(freeX - wantX) <= TOUCH)) {
                 double speed = abs(vx[mass]);
                 if (mass == BODY) {
@@ -326,7 +341,7 @@ final class Solver {
                 stop(mass, 1, 0);
             }
             for (int direction = 0; direction < 4; direction++) {
-                double out = min(depth[mass * 4 + direction], PUSH_OUT);
+                double out = min(depth[slot(mass, direction)], PUSH_OUT);
                 px[mass] += NORMAL_X[direction] * out;
                 py[mass] += NORMAL_Y[direction] * out;
             }
@@ -359,11 +374,11 @@ final class Solver {
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
         support();
-        return new Impact((float) min(160, hit),
-                          (float) min(160, scrape),
-                          strikeBlock,
-                          scrapeBlock,
-                          (float) min(160, pot));
+        impact = new Impact((float) min(160, hit),
+                            (float) min(160, scrape),
+                            strikeBlock,
+                            scrapeBlock,
+                            (float) min(160, pot));
     }
 
     // Clipping the two motors independently would turn excess horizontal force into vertical motion.
@@ -386,7 +401,7 @@ final class Solver {
     }
 
     private void support() {
-        load = normalImpulse[BODY * 4 + FLOOR] / dt;
+        load = normalImpulse[slot(BODY, FLOOR)] / dt;
         overhang = 0;
         double left = px[BODY] + SHAPES[BODY][0][0], right = px[BODY] + SHAPES[BODY][0][2];
         double low = POSITIVE_INFINITY, high = NEGATIVE_INFINITY;
@@ -419,8 +434,9 @@ final class Solver {
                     continue;
                 }
                 boolean vertical = gapX < -TOUCH && (gapY >= -TOUCH || gapY >= gapX);
-                int direction = vertical ? (fromBelow >= fromAbove ? FLOOR : 3) : (fromLeft >= fromRight ? 0 : 1);
-                int slot = mass * 4 + direction;
+                int direction = vertical ? (fromBelow >= fromAbove ? FLOOR : CEILING)
+                        : (fromLeft >= fromRight ? LEFT : RIGHT);
+                int slot = slot(mass, direction);
                 double distance = vertical ? gapY : gapX;
                 // Only the pot's bottom rubs; its sides and the torso slide freely.
                 double rub = shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() * params.potGrip() : 0;
@@ -475,7 +491,7 @@ final class Solver {
     // Lets the mass close the gap by the end of the substep but not pass it, then applies friction up to
     // the slot's grip.
     private double contact(int slot) {
-        int mass = slot >> 2, nx = NORMAL_X[slot & 3], ny = NORMAL_Y[slot & 3];
+        int mass = massOf(slot), nx = NORMAL_X[dirOf(slot)], ny = NORMAL_Y[dirOf(slot)];
         double own = inverse[mass][mass];
         double closing = vx[mass] * nx + vy[mass] * ny;
         double sum = passing[slot] ? 0 : max(0, normalImpulse[slot] + (-gap[slot] / dt - closing) / own);
