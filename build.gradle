@@ -25,6 +25,15 @@ loom {
     }
 }
 
+sourceSets {
+    knotTest {
+        java.srcDir 'src/knotTest/java'
+        resources.srcDir 'src/knotTest/resources'
+        compileClasspath += sourceSets.main.output + sourceSets.client.output + sourceSets.client.compileClasspath
+        runtimeClasspath += output + sourceSets.main.output + sourceSets.client.output + sourceSets.client.runtimeClasspath
+    }
+}
+
 repositories { mavenCentral() }
 
 dependencies {
@@ -41,6 +50,10 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'net.jqwik:jqwik:1.9.2'
+
+    knotTestImplementation "net.fabricmc:fabric-loader-junit:${loader_version}"
+    knotTestImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    knotTestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
@@ -63,7 +76,7 @@ tasks.withType(JavaCompile).configureEach {
         option('NullAway:KnownInitializers', 'net.minecraft.client.gui.screens.Screen.init')
         option('NullAway:AnnotatedPackages', 'dev.marulabs.potsledge')
         option('NullAway:ExcludedFieldAnnotations', 'org.spongepowered.asm.mixin.Shadow')
-        if (name == 'compileTestJava') {
+        if (name in ['compileTestJava', 'compileKnotTestJava']) {
             disable('NullAway')
         } else {
             error('NullAway')
@@ -79,7 +92,22 @@ test {
     maxHeapSize = '384m'
     jvmArgs '-Xshare:off'
     systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile
-    inputs.files('docs/physics-spec.md', 'demo/stage.txt')
+    systemProperty 'junit.jupiter.testmethod.order.default', 'org.junit.jupiter.api.MethodOrderer$Random'
+    systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$Random'
+    inputs.files('docs/physics-spec.md', 'demo/stage.txt', 'demo/climb.txt')
+}
+
+tasks.register('knotTest', Test) {
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.knotTest.output.classesDirs
+    classpath = sourceSets.knotTest.runtimeClasspath
+    systemProperty 'fabric.side', 'client'
+    maxHeapSize = '512m'
+    inputs.files('src/main/resources/potsledge.mixins.json')
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('knotTest')
 }
 jar { from('LICENSE') }
 

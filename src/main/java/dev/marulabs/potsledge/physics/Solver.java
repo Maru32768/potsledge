@@ -54,6 +54,7 @@ final class Solver {
     // After a step: how far the middle of the pot's bottom is past the end of the faces it rests on, and
     // how hard they push up.
     double overhang, load;
+    int totalPasses, outerLoops;
     Impact impact = NONE;
     private final double[] pairImpulse = new double[4];
     private final double[] gap = new double[8], depth = new double[8];
@@ -146,7 +147,10 @@ final class Solver {
         boolean fellBack = false;
         double motorResponse = 1;
         boolean withFriction = false;
+        totalPasses = 0;
+        outerLoops = 0;
         while (true) {
+            outerLoops++;
             int passes = 0;
             for (; passes < MAX_PASSES; passes++) {
                 double moved = pair(0, -sin, cos, swingSpeed, -swingImpulse, swingImpulse, motorResponse)
@@ -163,6 +167,7 @@ final class Solver {
                     break;
                 }
             }
+            totalPasses += passes;
             if (withFriction) {
                 boolean canBracket = !fellBack && frictionPasses < MAX_FRICTION_PASSES
                         && bracketPasses + passes <= MAX_BRACKET_PASSES;

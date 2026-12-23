@@ -1,0 +1,306 @@
+package dev.marulabs.potsledge.physics;
+
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.IntRange;
+
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
+import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PhysicsMetamorphicTest {
+    private static final PhysicsParams P = PhysicsParams.DEFAULT;
+
+    private static List<Box> unitTiles(Box box) {
+        var tiles = new ArrayList<Box>();
+        int x0 = (int) Math.floor(box.left());
+        int x1 = (int) Math.ceil(box.right());
+        int y0 = (int) Math.floor(box.bottom());
+        int y1 = (int) Math.ceil(box.top());
+        for (int x = x0; x < x1; x++) {
+            for (int y = y0; y < y1; y++) {
+                double l = Math.max(box.left(), x);
+                double r = Math.min(box.right(), x + 1);
+                double b = Math.max(box.bottom(), y);
+                double t = Math.min(box.top(), y + 1);
+                if (r > l && t > b) {
+                    tiles.add(new Box(l, b, r, t, box.friction(), box.gripSpeed(), box.block()));
+                }
+            }
+        }
+        return tiles;
+    }
+
+    private static List<Box> mirrorBoxes(List<Box> boxes) {
+        var mirrored = new ArrayList<Box>(boxes.size());
+        for (Box b : boxes) {
+            mirrored.add(new Box(-b.right(), b.bottom(), -b.left(), b.top(), b.friction(), b.gripSpeed(), b.block()));
+        }
+        return mirrored;
+    }
+
+    private static List<Box> shiftBoxes(List<Box> boxes, double du) {
+        var shifted = new ArrayList<Box>(boxes.size());
+        for (Box b : boxes) {
+            shifted.add(new Box(b.left()
+                    + du, b.bottom(), b.right() + du, b.top(), b.friction(), b.gripSpeed(), b.block()));
+        }
+        return shifted;
+    }
+
+    private static PotPhysicsState mirrorState(PotPhysicsState s) {
+        var m = new PotPhysicsState(-s.originX, s.v, s.originZ, 0);
+        m.u = -s.u;
+        m.vu = -s.vu;
+        m.vv = s.vv;
+        double mirroredAngle = Math.atan2(Math.sin(s.angle), -Math.cos(s.angle));
+        m.angle = mirroredAngle == -Math.PI ? Math.PI : mirroredAngle;
+        m.omega = -s.omega;
+        m.length = s.length;
+        m.extensionSpeed = s.extensionSpeed;
+        m.targetU = -s.targetU;
+        m.targetV = s.targetV;
+        m.tilt = -s.tilt;
+        m.tiltSpeed = -s.tiltSpeed;
+        m.overhang = -s.overhang;
+        m.load = s.load;
+        m.mouseSpeed = s.mouseSpeed;
+        m.mouseU = -s.mouseU;
+        m.mouseV = s.mouseV;
+        return m;
+    }
+
+    private static void assertStatesClose(PotPhysicsState a, PotPhysicsState b, double tol, String ctx) {
+        assertEquals(a.u, b.u, tol, ctx + " u");
+        assertEquals(a.v, b.v, tol, ctx + " v");
+        assertEquals(a.vu, b.vu, tol, ctx + " vu");
+        assertEquals(a.vv, b.vv, tol, ctx + " vv");
+        assertEquals(a.length, b.length, tol, ctx + " length");
+        assertEquals(a.tilt, b.tilt, tol, ctx + " tilt");
+        double dAngle = Math.abs(Math.IEEEremainder(a.angle - b.angle, Math.PI * 2));
+        assertTrue(dAngle <= tol, ctx + " angle diff=" + dAngle);
+    }
+
+    private static double[][] strokes(Random random, int count) {
+        var out = new double[count][2];
+        double mu = 0, mv = 0;
+        for (int i = 0; i < count; i++) {
+            if (i % 12 == 0) {
+                mu = random.nextDouble(-20, 20);
+                mv = random.nextDouble(-20, 20);
+            }
+            out[i][0] = mu;
+            out[i][1] = mv;
+        }
+        return out;
+    }
+
+    private static PotPhysicsState initialGroundState(Random random) {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.u = random.nextDouble(-1.5, 1.5);
+        s.setHeadOffset(random.nextDouble(-1.4, 1.4), random.nextDouble(HEAD - SHOULDER, 1.2));
+        if (s.length < MIN) {
+            s.length = MIN;
+        } else if (s.length > MAX) {
+            s.length = MAX;
+        }
+        s.aim(s.headRelU(), s.headRelV());
+        return s;
+    }
+
+    private static List<Box> sampleCourse() {
+        return List.of(new Box(-12, -1, 12, 0, P.stoneFriction(), P.gripSpeed(), 1),
+                       new Box(3, 0, 8, 2, P.stoneFriction(), P.gripSpeed(), 2),
+                       new Box(-8, 0, -4, 1, P.stoneFriction(), P.gripSpeed(), 3));
+    }
+
+    @Property(tries = 40)
+    void tileSubdivisionProducesIdenticalTrajectory(@ForAll long seed) {
+        var random = new Random(seed);
+        var wide = sampleCourse();
+        var tiled = new ArrayList<Box>();
+        for (Box b : wide) {
+            tiled.addAll(unitTiles(b));
+        }
+        var a = initialGroundState(random);
+        var b = a.copy();
+        for (double[] in : strokes(random, 96)) {
+            HammerPhysics.substep(a, wide, in[0], in[1], P);
+            HammerPhysics.substep(b, tiled, in[0], in[1], P);
+            assertStatesClose(a, b, 1e-12, "subdivision seed=" + seed);
+        }
+    }
+
+    @Property(tries = 40)
+    void boxPermutationProducesIdenticalTrajectory(@ForAll long seed) {
+        var random = new Random(seed);
+        var wide = sampleCourse();
+        var tiled = new ArrayList<Box>();
+        for (Box b : wide) {
+            tiled.addAll(unitTiles(b));
+        }
+        var shuffled = new ArrayList<>(tiled);
+        Collections.shuffle(shuffled, random);
+        var a = initialGroundState(random);
+        var b = a.copy();
+        for (double[] in : strokes(random, 96)) {
+            HammerPhysics.substep(a, tiled, in[0], in[1], P);
+            HammerPhysics.substep(b, shuffled, in[0], in[1], P);
+            assertStatesClose(a, b, 1e-12, "permutation seed=" + seed);
+        }
+    }
+
+    @Property(tries = 40)
+    void mirrorSymmetryHoldsAcrossStrokes(@ForAll long seed) {
+        var random = new Random(seed);
+        var boxes = sampleCourse();
+        var mirrored = mirrorBoxes(boxes);
+        var a = initialGroundState(random);
+        var b = mirrorState(a);
+        for (double[] in : strokes(random, 48)) {
+            HammerPhysics.substep(a, boxes, in[0], in[1], P);
+            HammerPhysics.substep(b, mirrored, -in[0], in[1], P);
+            assertStatesClose(mirrorState(a), b, 1e-7, "mirror seed=" + seed);
+        }
+    }
+
+    @Property(tries = 30)
+    void largeCoordinateTranslationPreservesRelativeMotion(@ForAll long seed,
+                                                           @ForAll @IntRange(min = -1_000_000, max = 1_000_000) int offset) {
+        var random = new Random(seed);
+        var boxes = sampleCourse();
+        var shifted = shiftBoxes(boxes, offset);
+        var a = initialGroundState(random);
+        var b = a.copy();
+        b.u += offset;
+        for (double[] in : strokes(random, 48)) {
+            HammerPhysics.substep(a, boxes, in[0], in[1], P);
+            HammerPhysics.substep(b, shifted, in[0], in[1], P);
+            var back = b.copy();
+            back.u -= offset;
+            assertStatesClose(a, back, 1e-4, "translation offset=" + offset + " seed=" + seed);
+        }
+    }
+
+    @Property(tries = 30)
+    void ninetyDegreePlaneRotationsSliceAndSimulateIdentically(@ForAll long seed,
+                                                               @ForAll @IntRange(min = 1, max = 3) int quarterTurns) {
+        var random = new Random(seed);
+        record Box3(double x0, double x1, double z0, double z1, double y0, double y1, int id) {
+        }
+        var world3d = List.of(new Box3(-12, 12, -2, 2, -1, 0, 1),
+                              new Box3(3, 8, -0.5, 0.5, 0, 2, 2),
+                              new Box3(-7, -3, -0.4, 0.4, 0, 1.5, 3));
+        double yaw = quarterTurns * 90.0;
+        var base = new PlaneBasis(0);
+        var turned = new PlaneBasis(yaw);
+
+        var boxes0 = new ArrayList<Box>();
+        var boxesR = new ArrayList<Box>();
+        for (Box3 b : world3d) {
+            var s0 = base.sliceAabb(b.x0,
+                                    b.x1,
+                                    b.z0,
+                                    b.z1,
+                                    b.y0,
+                                    b.y1,
+                                    WIDTH * .5,
+                                    P.stoneFriction(),
+                                    P.gripSpeed(),
+                                    b.id);
+            if (s0 != null) {
+                boxes0.add(s0);
+            }
+            double rx0 = Double.POSITIVE_INFINITY, rx1 = Double.NEGATIVE_INFINITY;
+            double rz0 = Double.POSITIVE_INFINITY, rz1 = Double.NEGATIVE_INFINITY;
+            for (double x : new double[]{b.x0, b.x1}) {
+                for (double z : new double[]{b.z0, b.z1}) {
+                    double wx = x * turned.ux() + z * turned.nx();
+                    double wz = x * turned.uz() + z * turned.nz();
+                    rx0 = Math.min(rx0, wx);
+                    rx1 = Math.max(rx1, wx);
+                    rz0 = Math.min(rz0, wz);
+                    rz1 = Math.max(rz1, wz);
+                }
+            }
+            var sr = turned.sliceAabb(rx0,
+                                      rx1,
+                                      rz0,
+                                      rz1,
+                                      b.y0,
+                                      b.y1,
+                                      WIDTH * .5,
+                                      P.stoneFriction(),
+                                      P.gripSpeed(),
+                                      b.id);
+            if (sr != null) {
+                boxesR.add(sr);
+            }
+        }
+        assertEquals(boxes0.size(), boxesR.size(), "yaw=" + yaw);
+        var a = initialGroundState(random);
+        var b = a.copy();
+        b.plane = turned;
+        for (double[] in : strokes(random, 48)) {
+            HammerPhysics.substep(a, boxes0, in[0], in[1], P);
+            HammerPhysics.substep(b, boxesR, in[0], in[1], P);
+            assertStatesClose(a, b, 1e-10, "rotation yaw=" + yaw + " seed=" + seed);
+        }
+    }
+
+    @Property(tries = 60)
+    void arbitraryValidParamsStayFiniteAndWithinHardBounds(@ForAll long seed) {
+        var random = new Random(seed);
+        PhysicsParams params = PhysicsParams.DEFAULT;
+        for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
+            String name = component.getName();
+            double lo = PhysicsParams.min(name);
+            double hi = PhysicsParams.max(name);
+            double value = switch (random.nextInt(4)) {
+                case 0 -> lo;
+                case 1 -> hi;
+                default -> random.nextDouble(lo, hi);
+            };
+            params = params.with(name, value);
+        }
+        var boxes = new ArrayList<Box>();
+        boxes.add(new Box(-50, -1, 50, 0, params.stoneFriction(), params.gripSpeed(), 1));
+        for (int i = 0; i < 6; i++) {
+            double left = random.nextDouble(-5, 5);
+            double bottom = random.nextDouble(0, 4);
+            boxes.add(new Box(left,
+                              bottom,
+                              left + random.nextDouble(.25, 2.5),
+                              bottom + random.nextDouble(.25, 2.5),
+                              random.nextDouble(0, 2),
+                              random.nextDouble(.5, 40),
+                              i + 2));
+        }
+        var s = initialGroundState(random);
+        s.vu = random.nextDouble(-30, 30);
+        s.vv = random.nextDouble(-30, 30);
+        for (int step = 0; step < 48; step++) {
+            double mu = random.nextDouble(-100, 100);
+            double mv = random.nextDouble(-100, 100);
+            var hit = HammerPhysics.substep(s, boxes, mu, mv, params);
+            String ctx = "seed=" + seed + " step=" + step;
+            assertTrue(Double.isFinite(s.u) && Double.isFinite(s.v), ctx + " pos");
+            assertTrue(Double.isFinite(s.vu) && Double.isFinite(s.vv), ctx + " vel");
+            assertTrue(Double.isFinite(s.angle) && Double.isFinite(s.length), ctx + " shaft");
+            assertTrue(Double.isFinite(s.tilt) && Double.isFinite(s.tiltSpeed), ctx + " tilt");
+            assertTrue(Double.isFinite(s.targetU) && Double.isFinite(s.targetV), ctx + " target");
+            assertTrue(Math.hypot(s.vu, s.vv) <= HammerPhysics.MAX_POT_SPEED + 1e-6, ctx + " speed");
+            assertTrue(Math.abs(s.tilt) <= MAX_TILT + 1e-6, ctx + " tilt bound");
+            assertTrue(s.length >= MIN - 1e-6 && s.length <= MAX + 1e-6, ctx + " length bound=" + s.length);
+            assertTrue(hit.speed() >= 0 && hit.speed() <= 160, ctx + " hit speed");
+            assertTrue(hit.scrape() >= 0 && hit.scrape() <= 160, ctx + " scrape");
+            assertTrue(hit.potSpeed() >= 0 && hit.potSpeed() <= 160, ctx + " potSpeed");
+        }
+    }
+}

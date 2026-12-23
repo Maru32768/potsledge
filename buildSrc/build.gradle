@@ -8,3 +8,5 @@ dependencies {
 }
 
 test { useJUnitPlatform() }
+
+tasks.named('jar') { dependsOn tasks.named('test') }

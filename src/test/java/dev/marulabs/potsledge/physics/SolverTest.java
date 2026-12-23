@@ -200,6 +200,45 @@ class SolverTest {
             }
             Solver solver = HammerPhysics.substepWithSolver(s, boxes, 0, 0, params);
             assertFrictionWithinCoulombCone(solver, "seed=" + seed + " step=" + step);
+            assertTrue(solver.outerLoops >= 1 && solver.outerLoops <= 25,
+                       "seed=" + seed + " step=" + step + " outerLoops=" + solver.outerLoops);
+            assertTrue(solver.totalPasses >= 1 && solver.totalPasses <= 10_000,
+                       "seed=" + seed + " step=" + step + " totalPasses=" + solver.totalPasses);
         }
+    }
+
+    @Test
+    void solverPassCountStaysBoundedAcrossFlatCornerAndHangingPoses() {
+        var flatFloor = List.of(new Box(-50, -1, 50, 0, P.stoneFriction(), P.gripSpeed(), 1));
+        var flat = new PotPhysicsState(0, 0, 0, 0);
+        flat.setHeadOffset(.2, HEAD - SHOULDER);
+        flat.aim(flat.headRelU(), flat.headRelV());
+        int flatMax = maxPasses(flat, flatFloor, 64, 0, 0);
+        assertTrue(flatMax <= 500, "flat max totalPasses=" + flatMax);
+
+        var cornerTerrain = List.of(new Box(-50, -1, 50, 0, P.stoneFriction(), P.gripSpeed(), 1),
+                                    new Box(1.2, 0, 3.2, 2.0, P.stoneFriction(), P.gripSpeed(), 2));
+        var corner = new PotPhysicsState(0, 0, 0, 0);
+        corner.setHeadOffset(1.2 - HEAD, .5);
+        corner.aim(1.5, 1.0);
+        int cornerMax = maxPasses(corner, cornerTerrain, 64, 5, 2);
+        assertTrue(cornerMax <= 4_000, "corner max totalPasses=" + cornerMax);
+
+        var hangingTerrain = List.of(new Box(1.0, 2.0, 4.0, 3.0, P.stoneFriction(), P.gripSpeed(), 1));
+        var hanging = new PotPhysicsState(0, 1.0, 0, 0);
+        hanging.setHeadOffset(1.0 + HEAD, 3.0 + HEAD - (1.0 + SHOULDER));
+        hanging.aim(hanging.headRelU(), hanging.headRelV() - .5);
+        int hangMax = maxPasses(hanging, hangingTerrain, 64, 0, -2);
+        assertTrue(hangMax <= 10_000, "hanging max totalPasses=" + hangMax);
+    }
+
+    private static int maxPasses(PotPhysicsState s, List<Box> boxes, int steps, double mu, double mv) {
+        int worst = 0;
+        for (int i = 0; i < steps; i++) {
+            Solver solver = HammerPhysics.substepWithSolver(s, boxes, mu, mv, P);
+            assertTrue(solver.outerLoops <= 25, "outerLoops=" + solver.outerLoops + " at step " + i);
+            worst = Math.max(worst, solver.totalPasses);
+        }
+        return worst;
     }
 }
