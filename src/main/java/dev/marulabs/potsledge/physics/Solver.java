@@ -26,9 +26,11 @@ final class Solver {
     // A heavy body hanging from the head converges by only a few percent per pass, and a solve that stops
     // short of the answer can add energy, so the cap is generous.
     private static final int MAX_PASSES = 1000;
-    private static final int MAX_FRICTION_PASSES = 20;
+    private static final int MAX_FRICTION_PASSES = 12;
+    // Cap inner passes spent bracketing friction so slow-converging hanging poses cannot stall a frame.
+    private static final int MAX_BRACKET_PASSES = 1200;
     private static final double SETTLED = 1e-10;
-    private static final double GRIP_TOLERANCE = 1e-4;
+    private static final double GRIP_TOLERANCE = 1e-3;
     // A rigid speed target would demand full motor force even for a nudge against a wall. Let the
     // motors take this many seconds to accelerate the resting body towards their target.
     private static final double WALL_PUSH_TIME = .075;
@@ -62,8 +64,9 @@ final class Solver {
     // How far along the face the mass has to travel, backwards or forwards, to be past the end of it.
     private final double[] clearBack = new double[8], clearAhead = new double[8];
     final double[] normalImpulse = new double[8], tangentImpulse = new double[8];
-    private final double[] grip = new double[8];
-    private final boolean[] held = new boolean[2];
+    private final double[] grip = new double[8], gripLow = new double[8], gripHigh = new double[8];
+    private final double[] capLow = new double[8], capHigh = new double[8];
+    private final boolean[] held = new boolean[2], narrowing = new boolean[8];
     final boolean[] passing = new boolean[8];
 
     // balance is how far along the shaft the hammer's unit mass sits: 1 puts all of it in the head.
@@ -139,13 +142,13 @@ final class Solver {
         // contact's limit starts from the frictionless normal impulse and never grows above it; when friction
         // unloads a contact past its Coulomb cone, bracket that limit down until every contact obeys its
         // final normal impulse.
-        double[] gripLow = new double[8], gripHigh = new double[8];
-        boolean[] narrowing = new boolean[8];
-        int frictionPasses = 0;
+        int frictionPasses = 0, bracketPasses = 0;
+        boolean fellBack = false;
         double motorResponse = 1;
         boolean withFriction = false;
         while (true) {
-            for (int pass = 0; pass < MAX_PASSES; pass++) {
+            int passes = 0;
+            for (; passes < MAX_PASSES; passes++) {
                 double moved = pair(0, -sin, cos, swingSpeed, -swingImpulse, swingImpulse, motorResponse)
                         + pair(1, cos, sin, extendSpeed, -extendImpulse, extendImpulse, motorResponse)
                         + pair(2, cos, sin, shortest, 0, POSITIVE_INFINITY, 1)
@@ -156,58 +159,20 @@ final class Solver {
                     }
                 }
                 if (moved < SETTLED) {
+                    passes++;
                     break;
                 }
             }
             if (withFriction) {
-                boolean retry = false;
-                if (frictionPasses < MAX_FRICTION_PASSES) {
-                    for (int slot = 0; slot < 8; slot++) {
-                        double cap = passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
-                        double slip = abs(tangentImpulse[slot]);
-                        if (slip > cap + SETTLED) {
-                            narrowing[slot] = true;
-                            gripHigh[slot] = min(gripHigh[slot], grip[slot]);
-                            if (gripLow[slot] > cap) {
-                                gripLow[slot] = cap;
-                            }
-                            grip[slot] = .5 * (gripLow[slot] + gripHigh[slot]);
-                            retry = true;
-                        } else if (narrowing[slot]) {
-                            if (slip < grip[slot] - SETTLED) {
-                                gripLow[slot] = gripHigh[slot] = grip[slot];
-                                narrowing[slot] = false;
-                            } else {
-                                gripLow[slot] = max(gripLow[slot], grip[slot]);
-                                double tol = max(SETTLED, GRIP_TOLERANCE * gripHigh[slot]);
-                                if (gripHigh[slot] - gripLow[slot] > tol) {
-                                    grip[slot] = .5 * (gripLow[slot] + gripHigh[slot]);
-                                    retry = true;
-                                } else {
-                                    gripHigh[slot] = gripLow[slot];
-                                    narrowing[slot] = false;
-                                }
-                            }
-                        }
+                boolean canBracket = !fellBack && frictionPasses < MAX_FRICTION_PASSES
+                        && bracketPasses + passes <= MAX_BRACKET_PASSES;
+                if (narrowFriction(canBracket, fellBack)) {
+                    if (canBracket) {
+                        bracketPasses += passes;
+                        frictionPasses++;
+                    } else {
+                        fellBack = true;
                     }
-                } else {
-                    // Once bracketing hits its cap, fall back to the valid lower bound, then zero if coupled
-                    // contacts still unload each other.
-                    for (int slot = 0; slot < 8; slot++) {
-                        double cap = passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
-                        if (abs(tangentImpulse[slot]) > cap + SETTLED) {
-                            double next = frictionPasses == MAX_FRICTION_PASSES ? min(gripLow[slot], cap) : 0;
-                            if (next >= grip[slot] - SETTLED) {
-                                next = 0;
-                            }
-                            grip[slot] = gripLow[slot] = gripHigh[slot] = next;
-                            narrowing[slot] = false;
-                            retry = true;
-                        }
-                    }
-                }
-                if (retry) {
-                    frictionPasses++;
                     continue;
                 }
             }
@@ -239,11 +204,15 @@ final class Solver {
             if (!withFriction) {
                 for (int slot = 0; slot < 8; slot++) {
                     gripLow[slot] = 0;
-                    gripHigh[slot] = friction[slot] * normalImpulse[slot];
+                    gripHigh[slot] = frictionCap(slot);
+                    capLow[slot] = gripHigh[slot];
+                    capHigh[slot] = 0;
                     grip[slot] = gripHigh[slot];
                     narrowing[slot] = false;
                 }
                 frictionPasses = 0;
+                bracketPasses = 0;
+                fellBack = false;
                 withFriction = true;
                 continue;
             }
@@ -379,6 +348,72 @@ final class Solver {
                             strikeBlock,
                             scrapeBlock,
                             (float) min(160, pot));
+    }
+
+    double frictionCap(int slot) {
+        return passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
+    }
+
+    private boolean narrowFriction(boolean canBracket, boolean fellBack) {
+        boolean retry = false;
+        if (canBracket) {
+            for (int slot = 0; slot < 8; slot++) {
+                double cap = frictionCap(slot);
+                double slip = abs(tangentImpulse[slot]);
+                if (slip > cap + SETTLED) {
+                    narrowing[slot] = true;
+                    gripHigh[slot] = min(gripHigh[slot], grip[slot]);
+                    capHigh[slot] = cap;
+                    if (gripLow[slot] > cap) {
+                        gripLow[slot] = cap;
+                        capLow[slot] = cap;
+                    }
+                    grip[slot] = nextBracket(gripLow[slot], capLow[slot], gripHigh[slot], capHigh[slot]);
+                    retry = true;
+                } else if (narrowing[slot]) {
+                    double tol = max(SETTLED, GRIP_TOLERANCE * gripHigh[slot]);
+                    if (slip < grip[slot] - SETTLED || cap - grip[slot] <= tol) {
+                        gripLow[slot] = gripHigh[slot] = grip[slot];
+                        narrowing[slot] = false;
+                    } else {
+                        gripLow[slot] = max(gripLow[slot], grip[slot]);
+                        capLow[slot] = cap;
+                        if (gripHigh[slot] - gripLow[slot] > tol) {
+                            grip[slot] = nextBracket(gripLow[slot], capLow[slot], gripHigh[slot], capHigh[slot]);
+                            retry = true;
+                        } else {
+                            gripHigh[slot] = gripLow[slot];
+                            narrowing[slot] = false;
+                        }
+                    }
+                }
+            }
+            return retry;
+        }
+        // Once bracketing hits its pass or iteration budget, drop any remaining overshoot straight onto a
+        // valid lower bound, then zero if coupled contacts still unload each other.
+        for (int slot = 0; slot < 8; slot++) {
+            double cap = frictionCap(slot);
+            if (abs(tangentImpulse[slot]) > cap + SETTLED) {
+                double next = !fellBack ? (gripLow[slot] > 0 ? min(gripLow[slot], cap) : cap) : 0;
+                if (next >= grip[slot] - SETTLED) {
+                    next = 0;
+                }
+                grip[slot] = gripLow[slot] = gripHigh[slot] = next;
+                narrowing[slot] = false;
+                retry = true;
+            }
+        }
+        return retry;
+    }
+
+    private static double nextBracket(double lo, double capLo, double hi, double capHi) {
+        double span = hi - lo;
+        if (capHi > 0 && capLo > lo && hi > capHi) {
+            double secant = (lo * (hi - capHi) + hi * (capLo - lo)) / ((capLo - lo) + (hi - capHi));
+            return clamp(secant, lo + .05 * span, hi - .05 * span);
+        }
+        return .5 * (lo + hi);
     }
 
     // Clipping the two motors independently would turn excess horizontal force into vertical motion.

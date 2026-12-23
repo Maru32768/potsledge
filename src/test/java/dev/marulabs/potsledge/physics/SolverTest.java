@@ -29,7 +29,7 @@ class SolverTest {
         for (int slot = 0; slot < 8; slot++) {
             double normal = solver.normalImpulse[slot];
             double tangent = Math.abs(solver.tangentImpulse[slot]);
-            double limit = solver.passing[slot] ? 0 : solver.friction[slot] * normal;
+            double limit = solver.frictionCap(slot);
             if (normal <= 1e-10) {
                 assertTrue(tangent <= 1e-8,
                            context + " slot " + slot + " kept tangent " + tangent + " with normal " + normal);
@@ -80,12 +80,16 @@ class SolverTest {
     void diagonalWallBraceAndCornerReleaseObeyCoulombFriction() {
         var floor = new Box(-50, -1, 50, 0, P.stoneFriction(), P.gripSpeed(), 1);
         var wall = new Box(1.5, 0, 3, 3, P.stoneFriction(), P.gripSpeed(), 2);
-        var s = new PotPhysicsState(0, 0, 0, 0);
-        s.setHeadOffset(1.36, -.8);
-        for (int i = 0; i < 64; i++) {
-            s.aim(1.60, -.88);
-            assertFrictionWithinCoulombCone(HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P),
-                                            "wall brace step=" + i);
+        // Pulling up or down while braced against a wall unloads either the wall or the floor past the
+        // frictionless Coulomb bound on the first substep.
+        for (double[] target : new double[][]{{1.6, .4}, {2.0, -1.2}}) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.setHeadOffset(1.5 - HEAD, -.8);
+            for (int i = 0; i < 32; i++) {
+                s.aim(target[0], target[1]);
+                assertFrictionWithinCoulombCone(HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P),
+                                                "wall brace (" + target[0] + "," + target[1] + ") step=" + i);
+            }
         }
 
         // Head barely on the left edge of a ledge while moving swiftly past its corner.
@@ -137,32 +141,29 @@ class SolverTest {
     // solver-tolerance overshoot in the sweep.
     @Test
     void landingAcrossSubstepGapPhasesKeepsConsistentFriction() {
-        var floor = new Box(-50,
-                            -1,
-                            50,
-                            0,
-                            AcceptanceTest.MEASURED.stoneFriction(),
-                            AcceptanceTest.MEASURED.gripSpeed(),
-                            1);
-        double[] coasted = new double[4];
         double[] gaps = {.002, .006, .010, .013};
-        for (int i = 0; i < gaps.length; i++) {
-            var s = new PotPhysicsState(0, gaps[i], 0, 0);
-            s.vu = 5.4;
-            s.vv = -4.9;
-            s.setHeadOffset(-1.5, HEAD - (gaps[i] + SHOULDER));
-            s.aim(s.headRelU(), s.headRelV());
-            for (int step = 0; step < 160; step++) {
-                HammerPhysics.substep(s, List.of(floor), 0, 0, AcceptanceTest.MEASURED);
+        for (PhysicsParams params : List.of(P, AcceptanceTest.MEASURED)) {
+            var floor = new Box(-50, -1, 50, 0, params.stoneFriction(), params.gripSpeed(), 1);
+            double[] coasted = new double[gaps.length];
+            for (int i = 0; i < gaps.length; i++) {
+                var s = new PotPhysicsState(0, gaps[i], 0, 0);
+                s.vu = 5.4;
+                s.vv = -4.9;
+                s.setHeadOffset(-1.5, HEAD - (gaps[i] + SHOULDER));
+                s.aim(s.headRelU(), s.headRelV());
+                for (int step = 0; step < 160; step++) {
+                    HammerPhysics.substep(s, List.of(floor), 0, 0, params);
+                }
+                coasted[i] = s.u;
             }
-            coasted[i] = s.u;
+            double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+            for (double u : coasted) {
+                min = Math.min(min, u);
+                max = Math.max(max, u);
+            }
+            assertTrue(max - min < .08,
+                       "landing coast diverged across gap phases: " + java.util.Arrays.toString(coasted));
         }
-        double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
-        for (double u : coasted) {
-            min = Math.min(min, u);
-            max = Math.max(max, u);
-        }
-        assertTrue(max - min < .08, "landing coast diverged across gap phases: " + java.util.Arrays.toString(coasted));
     }
 
     @Property(tries = 80)
