@@ -15,9 +15,12 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 // The settings this client plays by: its own (PhysicsRules.OWN), and the rules of the server it is on. An
 // edit to the rules takes effect here at once and goes to the server with the next save(); the server's
@@ -33,6 +36,7 @@ public final class PhysicsConfigStore {
     // Only the params in PhysicsRules.OWN count.
     private static PhysicsParams own = PhysicsParams.DEFAULT;
     private static boolean ownChanged;
+    private static boolean persistOwnAllowed = true;
 
     // The server's last word.
     private static PhysicsRules serverRules = configRules;
@@ -75,15 +79,34 @@ public final class PhysicsConfigStore {
     }
 
     public static void load() {
-        var file = WorldRules.configFile();
-        if (Files.isRegularFile(file)) {
-            try {
-                readConfig(Files.readString(file));
-            } catch (IOException | RuntimeException ignored) {
-                readConfig(blank().toString());
-            }
+        load(WorldRules.configFile());
+    }
+
+    static void load(Path file) {
+        try {
+            readFile(file);
+        } catch (IOException e) {
+            LOGGER.warn("Could not load or move {}; leaving it untouched", file, e);
+            readConfig(blank().toString());
+            persistOwnAllowed = false;
         }
         leave();
+    }
+
+    private static void readFile(Path file) throws IOException {
+        if (Files.notExists(file)) {
+            readConfig(blank().toString());
+            return;
+        }
+        String raw = Files.readString(file);
+        try {
+            readConfig(raw);
+        } catch (RuntimeException e) {
+            var aside = file.resolveSibling(file.getFileName() + ".broken");
+            LOGGER.warn("Could not parse {}; moving it to {}", file, aside, e);
+            Files.move(file, aside, StandardCopyOption.REPLACE_EXISTING);
+            readConfig(blank().toString());
+        }
     }
 
     static void readConfig(String raw) {
@@ -101,6 +124,7 @@ public final class PhysicsConfigStore {
         }
         ownChanged = false;
         configTree = PhysicsRules.version(tree) < PhysicsRules.SCHEMA_VERSION ? configRules.toTree() : tree;
+        persistOwnAllowed = true;
     }
 
     // The rest of the file is what a world without settings of its own starts from, so it stays as it was.
@@ -210,12 +234,23 @@ public final class PhysicsConfigStore {
     }
 
     public static void save() {
-        if (ownChanged) {
-            ownChanged = false;
+        save(WorldRules::configFile);
+    }
+
+    static void save(Path file) {
+        save(() -> file);
+    }
+
+    private static void save(Supplier<Path> configFile) {
+        if (ownChanged && persistOwnAllowed) {
             try {
-                var file = WorldRules.configFile();
-                Files.createDirectories(file.getParent());
+                var file = configFile.get();
+                var parent = file.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
                 WorldRules.write(file, configJson());
+                ownChanged = false;
             } catch (IOException e) {
                 LOGGER.warn("Could not save client settings", e);
             }

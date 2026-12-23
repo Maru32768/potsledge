@@ -48,7 +48,6 @@ public final class PotSyncQueue {
 
     private void reject(IntConsumer onReject) {
         pending.clear();
-        budget = MAX_BURST;
         onReject.accept(++generation);
     }
 }

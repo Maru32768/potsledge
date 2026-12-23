@@ -111,6 +111,24 @@ class PacketValidationTest {
     }
 
     @Test
+    void correctionsDoNotRefillTheBurstBudget() {
+        var queue = new PotSyncQueue();
+        var applied = new ArrayList<Double>();
+        var corrections = new AtomicInteger();
+        for (int tick = 0; tick < 11; tick++) {
+            if (applied.size() == corrections.get() * 4) {
+                for (int i = 0; i < 5; i++) {
+                    queue.accept(queue.generation(), new State(i, 0, 0, 0, 0, 1, 0, 0, 0, 0), g -> fail());
+                }
+            }
+            queue.drainTick(s -> s.x() < 4 && applied.add(s.x()), g -> corrections.incrementAndGet());
+            assertTrue(applied.size() <= 5 + tick);
+        }
+        assertEquals(3, corrections.get());
+        assertEquals(12, applied.size());
+    }
+
+    @Test
     void syncQueueRejectsOverflowInsteadOfDroppingMidStreamPacket() {
         var queue = new PotSyncQueue();
         var corrections = new AtomicInteger();

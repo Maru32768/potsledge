@@ -73,6 +73,57 @@ class WorldRulesTest {
     }
 
     @Test
+    void aFailedWriteLeavesTheSamePatchAvailableForRetry() throws IOException {
+        var initial = WorldRules.load(world, config);
+        String patch = "{\"schemaVersion\":9,\"gravity\":30}";
+        var temporary = Files.createDirectory(dir.resolve("world.json.tmp"));
+        assertFalse(WorldRules.patch(patch, world));
+        assertEquals(initial, PhysicsRules.parse(Files.readString(world)));
+
+        Files.delete(temporary);
+        assertTrue(WorldRules.patch(patch, world));
+        assertEquals(30,
+                     PhysicsRules.parse(Files.readString(world))
+                                 .params()
+                                 .gravity());
+    }
+
+    private static String rulesWithBlock(String id) {
+        return "{\"schemaVersion\":9,\"blockSurfaces\":{\"" + id + "\":{}}}";
+    }
+
+    @Test
+    void oversizedWorldRulesAreKeptAside() throws IOException {
+        String oversized = rulesWithBlock("a".repeat(PhysicsRulesS2CPayload.MAX_LENGTH));
+        Files.writeString(world, oversized);
+        assertEquals(PhysicsRules.DEFAULT, WorldRules.load(world, config));
+        assertEquals(oversized, Files.readString(dir.resolve("potsledge.json.broken")));
+        assertEquals(PhysicsRules.DEFAULT, PhysicsRules.parse(Files.readString(world)));
+    }
+
+    @Test
+    void oversizedFallbackRulesAreIgnored() throws IOException {
+        String oversized = rulesWithBlock("a".repeat(PhysicsRulesS2CPayload.MAX_LENGTH));
+        Files.writeString(config, oversized);
+        assertEquals(PhysicsRules.DEFAULT, WorldRules.load(world, config));
+        assertEquals(oversized, Files.readString(config));
+        assertEquals(PhysicsRules.DEFAULT, PhysicsRules.parse(Files.readString(world)));
+    }
+
+    @Test
+    void thePacketLimitCountsUtf8Bytes() throws IOException {
+        String id = "é".repeat(PhysicsRulesS2CPayload.MAX_LENGTH / 2);
+        String json = rulesWithBlock(id);
+        assertTrue(PhysicsRules.parse(json)
+                               .toTree()
+                               .toString()
+                               .length() <= PhysicsRulesS2CPayload.MAX_LENGTH);
+        Files.writeString(world, json);
+        assertEquals(PhysicsRules.DEFAULT, WorldRules.load(world, config));
+        assertEquals(json, Files.readString(dir.resolve("potsledge.json.broken")));
+    }
+
+    @Test
     void rulesThatWouldNotFitInAPacketAreNotTaken() throws IOException {
         // Rows of a block no mod here has, as a file from another set of mods may hold.
         var table = new StringBuilder();

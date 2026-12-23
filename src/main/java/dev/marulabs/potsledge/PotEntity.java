@@ -429,13 +429,14 @@ public final class PotEntity extends Entity {
     }
 
     private void effects(ServerPlayer driver, State state, @Nullable HammerStrike.Origin origin) {
-        if (state.impact() >= STRIKE ? tickCount - lastStrike >= STRIKE_GAP
+        boolean strike = state.impact() >= STRIKE;
+        if (strike && origin != null) {
+            HammerStrike.apply(this, driver, state, origin);
+        }
+        if (strike ? tickCount - lastStrike >= STRIKE_GAP
                 : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
-            if (state.impact() >= STRIKE) {
+            if (strike) {
                 lastStrike = tickCount;
-                if (origin != null) {
-                    HammerStrike.apply(this, driver, state, origin);
-                }
             } else {
                 lastScrape = tickCount;
             }

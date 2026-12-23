@@ -68,7 +68,7 @@ public final class WorldRules {
         rules = PhysicsRules.DEFAULT;
         if (Files.exists(world)) {
             try {
-                rules = PhysicsRules.parse(Files.readString(world));
+                rules = read(world);
                 return rules;
             } catch (IOException | RuntimeException e) {
                 var aside = world.resolveSibling(FILE + ".broken");
@@ -83,13 +83,22 @@ public final class WorldRules {
         }
         if (Files.exists(config)) {
             try {
-                rules = PhysicsRules.parse(Files.readString(config));
+                rules = read(config);
             } catch (IOException | RuntimeException e) {
                 LOGGER.error("Could not read {}", config, e);
             }
         }
-        save(world);
+        save(world, rules);
         return rules;
+    }
+
+    private static PhysicsRules read(Path file) throws IOException {
+        var loaded = PhysicsRules.parse(Files.readString(file));
+        if (!PhysicsRulesS2CPayload.fits(loaded.toTree()
+                                               .toString())) {
+            throw new IOException("The settings are too long to send");
+        }
+        return loaded;
     }
 
     // Whether the patch changed anything.
@@ -113,14 +122,15 @@ public final class WorldRules {
         if (next.equals(rules)) {
             return false;
         }
-        if (next.toTree()
-                .toString()
-                .length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
+        if (!PhysicsRulesS2CPayload.fits(next.toTree()
+                                             .toString())) {
             LOGGER.warn("Ignored a settings patch that makes them too long to send");
             return false;
         }
+        if (!save(world, next)) {
+            return false;
+        }
         rules = next;
-        save(world);
         return true;
     }
 
@@ -129,11 +139,13 @@ public final class WorldRules {
         return location != null && BuiltInRegistries.BLOCK.containsKey(location);
     }
 
-    private static void save(Path world) {
+    private static boolean save(Path world, PhysicsRules next) {
         try {
-            write(world, PhysicsRules.pretty(rules.toTree()));
+            write(world, PhysicsRules.pretty(next.toTree()));
+            return true;
         } catch (IOException e) {
             LOGGER.error("Could not save {}", world, e);
+            return false;
         }
     }
 
@@ -155,10 +167,8 @@ public final class WorldRules {
         }
         String json = rules.toTree()
                            .toString();
-        if (json.length() > PhysicsRulesS2CPayload.MAX_LENGTH) {
-            LOGGER.error("The settings are too long to send to {}: {} characters",
-                         player.getScoreboardName(),
-                         json.length());
+        if (!PhysicsRulesS2CPayload.fits(json)) {
+            LOGGER.error("The settings are too long to send to {}", player.getScoreboardName());
             return;
         }
         ServerPlayNetworking.send(player, new PhysicsRulesS2CPayload(answered, canEdit(player), json));

@@ -7,7 +7,11 @@ import dev.marulabs.potsledge.physics.Surface;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,6 +41,72 @@ class PhysicsConfigStoreTest {
     private static String rules(double gravity) {
         return new PhysicsRules(PhysicsParams.DEFAULT.with("gravity", gravity), Surface.DEFAULTS).toTree()
                                                                                                  .toString();
+    }
+
+    @Test
+    void aPersonalEditKeepsTheMalformedFileAside(@TempDir Path dir) throws IOException {
+        var file = Files.writeString(dir.resolve("settings.json"), "{broken");
+        PhysicsConfigStore.load(file);
+        PhysicsConfigStore.update("soundVolume", 40);
+        PhysicsConfigStore.save(file);
+
+        assertEquals("{broken", Files.readString(dir.resolve("settings.json.broken")));
+        PhysicsConfigStore.load(file);
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
+    }
+
+    @Test
+    void aReadFailureBlocksOnlyDiskWritesUntilReload(@TempDir Path dir) throws IOException {
+        var file = Files.createDirectory(dir.resolve("settings.json"));
+        PhysicsConfigStore.load(file);
+        Files.delete(file);
+        String original = "{\"schemaVersion\":9,\"gravity\":40}";
+        Files.writeString(file, original);
+        PhysicsConfigStore.receive(0, true, rules(10));
+        PhysicsConfigStore.update("gravity", 30);
+        PhysicsConfigStore.update("soundVolume", 40);
+        PhysicsConfigStore.save(file);
+        assertEquals(original, Files.readString(file));
+        assertEquals(List.of("{\"schemaVersion\":9,\"gravity\":30.0}"), sent);
+
+        PhysicsConfigStore.load(file);
+        PhysicsConfigStore.update("soundVolume", 50);
+        PhysicsConfigStore.save(file);
+        PhysicsConfigStore.load(file);
+        assertEquals(50,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .gravity());
+    }
+
+    @Test
+    void aFailedMoveProtectsTheMalformedFile(@TempDir Path dir) throws IOException {
+        var file = Files.writeString(dir.resolve("settings.json"), "{broken");
+        var blocked = Files.createDirectory(dir.resolve("settings.json.broken"));
+        Files.writeString(blocked.resolve("keep"), "occupied");
+        PhysicsConfigStore.load(file);
+        PhysicsConfigStore.update("soundVolume", 40);
+        PhysicsConfigStore.save(file);
+        assertEquals("{broken", Files.readString(file));
+    }
+
+    @Test
+    void aFailedPersonalSaveRetriesWithoutAnotherEdit(@TempDir Path dir) throws IOException {
+        var file = dir.resolve("settings.json");
+        PhysicsConfigStore.load(file);
+        PhysicsConfigStore.update("soundVolume", 40);
+        Files.createDirectory(file);
+        PhysicsConfigStore.save(file);
+        Files.delete(file);
+        PhysicsConfigStore.save(file);
+        PhysicsConfigStore.load(file);
+        assertEquals(40,
+                     PhysicsConfigStore.current()
+                                       .soundVolume());
     }
 
     @Test
