@@ -294,6 +294,48 @@ class HammerStrikeTest {
                                  .block());
     }
 
+    @Test
+    void burstStrikesApplyOutsideSoundCooldownWhileScrapesStayGated() {
+        var strike = new State(0, 0, 0, 0, 0, 1, 0, 0, PotEntity.STRIKE, 0);
+        var first = PotEntity.resolveHeadEffects(strike, true, 10, 0, 0);
+        assertTrue(first.applyStrike());
+        assertTrue(first.playHeadEffect());
+        assertEquals(10, first.nextLastStrike());
+
+        var secondSameTick = PotEntity.resolveHeadEffects(strike,
+                                                          true,
+                                                          10,
+                                                          first.nextLastStrike(),
+                                                          first.nextLastScrape());
+        assertTrue(secondSameTick.applyStrike());
+        assertFalse(secondSameTick.playHeadEffect());
+        assertEquals(10, secondSameTick.nextLastStrike());
+
+        var nextTick = PotEntity.resolveHeadEffects(strike,
+                                                    false,
+                                                    10 + PotEntity.STRIKE_GAP,
+                                                    secondSameTick.nextLastStrike(),
+                                                    secondSameTick.nextLastScrape());
+        assertFalse(nextTick.applyStrike());
+        assertTrue(nextTick.playHeadEffect());
+        assertEquals(10 + PotEntity.STRIKE_GAP, nextTick.nextLastStrike());
+
+        var scrape = new State(0, 0, 0, 0, 0, 1, 0, 0, 0, PotEntity.SCRAPE);
+        var firstScrape = PotEntity.resolveHeadEffects(scrape, false, 20, nextTick.nextLastStrike(), 0);
+        assertFalse(firstScrape.applyStrike());
+        assertTrue(firstScrape.playHeadEffect());
+        assertEquals(20, firstScrape.nextLastScrape());
+
+        var cooledScrape = PotEntity.resolveHeadEffects(scrape,
+                                                        false,
+                                                        20 + PotEntity.SCRAPE_GAP - 1,
+                                                        firstScrape.nextLastStrike(),
+                                                        firstScrape.nextLastScrape());
+        assertFalse(cooledScrape.applyStrike());
+        assertFalse(cooledScrape.playHeadEffect());
+        assertEquals(20, cooledScrape.nextLastScrape());
+    }
+
     private static BlockGetter blocks(Map<BlockPos, BlockState> states) {
         return new BlockGetter() {
             @Override

@@ -23,8 +23,8 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
     }
 
     private static boolean forbidden(String name) {
-        return within(name, "net.minecraft") || within(name, "net.fabricmc") || within(name, "org.spongepowered")
-                || (within(name, MOD) && !within(name, PHYSICS));
+        return within(name, "net.minecraft") || within(name, "com.mojang") || within(name, "net.fabricmc")
+                || within(name, "org.spongepowered") || (within(name, MOD) && !within(name, PHYSICS));
     }
 
     @Override

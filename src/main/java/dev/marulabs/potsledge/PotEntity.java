@@ -428,18 +428,36 @@ public final class PotEntity extends Entity {
                           .hasNext();
     }
 
-    private void effects(ServerPlayer driver, State state, @Nullable HammerStrike.Origin origin) {
+    record HeadEffects(boolean applyStrike, boolean playHeadEffect, long nextLastStrike, long nextLastScrape) {
+    }
+
+    static HeadEffects resolveHeadEffects(State state,
+                                          boolean hasOrigin,
+                                          int tickCount,
+                                          long lastStrike,
+                                          long lastScrape) {
         boolean strike = state.impact() >= STRIKE;
-        if (strike && origin != null) {
+        boolean applyStrike = strike && hasOrigin;
+        if (strike) {
+            if (tickCount - lastStrike >= STRIKE_GAP) {
+                return new HeadEffects(applyStrike, true, tickCount, lastScrape);
+            }
+            return new HeadEffects(applyStrike, false, lastStrike, lastScrape);
+        }
+        if (state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
+            return new HeadEffects(false, true, lastStrike, tickCount);
+        }
+        return new HeadEffects(false, false, lastStrike, lastScrape);
+    }
+
+    private void effects(ServerPlayer driver, State state, @Nullable HammerStrike.Origin origin) {
+        HeadEffects resolved = resolveHeadEffects(state, origin != null, tickCount, lastStrike, lastScrape);
+        if (resolved.applyStrike() && origin != null) {
             HammerStrike.apply(this, driver, state, origin);
         }
-        if (strike ? tickCount - lastStrike >= STRIKE_GAP
-                : state.scrape() >= SCRAPE && tickCount - lastScrape >= SCRAPE_GAP) {
-            if (strike) {
-                lastStrike = tickCount;
-            } else {
-                lastScrape = tickCount;
-            }
+        lastStrike = resolved.nextLastStrike();
+        lastScrape = resolved.nextLastScrape();
+        if (resolved.playHeadEffect()) {
             double reach = PotPhysicsState.shoulderSide(state.tilt()) + length() * Math.cos(angle());
             double yaw = Math.toRadians(planeYaw());
             headEffect(driver,

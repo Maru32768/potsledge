@@ -21,6 +21,7 @@ class PhysicsBoundaryTest {
     void qualifiedNamesAndWildcardImportsInSubpackagesAreChecked() {
         helper.addSourceLines("Api.java", "package net.fabricmc;", "public class Api {}")
               .addSourceLines("Mixin.java", "package org.spongepowered.asm.mixin;", "public @interface Mixin {}")
+              .addSourceLines("Axis.java", "package com.mojang.math;", "public class Axis {}")
               .addSourceLines("Test.java",
                               "package dev.marulabs.potsledge.physics.solver;",
                               "// BUG: Diagnostic contains: org.spongepowered.asm.mixin",
@@ -28,6 +29,8 @@ class PhysicsBoundaryTest {
                               "class Test {",
                               "  // BUG: Diagnostic contains: net.fabricmc.Api",
                               "  net.fabricmc.Api api;",
+                              "  // BUG: Diagnostic contains: com.mojang.math.Axis",
+                              "  com.mojang.math.Axis axis;",
                               "}")
               .doTest();
     }

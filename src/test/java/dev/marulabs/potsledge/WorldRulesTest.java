@@ -102,6 +102,19 @@ class WorldRulesTest {
     }
 
     @Test
+    void aFailedBackupPreventsSubsequentPatchesFromOverwritingTheOriginalFile() throws IOException {
+        String oversized = rulesWithBlock("a".repeat(PhysicsRulesS2CPayload.MAX_LENGTH));
+        Files.writeString(world, oversized);
+        var backup = dir.resolve("potsledge.json.broken");
+        Files.createDirectories(backup);
+        Files.writeString(backup.resolve("keep"), "keep");
+
+        assertEquals(PhysicsRules.DEFAULT, WorldRules.load(world, config));
+        assertFalse(WorldRules.patch("{\"schemaVersion\":9,\"gravity\":30}", world));
+        assertEquals(oversized, Files.readString(world));
+    }
+
+    @Test
     void oversizedFallbackRulesAreIgnored() throws IOException {
         String oversized = rulesWithBlock("a".repeat(PhysicsRulesS2CPayload.MAX_LENGTH));
         Files.writeString(config, oversized);

@@ -30,6 +30,7 @@ public final class WorldRules {
     // The level that vanilla's /gamerule asks for.
     private static final int EDIT_LEVEL = 2;
     private static PhysicsRules rules = PhysicsRules.DEFAULT;
+    private static boolean persistAllowed = true;
 
     private WorldRules() {
     }
@@ -66,6 +67,7 @@ public final class WorldRules {
 
     static PhysicsRules load(Path world, Path config) {
         rules = PhysicsRules.DEFAULT;
+        persistAllowed = true;
         if (Files.exists(world)) {
             try {
                 rules = read(world);
@@ -77,6 +79,7 @@ public final class WorldRules {
                     Files.move(world, aside, StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException moving) {
                     LOGGER.error("Could not move {}", world, moving);
+                    persistAllowed = false;
                     return rules;
                 }
             }
@@ -125,6 +128,10 @@ public final class WorldRules {
         if (!PhysicsRulesS2CPayload.fits(next.toTree()
                                              .toString())) {
             LOGGER.warn("Ignored a settings patch that makes them too long to send");
+            return false;
+        }
+        if (!persistAllowed) {
+            LOGGER.error("Refusing to overwrite {} after failing to move it aside", world);
             return false;
         }
         if (!save(world, next)) {

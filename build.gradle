@@ -79,6 +79,7 @@ test {
     maxHeapSize = '384m'
     jvmArgs '-Xshare:off'
     systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile
+    inputs.files('docs/physics-spec.md', 'demo/stage.txt')
 }
 jar { from('LICENSE') }
 
