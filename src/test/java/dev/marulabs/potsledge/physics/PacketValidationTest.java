@@ -156,6 +156,43 @@ class PacketValidationTest {
         queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), resent::add);
         assertEquals(java.util.List.of(1), resent);
         assertEquals(1, queue.generation());
+
+        // After the single mount-race resend, sustained stale packets must not resend again.
+        for (int tick = 0; tick < PotSyncQueue.STALE_RESEND_TICKS + 5; tick++) {
+            queue.drainTick(s -> true, resent::add);
+            queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), resent::add);
+        }
+        assertEquals(java.util.List.of(1), resent);
+    }
+
+    @Test
+    void highRttAfterRejectDoesNotTriggerSecondCorrection() {
+        var queue = new PotSyncQueue();
+        var corrections = new ArrayList<Integer>();
+        for (int i = 0; i < 9; i++) {
+            queue.accept(0, new State(i * .1, 0, 0, 0, 0, 1, 0, 0, 0, 0), corrections::add);
+        }
+        assertEquals(java.util.List.of(1), corrections);
+        for (int tick = 0; tick < 30; tick++) {
+            queue.drainTick(s -> true, corrections::add);
+            queue.accept(0, new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0), corrections::add);
+        }
+        assertEquals(java.util.List.of(1), corrections);
+        assertEquals(1, queue.generation());
+    }
+
+    @Test
+    void syncSessionAcceptsEqualOrNewerCorrectionAndRejectsOlderGeneration() {
+        var session = new PotSyncSession();
+        session.attach(7, 5);
+        assertFalse(session.acceptCorrection(7, 4));
+        assertEquals(5, session.generation());
+        assertTrue(session.acceptCorrection(7, 5));
+        assertEquals(5, session.generation());
+        assertTrue(session.acceptCorrection(7, 6));
+        assertEquals(6, session.generation());
+        assertFalse(session.acceptCorrection(8, 10));
+        assertEquals(6, session.generation());
     }
 
     @Test

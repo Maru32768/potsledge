@@ -39,7 +39,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         return pot;
     }
 
-    private static void sendStrike(PotEntity pot,
+    private static void sendStrike(GameTestHelper helper,
+                                   PotEntity pot,
                                    ServerPlayer player,
                                    Vec3 headAbs,
                                    BlockState hitState,
@@ -63,8 +64,13 @@ public final class HammerStrikeGameTest implements FabricGameTest {
                               0f,
                               0f,
                               strike);
-        pot.accept(player, pot.generation(), state);
+        helper.assertTrue(pot.getFirstPassenger() == player, "Player must be riding pot before strike");
+        int genBefore = pot.generation();
+        pot.accept(player, genBefore, state);
         pot.tick();
+        helper.assertValueEqual(pot.generation(),
+                                genBefore,
+                                "Expected strike pose to be accepted by PacketValidation (len=" + len + ")");
     }
 
     private static Box findBoxForBlock(GameTestHelper helper, PotEntity pot, BlockState target, boolean lowest) {
@@ -95,7 +101,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var pot = spawnRider(helper, player, new Vec3(2.5, 1.44, 2.5));
         var absButton = helper.absolutePos(buttonPos);
         // Unpowered west-facing wall button extends 2/16 west from support at absButton.getX() + 1.
-        sendStrike(pot,
+        sendStrike(helper,
+                   pot,
                    player,
                    new Vec3(absButton.getX() + 1.0 - .125 - PotPhysicsState.HEAD,
                             absButton.getY() + .5,
@@ -130,7 +137,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var p1 = TestPlayers.spawn(helper);
         var pot1 = spawnRider(helper, p1, new Vec3(2.5, 1.44, 1.5));
         var abs1 = helper.absolutePos(stoneBtnPos);
-        sendStrike(pot1,
+        sendStrike(helper,
+                   pot1,
                    p1,
                    new Vec3(abs1.getX() + 1.0 - .125 - PotPhysicsState.HEAD, abs1.getY() + .5, abs1.getZ() + .5),
                    stoneBtn,
@@ -139,7 +147,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var p2 = TestPlayers.spawn(helper);
         var pot2 = spawnRider(helper, p2, new Vec3(2.5, 1.44, 4.5));
         var abs2 = helper.absolutePos(blackBtnPos);
-        sendStrike(pot2,
+        sendStrike(helper,
+                   pot2,
                    p2,
                    new Vec3(abs2.getX() + 1.0 - .125 - PotPhysicsState.HEAD, abs2.getY() + .5, abs2.getZ() + .5),
                    blackBtn,
@@ -168,10 +177,11 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         helper.setBlock(support, Blocks.STONE);
         helper.setBlock(buttonPos, button);
         var player = TestPlayers.spawn(helper);
-        var pot = spawnRider(helper, player, new Vec3(3.5, 2.0, 2.5));
+        var pot = spawnRider(helper, player, new Vec3(2.9, 2.0, 2.5));
         var absButton = helper.absolutePos(buttonPos);
-        // Strike from above (UP face), not the outward WEST face.
-        sendStrike(pot,
+        // Strike from above (UP face), not the outward WEST face; x=2.9 keeps shaft length ~1.08 (valid).
+        sendStrike(helper,
+                   pot,
                    player,
                    new Vec3(absButton.getX() + .94,
                             absButton.getY() + .625 + PotPhysicsState.HEAD,
@@ -197,7 +207,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var absLever = helper.absolutePos(leverPos);
 
         // Striking the base box on the west face does not flip the lever.
-        sendStrike(pot,
+        sendStrike(helper,
+                   pot,
                    player,
                    new Vec3(absLever.getX() + 1.0 - 2.98 / 16 - PotPhysicsState.HEAD,
                             absLever.getY() + .5,
@@ -209,7 +220,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         // Strike the top of the raised handle (from UP).
         Box handleOff = findBoxForBlock(helper, pot, leverOff, false);
         double tipX = pot.getX() + (handleOff.left() + handleOff.right()) * .5;
-        sendStrike(pot,
+        sendStrike(helper,
+                   pot,
                    player,
                    new Vec3(tipX, handleOff.top() + PotPhysicsState.HEAD, absLever.getZ() + .5),
                    leverOff,
@@ -221,7 +233,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         helper.runAfterDelay(1, () -> {
             Box handleOn = findBoxForBlock(helper, pot, leverOn, true);
             double onX = pot.getX() + (handleOn.left() + handleOn.right()) * .5;
-            sendStrike(pot,
+            sendStrike(helper,
+                       pot,
                        player,
                        new Vec3(onX, handleOn.bottom() - PotPhysicsState.HEAD, absLever.getZ() + .5),
                        leverOn,
@@ -233,7 +246,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         helper.runAfterDelay(6, () -> {
             Box handleOn = findBoxForBlock(helper, pot, leverOn, true);
             double onX = pot.getX() + (handleOn.left() + handleOn.right()) * .5;
-            sendStrike(pot,
+            sendStrike(helper,
+                       pot,
                        player,
                        new Vec3(onX, handleOn.bottom() - PotPhysicsState.HEAD, absLever.getZ() + .5),
                        leverOn,
@@ -262,20 +276,26 @@ public final class HammerStrikeGameTest implements FabricGameTest {
 
         // Sideways movement should NOT flip.
         var sidePot = spawnRider(helper, player, new Vec3(3.53, relY, 2.5));
+        int sideGenBefore = sidePot.generation();
         sidePot.accept(player,
-                       sidePot.generation(),
+                       sideGenBefore,
                        new State(sidePot.getX() + .4, sidePot.getY() + .3, sidePot.getZ(), 0, 0, 1, 1, 0, 0, 0));
         sidePot.tick();
+        helper.assertValueEqual(sidePot.generation(), sideGenBefore, "Sideways takeoff pose should be accepted");
         helper.assertBlockProperty(leverPos, LeverBlock.POWERED, false);
         sidePot.discard();
 
-        // Spectator launch should NOT flip.
-        var specPot = spawnRider(helper, player, new Vec3(3.53, relY, 2.5));
+        // Set SPECTATOR before mounting because setGameMode(SPECTATOR) calls stopRiding().
         player.setGameMode(GameType.SPECTATOR);
+        var specPot = spawnRider(helper, player, new Vec3(3.53, relY, 2.5));
+        helper.assertTrue(specPot.getFirstPassenger() == player && player.isSpectator(),
+                          "Spectator player must remain mounted");
+        int specGenBefore = specPot.generation();
         specPot.accept(player,
-                       specPot.generation(),
+                       specGenBefore,
                        new State(specPot.getX(), specPot.getY() + .3, specPot.getZ(), 0, 0, 1, 1, 0, 0, 0));
         specPot.tick();
+        helper.assertValueEqual(specPot.generation(), specGenBefore, "Spectator takeoff pose should be accepted");
         helper.assertBlockProperty(leverPos, LeverBlock.POWERED, false);
         specPot.discard();
 
@@ -297,12 +317,12 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var absTarget = helper.absolutePos(targetPos);
         var hit = new Vec3(absTarget.getX() - PotPhysicsState.HEAD, absTarget.getY() + .5, absTarget.getZ() + .5);
 
-        sendStrike(pot, player, hit, Blocks.TARGET.defaultBlockState(), PotEntity.STRIKE);
+        sendStrike(helper, pot, player, hit, Blocks.TARGET.defaultBlockState(), PotEntity.STRIKE);
         helper.assertBlockProperty(targetPos, BlockStateProperties.POWER, 1);
 
         helper.runAfterDelay(8, () -> {
             helper.assertBlockProperty(targetPos, BlockStateProperties.POWER, 0);
-            sendStrike(pot, player, hit, Blocks.TARGET.defaultBlockState(), 40f);
+            sendStrike(helper, pot, player, hit, Blocks.TARGET.defaultBlockState(), 40f);
             helper.assertBlockProperty(targetPos, BlockStateProperties.POWER, 15);
             helper.runAfterDelay(8, () -> {
                 helper.assertBlockProperty(targetPos, BlockStateProperties.POWER, 0);
@@ -323,7 +343,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var p1 = TestPlayers.spawn(helper);
         var pot1 = spawnRider(helper, p1, new Vec3(2.5, 1.44, 1.5));
         var absBell = helper.absolutePos(bellPos);
-        sendStrike(pot1,
+        sendStrike(helper,
+                   pot1,
                    p1,
                    new Vec3(absBell.getX() - PotPhysicsState.HEAD, absBell.getY() + .5, absBell.getZ() + .5),
                    Blocks.BELL.defaultBlockState(),
@@ -335,7 +356,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         var absNote = helper.absolutePos(notePos);
         var noteState = Blocks.NOTE_BLOCK.defaultBlockState()
                                          .setValue(NoteBlock.NOTE, 7);
-        sendStrike(pot2,
+        sendStrike(helper,
+                   pot2,
                    p2,
                    new Vec3(absNote.getX() - PotPhysicsState.HEAD, absNote.getY() + .5, absNote.getZ() + .5),
                    noteState,
@@ -354,7 +376,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         helper.runAfterDelay(2, () -> {
             helper.setBlock(sensor, Blocks.SCULK_SENSOR);
             var abs = helper.absolutePos(stone);
-            sendStrike(pot,
+            sendStrike(helper,
+                       pot,
                        p,
                        new Vec3(abs.getX() - PotPhysicsState.HEAD, abs.getY() + .5, abs.getZ() + .5),
                        Blocks.STONE.defaultBlockState(),
@@ -381,7 +404,8 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         helper.runAfterDelay(2, () -> {
             helper.setBlock(sensor, Blocks.SCULK_SENSOR);
             var abs = helper.absolutePos(stone);
-            sendStrike(pot,
+            sendStrike(helper,
+                       pot,
                        p,
                        new Vec3(abs.getX() - PotPhysicsState.HEAD, abs.getY() + .5, abs.getZ() + .5),
                        Blocks.STONE.defaultBlockState(),
@@ -397,36 +421,56 @@ public final class HammerStrikeGameTest implements FabricGameTest {
     public void obstructedSpectatorAndOutOfRangeStrikesAreIgnored(GameTestHelper helper) {
         var wallPos = new BlockPos(3, 2, 2);
         var targetPos = new BlockPos(4, 2, 2);
-        helper.setBlock(wallPos, Blocks.STONE);
+        helper.setBlock(wallPos, Blocks.IRON_BARS);
         helper.setBlock(targetPos, Blocks.TARGET);
         var player = TestPlayers.spawn(helper);
         var pot = spawnRider(helper, player, new Vec3(2.5, 1.44, 2.5));
         var absTarget = helper.absolutePos(targetPos);
-        var blockedHit = new Vec3(absTarget.getX() + 1.0 + PotPhysicsState.HEAD,
-                                  absTarget.getY() + .5,
-                                  absTarget.getZ() + .5);
+        var clearHit = new Vec3(absTarget.getX() - PotPhysicsState.HEAD, absTarget.getY() + .5, absTarget.getZ() + .5);
 
-        // Obstructed by wallPos + targetPos.
-        sendStrike(pot, player, blockedHit, Blocks.TARGET.defaultBlockState(), 30f);
+        // Unconnected iron bars block the shoulder-to-head ray while shaft length remains valid (1.36).
+        sendStrike(helper, pot, player, clearHit, Blocks.TARGET.defaultBlockState(), 30f);
         helper.assertBlockProperty(targetPos, BlockStateProperties.POWER, 0);
 
-        // Clear wall and test spectator mode.
+        // Clear bars, switch to SPECTATOR before re-mounting (setGameMode dismounts).
         helper.setBlock(wallPos, Blocks.AIR);
         player.setGameMode(GameType.SPECTATOR);
-        var clearHit = new Vec3(absTarget.getX() - PotPhysicsState.HEAD, absTarget.getY() + .5, absTarget.getZ() + .5);
-        sendStrike(pot, player, clearHit, Blocks.TARGET.defaultBlockState(), 30f);
+        helper.assertTrue(player.startRiding(pot, true), "Spectator player must re-mount pot");
+        helper.assertTrue(pot.getFirstPassenger() == player && player.isSpectator(),
+                          "Spectator player must be riding before strike");
+        sendStrike(helper, pot, player, clearHit, Blocks.TARGET.defaultBlockState(), 30f);
         helper.assertBlockProperty(targetPos, BlockStateProperties.POWER, 0);
 
-        // Out-of-range strike (too far along X).
+        // Out-of-range strike: valid pose carrying a step-1 strike beyond HammerStrike.reachable().
         player.setGameMode(GameType.SURVIVAL);
+        if (pot.getFirstPassenger() != player) {
+            helper.assertTrue(player.startRiding(pot, true), "Survival player must mount pot");
+        }
         var farPos = new BlockPos(7, 2, 2);
         helper.setBlock(farPos, Blocks.TARGET);
         var absFar = helper.absolutePos(farPos);
-        sendStrike(pot,
-                   player,
-                   new Vec3(absFar.getX() - PotPhysicsState.HEAD, absFar.getY() + .5, absFar.getZ() + .5),
-                   Blocks.TARGET.defaultBlockState(),
-                   30f);
+        var farStrike = new Strike(absFar.getX() - PotPhysicsState.HEAD, absFar.getY() + .5, absFar.getZ() + .5, 0f, 1);
+        int genBeforeFar = pot.generation();
+        pot.accept(player,
+                   genBeforeFar,
+                   new State(pot.getX(),
+                             pot.getY(),
+                             pot.getZ(),
+                             0f,
+                             0f,
+                             1.5f,
+                             1.5f,
+                             0f,
+                             30f,
+                             0f,
+                             Block.getId(Blocks.TARGET.defaultBlockState()),
+                             0f,
+                             0f,
+                             farStrike));
+        pot.tick();
+        helper.assertValueEqual(pot.generation(),
+                                genBeforeFar,
+                                "Valid pose with out-of-range strike should be accepted");
         helper.assertBlockProperty(farPos, BlockStateProperties.POWER, 0);
         helper.succeed();
     }

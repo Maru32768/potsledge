@@ -14,8 +14,7 @@ import org.objectweb.asm.tree.ClassNode;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,7 +24,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class MixinAuditTest {
     @Test
     void allRegisteredMixinsApplyUnderFabricLoaderKnot() throws IOException, ClassNotFoundException {
-        var config = JsonParser.parseString(Files.readString(Path.of("src/main/resources/potsledge.mixins.json")))
+        var loader = MixinAuditTest.class.getClassLoader();
+        String json;
+        try (InputStream in = loader.getResourceAsStream("potsledge.mixins.json")) {
+            assertNotNull(in, "Missing potsledge.mixins.json on classpath");
+            json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        var config = JsonParser.parseString(json)
                                .getAsJsonObject();
         String pkg = config.get("package")
                            .getAsString();
@@ -37,7 +42,6 @@ class MixinAuditTest {
         }
         assertTrue(mixins.size() >= 14, "Expected at least 14 mixins, found " + mixins.size());
 
-        var loader = MixinAuditTest.class.getClassLoader();
         var targets = new LinkedHashSet<String>();
         for (String mixinName : mixins) {
             String resource = mixinName.replace('.', '/') + ".class";

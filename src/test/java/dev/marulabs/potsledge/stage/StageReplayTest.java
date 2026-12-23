@@ -114,7 +114,9 @@ class StageReplayTest {
         for (int i = 0; i < moves.size(); i++) {
             var move = moves.get(i);
             if (move instanceof StageClimber.Turn turn) {
+                int snaps = 0;
                 while (Math.abs(Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360)) > .5) {
+                    assertTrue(++snaps <= 4, "Non-cardinal turn yaw: " + turn.yaw());
                     double delta = Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360);
                     drive.snapCardinal(delta > 0 ? 1 : -1, terrain);
                     // Wait one full tick after each snap so PacketValidation checks each 90° turn separately.

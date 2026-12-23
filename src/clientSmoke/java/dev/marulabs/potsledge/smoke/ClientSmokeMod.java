@@ -51,8 +51,14 @@ public final class ClientSmokeMod implements ClientModInitializer {
 
     private final AtomicBoolean finished = new AtomicBoolean();
     private volatile boolean setupDone;
+    private volatile boolean serverVerified;
     private volatile int potId = -1;
     private volatile int initialGen;
+    private volatile float initialServerAngle;
+    private volatile float initialServerTargetU;
+    private volatile double initialServerX;
+    private float initialClientAngle;
+    private float initialClientTargetU;
     private volatile Throwable serverError;
     private int tick;
     private boolean creatingWorld;
@@ -152,9 +158,18 @@ public final class ClientSmokeMod implements ClientModInitializer {
                         && pot.finish()
                               .coats() == 5,
                         "client pot finish mismatch: " + pot.finish());
+                initialClientAngle = pot.angle();
+                initialClientTargetU = pot.snapshot()
+                                          .targetU();
             } else if (tick >= 16 && tick <= 45) {
-                ClientPotController.aim(tick < 30 ? 8 : -8, tick < 25 ? -6 : 4);
+                ClientPotController.aim(tick < 30 ? 40 : -20, tick < 25 ? -18 : 10);
             } else if (tick == 46) {
+                require(mc.player.getVehicle() instanceof PotEntity pot && pot.getId() == potId,
+                        "client player must still be riding");
+                var pot = (PotEntity) mc.player.getVehicle();
+                require(Math.abs(pot.angle() - initialClientAngle) > 1e-3 || Math.abs(pot.snapshot()
+                                                                                         .targetU()
+                        - initialClientTargetU) > 1e-3, "client pose did not respond to aiming");
                 saveScreenshot(mc, "riding.png");
                 var server = mc.getSingleplayerServer();
                 server.execute(() -> {
@@ -162,11 +177,16 @@ public final class ClientSmokeMod implements ClientModInitializer {
                         var player = server.getPlayerList()
                                            .getPlayers()
                                            .getFirst();
-                        require(player.getVehicle() instanceof PotEntity pot && pot.getId() == potId,
+                        require(player.getVehicle() instanceof PotEntity serverPot && serverPot.getId() == potId,
                                 "server player must still be riding");
-                        var pot = (PotEntity) player.getVehicle();
-                        require(pot.generation() == initialGen,
-                                "runaway PotCorrection detected: " + initialGen + " -> " + pot.generation());
+                        var serverPot = (PotEntity) player.getVehicle();
+                        require(serverPot.generation() == initialGen,
+                                "runaway PotCorrection detected: " + initialGen + " -> " + serverPot.generation());
+                        require(Math.abs(serverPot.angle() - initialServerAngle) > 1e-3 || Math.abs(serverPot.snapshot()
+                                                                                                             .targetU()
+                                - initialServerTargetU) > 1e-3 || Math.abs(serverPot.getX() - initialServerX) > 1e-3,
+                                "server pose did not respond to client aiming");
+                        serverVerified = true;
                     } catch (Throwable t) {
                         serverError = t;
                     }
@@ -188,11 +208,13 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 }
                 require(tracker.update(true), "dismount should trigger at tick 15");
                 ClientPlayNetworking.send(new PotDismountC2SPayload(potId));
-            } else if (tick == 72) {
+            } else if (tick >= 72 && serverVerified) {
                 require(mc.player.getVehicle() == null, "client should have dismounted cleanly");
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();
+            } else if (tick > 100 && !serverVerified) {
+                throw new AssertionError("integrated server pose verification did not complete");
             }
         } catch (Throwable t) {
             finished.set(true);
@@ -224,6 +246,10 @@ public final class ClientSmokeMod implements ClientModInitializer {
         require(player.startRiding(pot, true), "failed to mount pot");
         potId = pot.getId();
         initialGen = pot.generation();
+        initialServerAngle = pot.angle();
+        initialServerTargetU = pot.snapshot()
+                                  .targetU();
+        initialServerX = pot.getX();
         setupDone = true;
     }
 

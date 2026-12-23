@@ -29,6 +29,7 @@ jobs:
       - name: Build and run checks
         run: ./gradlew build :buildSrc:test --no-daemon
       - name: Verify production remapped server JAR
+        # Run once on Linux because the remapped JAR bytecode is OS-independent.
         if: runner.os == 'Linux'
         run: ./gradlew verifyProductionServer --no-daemon
       - name: Upload test reports

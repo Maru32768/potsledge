@@ -56,7 +56,7 @@ public final class WorldRules {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player, 0));
         ServerPlayNetworking.registerGlobalReceiver(PhysicsRulesPatchC2SPayload.TYPE, (packet, context) -> {
             var player = context.player();
-            if (canEdit(player) && patch(packet.patch(), worldFile(player.server))) {
+            if (applyPatch(player, packet.patch())) {
                 PlayerLookup.all(player.server)
                             .forEach(each -> send(each, each == player ? packet.id() : 0));
             } else {
@@ -102,6 +102,10 @@ public final class WorldRules {
             throw new IOException("The settings are too long to send");
         }
         return loaded;
+    }
+
+    public static boolean applyPatch(ServerPlayer player, String raw) {
+        return canEdit(player) && patch(raw, worldFile(player.server));
     }
 
     // Whether the patch changed anything.

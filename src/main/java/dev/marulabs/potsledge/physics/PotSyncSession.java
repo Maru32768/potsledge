@@ -25,7 +25,7 @@ public final class PotSyncSession {
     }
 
     public boolean acceptCorrection(int entityId, int newGeneration) {
-        if (!isAttached(entityId)) {
+        if (!isAttached(entityId) || newGeneration < generation) {
             return false;
         }
         generation = newGeneration;

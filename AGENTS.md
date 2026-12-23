@@ -48,7 +48,7 @@ Gradleの起動はJDK 25、コンパイル･テスト･ゲームはJDK 21。Po
 | `PotStateSyncC2SPayload`の4形式･`PotCorrection`･`PotDismountC2SPayload`･`PhysicsRulesPatchC2SPayload`･`PhysicsRulesS2CPayload`のIDとバイト列、`PotEntity`の同期フィールド名と型の並びを保つ | `WireCompatibilityTest`(期待するバイト列はコーデックと独立に定義) |
 | 各`@Mixin`を`potsledge.mixins.json`の対応する側に過不足なく1回ずつ登録し、設定ファイルを`fabric.mod.json`に1回登録する | `MixinRegistrationTest`、`MixinAuditTest`(`knotTest`:実適用監査) |
 | 物理の対称性･タイル分割･順序不変性･平行移動･90度回転･極端パラメータ時の有限性と、`Solver`の反復パス数上限･パーサ/コーデックのFuzz耐性を保つ | `PhysicsMetamorphicTest`･`SolverTest`･`FuzzInvariantsTest`･`AdversarialPhysicsTest`･`RobustnessTest` |
-| 同期セッションとキューの安全性(古い世代を適用しない･キュー8以下)と活性(有限tickで回復)を保つ | `PacketValidationTest`･`SyncProtocolStateMachineTest` |
+| 同期セッションとキューの安全性(サーバーは古い世代を適用しない･クライアントは逆行世代の訂正を拒否･高RTT時のreject後は重複再送しない･キュー8以下)と活性(有限tickで回復)を保つ | `PacketValidationTest`･`SyncProtocolStateMachineTest` |
 | `demo/climb.txt`が`StageClimber`および`PotDrive`+`PacketValidation`経由で山頂に到達する | `StageReplayTest` |
 | 実サーバー上でレシピ差し替え･設置/搭乗/破壊/NBT･打撃ギミック･薄壁すり抜け拒否･`PotDrive`結合･旧レイアウト互換が通る | `runGameTest`･`verifyProductionServer` |
 | `PotPhysicsState.copy()`は全フィールドを写す。`fitToPlane`でヘッドを移したらハンマーの角速度と伸縮速度を0にし、壺の傾きと傾く速さは保つ | `PotPhysicsStateTest` |

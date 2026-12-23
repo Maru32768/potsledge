@@ -15,6 +15,7 @@ public final class PotSyncQueue {
     private int generation;
     private int budget = MAX_BURST;
     private int ticksSinceCorrection;
+    private boolean correctionSent;
 
     public int generation() {
         return generation;
@@ -28,14 +29,16 @@ public final class PotSyncQueue {
         pending.clear();
         budget = MAX_BURST;
         ticksSinceCorrection = 0;
+        correctionSent = false;
         generation++;
     }
 
     public void accept(int packetGeneration, State state, IntConsumer onReject) {
         if (packetGeneration != generation) {
-            // Re-send the current generation if a client remains stuck on a stale one after a mount race.
-            if (ticksSinceCorrection >= STALE_RESEND_TICKS) {
+            // Resend the current generation once after a mount/reset race where no correction was sent.
+            if (!correctionSent && ticksSinceCorrection >= STALE_RESEND_TICKS) {
                 ticksSinceCorrection = 0;
+                correctionSent = true;
                 onReject.accept(generation);
             }
             return;
@@ -45,6 +48,7 @@ public final class PotSyncQueue {
             return;
         }
         ticksSinceCorrection = 0;
+        correctionSent = true;
         pending.addLast(state);
     }
 
@@ -65,6 +69,7 @@ public final class PotSyncQueue {
     private void reject(IntConsumer onReject) {
         pending.clear();
         ticksSinceCorrection = 0;
+        correctionSent = true;
         onReject.accept(++generation);
     }
 }

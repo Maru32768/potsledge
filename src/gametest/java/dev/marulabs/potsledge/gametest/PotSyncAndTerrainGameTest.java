@@ -158,13 +158,25 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
         var pot = helper.spawn(PotSledge.POT, new Vec3(3.5, 2.0, 3.5));
         var adapter = new LevelCollisionAdapter(level, pot, PhysicsParams.DEFAULT, Surface.DEFAULTS);
         var state = new PotPhysicsState(pot.getX(), pot.getY(), pot.getZ(), 0);
-        int isolatedCount = adapter.slice(state)
-                                   .size();
+        double armY = helper.absolutePos(fencePos)
+                            .getY()
+                + .5;
+        var isolated = adapter.slice(state);
+        helper.assertFalse(isolated.stream()
+                                   .anyMatch(b -> b.left() <= .35 && b.right() >= .35 && b.bottom() <= armY
+                                           && b.top() >= armY),
+                           "Isolated fence should not span the gap between posts");
         helper.setBlock(neighborPos, Blocks.OAK_FENCE);
-        int connectedCount = adapter.slice(state)
-                                    .size();
-        helper.assertTrue(connectedCount > isolatedCount,
-                          "Connected fence should add collision boxes: " + isolatedCount + " -> " + connectedCount);
+        var connected = adapter.slice(state);
+        helper.assertTrue(connected.size() > isolated.size(),
+                          "Connected fence should add collision boxes: " + isolated.size() + " -> " + connected.size());
+        helper.assertTrue(connected.stream()
+                                   .anyMatch(b -> b.left() <= .35
+                                           && b.right() >= .35 && b.bottom() <= armY && b.top() >= armY)
+                && connected.stream()
+                            .anyMatch(b -> b.left() <= .65 && b.right() >= .65 && b.bottom() <= armY
+                                    && b.top() >= armY),
+                          "Connected fence should add connecting arm boxes across x=3.625..4.375");
 
         var slippery = Surface.slipperyFallback(PhysicsParams.DEFAULT, Surface.DEFAULTS);
         double ice = LevelCollisionAdapter.surfaceOf(Blocks.ICE, PhysicsParams.DEFAULT, slippery, Surface.DEFAULTS)

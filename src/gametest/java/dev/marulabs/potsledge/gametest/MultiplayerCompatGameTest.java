@@ -5,6 +5,7 @@ import dev.marulabs.potsledge.PhysicsRulesS2CPayload;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.PotStateSyncC2SPayload;
 import dev.marulabs.potsledge.PotStateSyncC2SPayload.Layout;
+import dev.marulabs.potsledge.WorldRules;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import io.netty.buffer.Unpooled;
@@ -16,8 +17,11 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 
 public final class MultiplayerCompatGameTest implements FabricGameTest {
@@ -33,7 +37,7 @@ public final class MultiplayerCompatGameTest implements FabricGameTest {
         helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
 
         for (var layout : List.of(Layout.PLAIN, Layout.EFFECTS, Layout.TILT)) {
-            var next = new State(pot.getX() + .2, pot.getY(), pot.getZ(), 0f, .5f, 1.5f, 1f, 0f, 30f, 0f);
+            var next = new State(pot.getX() + .2, pot.getY(), pot.getZ(), 0f, .5f, 1.5f, 1f, 0f, 30f, 0f, 0, 0f, .35f);
             var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
             try {
                 var encoded = new PotStateSyncC2SPayload(pot.getId(), pot.generation(), next, layout);
@@ -46,7 +50,11 @@ public final class MultiplayerCompatGameTest implements FabricGameTest {
                 helper.assertTrue(Math.abs(pot.getX() - next.x()) < 1e-6, "Position updated for " + layout);
                 helper.assertValueEqual(pot.angle(), .5f, "Angle updated for " + layout);
                 helper.assertValueEqual(pot.length(), 1.5f, "Length updated for " + layout);
-                helper.assertValueEqual(pot.tilt(), 0f, "Tilt defaults to 0 for " + layout);
+                if (layout == Layout.TILT) {
+                    helper.assertTrue(Math.abs(pot.tilt() - .35f) < .05f, "Tilt transferred for TILT: " + pot.tilt());
+                } else {
+                    helper.assertValueEqual(pot.tilt(), 0f, "Tilt defaults to 0 for " + layout);
+                }
             } finally {
                 buf.release();
             }
@@ -68,21 +76,36 @@ public final class MultiplayerCompatGameTest implements FabricGameTest {
         var playerList = server.getPlayerList();
         var opPlayer = TestPlayers.spawn(helper);
         var normalPlayer = TestPlayers.spawn(helper);
+        String rawPatch = "{\"schemaVersion\":9,\"gravity\":30.0}";
+        var worldFile = server.getWorldPath(LevelResource.ROOT)
+                              .resolve("potsledge.json");
         try {
             playerList.getOps()
                       .add(new ServerOpListEntry(opPlayer.getGameProfile(), 2, false));
-            helper.assertTrue(opPlayer.hasPermissions(2), "OP player should have permission level 2");
-            helper.assertFalse(normalPlayer.hasPermissions(2), "Non-OP player must not have permission level 2");
+            helper.assertFalse(WorldRules.applyPatch(normalPlayer, rawPatch), "Non-OP player patch must be rejected");
+            helper.assertTrue(WorldRules.applyPatch(opPlayer, rawPatch), "OP player patch must be accepted");
+            try {
+                var saved = PhysicsRules.parse(Files.readString(worldFile));
+                helper.assertTrue(Math.abs(saved.params()
+                                                .gravity()
+                        - 30.0) < 1e-9, "Persisted gravity should equal 30.0");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to read " + worldFile, e);
+            }
 
             playerList.getOps()
                       .remove(opPlayer.getGameProfile());
-            helper.assertFalse(opPlayer.hasPermissions(2), "De-opped player must lose permission level 2");
+            helper.assertFalse(WorldRules.applyPatch(opPlayer, "{\"schemaVersion\":9,\"gravity\":20.0}"),
+                               "De-opped player patch must be rejected");
         } finally {
+            playerList.getOps()
+                      .add(new ServerOpListEntry(opPlayer.getGameProfile(), 2, false));
+            WorldRules.applyPatch(opPlayer,
+                                  PhysicsRules.DEFAULT.toTree()
+                                                      .toString());
             playerList.getOps()
                       .remove(opPlayer.getGameProfile());
         }
-
-        String rawPatch = "{\"schemaVersion\":9,\"gravity\":30.0}";
         var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
         try {
             var patch = new PhysicsRulesPatchC2SPayload(7, rawPatch);

@@ -93,6 +93,7 @@ dependencies {
 
     pitest 'org.pitest:pitest-command-line:1.17.4'
     pitest 'org.pitest:pitest-junit5-plugin:1.2.1'
+    // Align pitest's transitive junit-platform-launcher (1.9.2) with the test suite's JUnit 5.11.4.
     pitest platform('org.junit:junit-bom:5.11.4')
 
     jmhImplementation 'org.openjdk.jmh:jmh-core:1.37'
@@ -104,6 +105,7 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
     if (name == 'compileJmhJava') {
+        // JMH annotation-processor generated *_jmhTest.java sources trip Error Prone rules under -Werror.
         options.errorprone.enabled = false
         return
     }
@@ -139,6 +141,7 @@ test {
     maxHeapSize = '384m'
     jvmArgs '-Xshare:off'
     systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile
+    systemProperty 'potsledge.stress', providers.systemProperty('potsledge.stress').getOrElse('false')
     systemProperty 'junit.jupiter.testmethod.order.default', 'org.junit.jupiter.api.MethodOrderer$Random'
     systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$Random'
     inputs.files('docs/physics-spec.md', 'demo/stage.txt', 'demo/climb.txt')
@@ -148,13 +151,17 @@ tasks.register('knotTest', Test) {
     useJUnitPlatform()
     testClassesDirs = sourceSets.knotTest.output.classesDirs
     classpath = sourceSets.knotTest.runtimeClasspath
+    workingDir layout.buildDirectory.dir('run/knotTest').get().asFile
+    doFirst {
+        workingDir.mkdirs()
+    }
     systemProperty 'fabric.side', 'client'
     maxHeapSize = '512m'
     inputs.files('src/main/resources/potsledge.mixins.json')
 }
 
 tasks.named('check') {
-    dependsOn tasks.named('knotTest')
+    dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('compileClientSmokeJava')
 }
 jar { from('LICENSE') }
 
@@ -231,6 +238,7 @@ tasks.register('pitestPhysics', JavaExec) {
         cpFiles.each { uniquePaths.add(it.absolutePath) }
         cpFile.setText(uniquePaths.join(System.lineSeparator()) + System.lineSeparator(), 'UTF-8')
     }
+    // Keep the parent classpath small and pass --classPathFile so Windows' manifest-JAR fallback does not hide HotSwapAgent.
     args '--reportDir', reportDir.absolutePath,
             '--targetClasses', target,
             '--targetTests', 'dev.marulabs.potsledge.physics.*',
@@ -239,6 +247,7 @@ tasks.register('pitestPhysics', JavaExec) {
             '--classPathFile', cpFile.absolutePath,
             '--includeLaunchClasspath=false',
             '--useClasspathJar=true',
+            '--jvmArgs=-Djqwik.database=',
             '--outputFormats', 'HTML,XML',
             '--threads', '4',
             '--timestampedReports=false'

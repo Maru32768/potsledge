@@ -8,15 +8,17 @@ import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PhysicsRules;
 import dev.marulabs.potsledge.stage.Stage;
 import io.netty.buffer.Unpooled;
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.constraints.Size;
+import net.jqwik.api.constraints.StringLength;
+import net.jqwik.api.lifecycle.BeforeContainer;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
-import org.junit.jupiter.api.BeforeAll;
 
 import java.util.List;
 import java.util.Random;
@@ -24,14 +26,14 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FuzzInvariantsTest {
-    @BeforeAll
+    @BeforeContainer
     static void startRegistries() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
 
     @Property(tries = 200)
-    void physicsRulesParseRejectsJunkAndSanitizesValidObjects(@ForAll @Size(max = 128) String raw) {
+    void physicsRulesParseRejectsJunkAndSanitizesValidObjects(@ForAll @StringLength(max = 128) String raw) {
         try {
             PhysicsRules rules = PhysicsRules.parse(raw);
             assertEquals(rules.params()
@@ -40,6 +42,17 @@ class FuzzInvariantsTest {
             assertEquals(rules, PhysicsRules.parse(rules.toTree()));
         } catch (RuntimeException expected) {
             // Malformed or non-object JSON must fail with RuntimeException, never Error.
+        }
+    }
+
+    @Example
+    void physicsRulesParseSanitizesValidJsonInputs() {
+        for (String raw : List.of("{}", "{\"gravity\":999,\"stoneFriction\":-5}")) {
+            PhysicsRules rules = PhysicsRules.parse(raw);
+            assertEquals(rules.params()
+                              .sanitized(),
+                         rules.params());
+            assertEquals(rules, PhysicsRules.parse(rules.toTree()));
         }
     }
 
@@ -94,7 +107,7 @@ class FuzzInvariantsTest {
     }
 
     @Property(tries = 200)
-    void stageParseOnlyReturnsValidStageOrIllegalArgument(@ForAll @Size(max = 20) List<@Size(max = 40) String> lines) {
+    void stageParseOnlyReturnsValidStageOrIllegalArgument(@ForAll @Size(max = 20) List<@StringLength(max = 40) String> lines) {
         try {
             Stage stage = Stage.parse(lines);
             assertNotNull(stage.start());

@@ -141,7 +141,21 @@ public final class PotLifecycleGameTest implements FabricGameTest {
                                          .generic(),
                                     10f),
                            "Ridden pot must ignore damage");
-        helper.assertValueEqual(player.isInWall(), pot.isInWall(), "EntityMixin should delegate isInWall to pot");
+        // Put suffocating stone at the rider's eye block (outside the pot box) so EntityMixin delegation is non-vacuous.
+        var eyeBlock = BlockPos.containing(player.getEyePosition());
+        helper.assertFalse(pot.getBoundingBox()
+                              .intersects(new AABB(eyeBlock)),
+                           "Eye block must sit above the pot bounding box");
+        level.setBlockAndUpdate(eyeBlock, Blocks.STONE.defaultBlockState());
+        try {
+            helper.assertTrue(level.getBlockState(eyeBlock)
+                                   .isSuffocating(level, eyeBlock),
+                              "Test block must suffocate vanilla entities");
+            helper.assertFalse(pot.isInWall(), "Pot itself should not be inside eye block");
+            helper.assertFalse(player.isInWall(), "EntityMixin should delegate isInWall to pot");
+        } finally {
+            level.setBlockAndUpdate(eyeBlock, Blocks.AIR.defaultBlockState());
+        }
 
         int genBeforeDismount = pot.generation();
         pot.setXRot(25f);
