@@ -190,7 +190,7 @@ public record Stage(Map<Character, String> legend, List<View> views, Point start
     public Map<String, String> functions() {
         int[] b = bounds();
         var place = new ArrayList<String>();
-        // shortcut: what a view dug below the ground stays dug after the view is gone; fill it back by hand.
+        // shortcut: what a view dug below the ground stays dug after the view is gone; refill the flat-world layers under the previous build's bounds once demo/stage.txt has a view with y < 0.
         fill(place, b[0], Math.max(b[1], GROUND), b[2], b[3], b[4], b[5], "air");
         // Twice, so that whatever hangs from a block placed after it is there the second time.
         place.addAll(fills());

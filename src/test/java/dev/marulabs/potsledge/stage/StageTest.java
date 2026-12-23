@@ -145,6 +145,10 @@ class StageTest {
                                                .y() - 1,
                                          lane)),
                       "the goal has no floor");
+        for (var view : course.views()) {
+            assertTrue(view.y() >= 0,
+                       "a view below the ground triggers Stage.functions()'s ground-clearing shortcut: " + view);
+        }
         for (var turn : course.turns()) {
             assertNull(blocks.get(List.of(turn.x(), turn.y(), turn.z())), "a turn is in a block: " + turn);
             assertNotNull(blocks.get(List.of(turn.x(), turn.y() - 1, turn.z())), "a turn has no floor: " + turn);
