@@ -199,7 +199,7 @@ Additional downward strokes from the same pose (`2` trials each):
 
 - High jumps (~`4` blocks) reach peak upward speeds of `13.4` to `14.7` blocks/s.
 - In holding cases, settled height sits within `0.01` to `0.02` blocks of peak height, except `830` counts over `0.75` s, which peaks at `1.50` and settles at `1.27`.
-- `AcceptanceTest.slowDownwardPushHoistsThePotAndHoldsItUp` checks `11` holding cases within `±0.1` blocks for both peak and settled height. `AcceptanceTest.strongSlowPushHoistsHighAndSettlesLower` checks that `830` counts over `0.75` s settles at `1.27 ± 0.1` with peak below `1.6`. `AcceptanceTest.fastDownwardPushJumpsToTheMeasuredHeight` checks `5` jumping cases within `±0.26` blocks. Borderline cases (`600` counts/`0.5` s, `415` counts/`0.125` s, `830` counts/`0.375` s, and `600` counts/`0.3` s) are omitted from assertions.
+- `AcceptanceTest.slowDownwardPushHoistsThePotAndHoldsItUp` checks `10` holding cases within `±0.1` blocks for both peak and settled height. `AcceptanceTest.strongSlowPushHoistsHighAndSettlesLower` checks that `830` counts over `0.75` s settles at `1.27 ± 0.1` with peak below `1.6`. `AcceptanceTest.fastDownwardPushJumpsToTheMeasuredHeight` checks `5` jumping cases within `±0.26` blocks. `600` counts over `0.5` s and the three jump-or-hold borderline cases (`415` counts/`0.125` s, `830` counts/`0.375` s, and `600` counts/`0.3` s) are omitted from assertions.
 
 Additional maneuver targets:
 
@@ -224,7 +224,7 @@ Rowing rightward along flat stone by planting the head ahead (`-35°`, length `1
 
 - Long rightward travel vaults the pot up and over a gripping hammer head.
 - Increasing counts over `0.1` s breaks traction sooner and carries the pot less far; at `800` counts the head slips clean across to the left while leaving the pot behind. Between `600` and `700` counts, small timing differences cause wide variance.
-- `AcceptanceTest.quickRowingStrokeVaultsThePotOverTheHead` checks `400` counts/`0.1` s at `2.5 ± 0.36` blocks; `AcceptanceTest.fasterRowingStrokeCarriesThePotLessFar` checks monotonic distance decrease across `400`, `500`, `600`, `720`, and `800` counts over `0.1` s; `AcceptanceTest.rowingFlickTooFastToGripLeavesThePotBehind` checks that `800` counts/`0.1` s sweeps left while moving the pot `< 1` block; and `AcceptanceTest.frameRateDoesNotChangeARowAlongTheFloor` checks identical outcomes across `30` to `240` FPS.
+- `AcceptanceTest.quickRowingStrokeVaultsThePotOverTheHead` checks `400` counts/`0.1` s at `2.5 ± 0.36` blocks. `AcceptanceTest.fasterRowingStrokeCarriesThePotLessFar` checks monotonic distance decrease across `400`, `500`, `600`, `720`, and `800` counts over `0.1` s. `AcceptanceTest.rowingFlickTooFastToGripLeavesThePotBehind` checks that `800` counts/`0.1` s sweeps left while moving the pot `< 1` block. `AcceptanceTest.frameRateDoesNotChangeARowAlongTheFloor` checks that rowing `400`, `600`, `720`, and `800` counts over `0.1` s produces consistent travel across `30` to `240` FPS (within `max(0.1, 8%)` of `60` FPS).
 - Other individual `0.1` s distances and the `0.2` s and `0.4` s columns are not asserted in tests.
 
 `AcceptanceTest.swingingUnderThePotOnFlatGroundBarelyMovesIt`, `AcceptanceTest.pullingUpOntoAStepLandsNearItsEdge`, `AcceptanceTest.quickDownwardPushLaunchesHigh`, and `AcceptanceTest.shortestHammerSweepsUnderThePotWithoutTouchingTheFloor` verify the maneuver table and minimum-length floor clearance.
@@ -246,5 +246,5 @@ Measured in flight after launching straight up with `415` counts down over `0.06
 ## Implementation freedom and constraints
 
 - Integration schemes, contact solver internals, and exact cursor-gain formulas are unconstrained as long as they satisfy the contract and acceptance suite.
-- Simulation is deterministic and frame-rate independent (`30` to `240` FPS produce identical trajectories for the same input).
+- Simulation is deterministic and consistent across frame rates (`30` to `240` FPS yield matching results for the same input).
 - Because the client runs `320` substeps per simulated second on the render thread, keep each substep lightweight (under `0.2` ms on typical terrain).

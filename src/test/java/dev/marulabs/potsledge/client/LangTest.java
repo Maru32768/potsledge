@@ -107,31 +107,43 @@ class LangTest {
 
     @Test
     void physicsSpecNamesExistingTestMethods() throws IOException, ClassNotFoundException {
-        var reference = Pattern.compile("`(AcceptanceTest|HammerPhysicsTest)[.#](\\w+)(?:\\(\\))?`");
+        var codeSpan = Pattern.compile("`([^`]+)`");
+        var reference = Pattern.compile("(AcceptanceTest|HammerPhysicsTest)(?:[.#](\\w+)(\\(\\))?)?");
         var checked = new HashSet<String>();
-        int methods = 0;
+        var methods = new HashSet<String>();
         for (String line : Files.readAllLines(Path.of("docs/physics-spec.md"))) {
-            var match = reference.matcher(line);
-            while (match.find()) {
+            var spans = codeSpan.matcher(line);
+            while (spans.find()) {
+                String span = spans.group(1);
+                if ((!span.contains("AcceptanceTest") && !span.contains("HammerPhysicsTest"))
+                        || span.endsWith(".java")) {
+                    continue;
+                }
+                var match = reference.matcher(span);
+                assertTrue(match.matches(), "malformed test reference: " + span);
+                String member = match.group(2);
+                if (member == null) {
+                    continue;
+                }
                 String test = match.group(1);
                 var type = Class.forName("dev.marulabs.potsledge.physics." + test);
-                String member = match.group(2);
                 if (Character.isUpperCase(member.charAt(0))) {
+                    assertNull(match.group(3), "field reference has parentheses: " + span);
                     assertTrue(Arrays.stream(type.getDeclaredFields())
                                      .anyMatch(f -> f.getName()
                                                      .equals(member)),
                                test + "." + member);
                 } else {
                     assertTrue(Arrays.stream(type.getDeclaredMethods())
-                                     .anyMatch(m -> m.getName()
-                                                     .equals(member)),
+                                     .anyMatch(m -> m.isAnnotationPresent(Test.class) && m.getName()
+                                                                                          .equals(member)),
                                test + "." + member);
                     checked.add(test);
-                    methods++;
+                    methods.add(test + "." + member);
                 }
             }
         }
         assertEquals(Set.of("AcceptanceTest", "HammerPhysicsTest"), checked);
-        assertTrue(methods >= 30, "expected spec to reference acceptance methods, found " + methods);
+        assertTrue(methods.size() >= 30, "expected spec to reference acceptance methods, found " + methods.size());
     }
 }

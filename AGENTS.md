@@ -2,7 +2,7 @@
 
 Pot & Sledge is a Fabric mod for Minecraft `1.21.1` built on official Mojang mappings (`ResourceLocation`, `Level`).
 
-- Write source code, comments, commit messages, `AGENTS.md`, and developer documentation (`docs/`) in English. Start commit messages with `feat:`, `fix:`, `docs:`, `refactor:`, or `test:`.
+- Write source code, comments, commit messages, `AGENTS.md`, and developer documentation (`docs/`) in English. Start commit messages with a prefix such as `feat:`, `fix:`, `docs:`, `refactor:`, or `test:`.
 - Maintain user-facing documentation in both English (`README.md`) and Japanese (`README.ja.md`). When producing or updating Japanese prose, draft translations from the English text via PLaMo (`plamo-3-translate`) when available and edit the output into natural Japanese.
 - Never hardcode in-game UI text in Java; add every translation key to both `en_us.json` and `ja_jp.json`.
 
@@ -46,12 +46,12 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 | Annotate nullable types in `main` and `client` with `@Nullable` (`org.jetbrains.annotations`) | NullAway |
 | Centralize parameter defaults and bounds in `PhysicsParams.DEFS` with a matching slider in `PhysicsTuningCatalog.SPECS` | `PhysicsParams` static initializer, `PhysicsParamsTest`, `PhysicsTuningCatalogTest` |
 | Save all parameters except `PhysicsRules.OWN` in world rules; `MEANING_SINCE` references only shared parameters and versions `1..SCHEMA_VERSION` | `PhysicsRulesTest` |
-| Preserve wire IDs and byte layouts across all 4 `PotStateSyncC2SPayload` layouts, `PotCorrection`, `PotDismountC2SPayload`, `PhysicsRulesPatchC2SPayload`, `PhysicsRulesS2CPayload`, and `PotEntity` synced data order | `WireCompatibilityTest` (expected byte sequences defined independently of codecs) |
+| Preserve wire IDs and byte layouts across all 4 `PotStateSyncC2SPayload` layouts, `PotCorrection`, `PotDismountC2SPayload`, `PhysicsRulesPatchC2SPayload`, `PhysicsRulesS2CPayload`, and `PotEntity` synced field names and serializer order | `WireCompatibilityTest` (expected byte sequences defined independently of codecs) |
 | Register each `@Mixin` once on the matching side in `potsledge.mixins.json`, and register the config once in `fabric.mod.json` | `MixinRegistrationTest`, `MixinAuditTest` (`knotTest` live application audit) |
 | Preserve physics symmetry, tile-split invariance, box-order invariance, translation, 90° rotation, extreme-parameter finiteness, `Solver` pass caps, and parser/codec fuzz safety | `PhysicsMetamorphicTest`, `SolverTest`, `FuzzInvariantsTest`, `AdversarialPhysicsTest`, `RobustnessTest` |
-| Preserve sync session and queue safety (reject stale generations, drop duplicate resends under high RTT, cap queue at 8) and liveness (recover in finite ticks) | `PacketValidationTest`, `SyncProtocolStateMachineTest` |
+| Preserve sync session and queue safety (server rejects stale generations, client rejects older-generation corrections, no duplicate correction after high-RTT reject, queue capped at 8) and liveness (recover in finite ticks) | `PacketValidationTest`, `SyncProtocolStateMachineTest` |
 | `demo/climb.txt` reaches the summit both in `StageClimber` and through `PotDrive` + `PacketValidation` | `StageReplayTest` |
-| Recipe replacement, pot placement/mounting/breaking/NBT, hammer strike gimmicks, thin-wall occlusion, `PotDrive` integration, and legacy layout compatibility pass on a live server | `runGameTest`, `verifyProductionServer` |
+| Recipe replacement, pot placement/mounting/breaking/NBT, hammer strike gimmicks, thin-wall tunneling rejection, `PotDrive` integration, and legacy layout compatibility pass on a live server | `runGameTest`, `verifyProductionServer` |
 | `PotPhysicsState.copy()` copies every field; `fitToPlane` zeroes hammer angular and extension speeds when relocating the head while preserving pot tilt and tilt speed | `PotPhysicsStateTest` |
 | `en_us.json` and `ja_jp.json` match keys and `%s` counts, cover every key referenced in `main` and `client`, and every `AcceptanceTest` / `HammerPhysicsTest` method named in `docs/physics-spec.md` exists | `LangTest` |
 | `demo/stage.txt` keeps start, goal, and turn waypoints unobstructed with solid footing under goal and turns, and every view satisfies `view.y() >= 0` (required by `Stage.functions()`) | `StageTest` |
