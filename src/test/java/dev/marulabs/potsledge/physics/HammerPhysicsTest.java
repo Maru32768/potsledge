@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class HammerPhysicsTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
 
-    // Terrain at the default grip speed.
     private static Box box(double left, double bottom, double right, double top, double friction) {
         return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
     }

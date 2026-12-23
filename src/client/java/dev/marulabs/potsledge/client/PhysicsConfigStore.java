@@ -30,7 +30,6 @@ public final class PhysicsConfigStore {
     static BiConsumer<Integer, String> patchSender = (id, patch) -> {
     };
 
-    // The config file.
     private static JsonObject configTree = blank();
     private static PhysicsRules configRules = PhysicsRules.DEFAULT;
     // Only the params in PhysicsRules.OWN count.
@@ -38,7 +37,6 @@ public final class PhysicsConfigStore {
     private static boolean ownChanged;
     private static boolean persistOwnAllowed = true;
 
-    // The server's last word.
     private static PhysicsRules serverRules = configRules;
     private static boolean canEdit;
     private static int revision;
@@ -49,7 +47,6 @@ public final class PhysicsConfigStore {
     private static final TreeMap<Integer, JsonObject> unanswered = new TreeMap<>();
     private static int lastId;
 
-    // All of the above put together.
     private static PhysicsRules shown = PhysicsRules.DEFAULT;
 
     private PhysicsConfigStore() {

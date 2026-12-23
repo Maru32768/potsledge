@@ -22,7 +22,6 @@ class AcceptanceTest {
                                                                .with("swingForce", 225);
     private static final PhysicsParams P = MEASURED;
 
-    // Terrain at the measured calibration's grip speed.
     private static Box box(double left, double bottom, double right, double top, double friction) {
         return new Box(left, bottom, right, top, friction, P.gripSpeed(), 0);
     }
