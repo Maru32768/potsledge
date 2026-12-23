@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-record HammerStrike(BlockPos pos, BlockState block, Direction face) {
+record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBox) {
     record Origin(Vec3 shoulder, Vec3 eye) {
         boolean inRange(BlockPos pos, double range) {
             return new AABB(pos).distanceToSqr(eye) < range * range;
@@ -118,7 +118,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
                 }
                 double surface = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(face.getAxis())
                         : box.min(face.getAxis());
-                var contact = new Contact(new HammerStrike(pos.immutable(), state, face),
+                var contact = new Contact(new HammerStrike(pos.immutable(), state, face, local),
                                           surface,
                                           box.distanceToSqr(head));
                 contacts.add(contact);
@@ -162,9 +162,13 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face) {
         return Direction.getNearest(x - Math.clamp(x, box.minX, box.maxX), 0, z - Math.clamp(z, box.minZ, box.maxZ));
     }
 
+    boolean canFlipLever() {
+        return LeverCollision.isHandle(block, localBox) && LeverCollision.canFlipFrom(block, face);
+    }
+
     private void activate(ServerLevel level, ServerPlayer driver, Origin origin, Vec3 head, float impact) {
         if (block.is(Blocks.LEVER)) {
-            if (LeverCollision.canFlipFrom(block, face)) {
+            if (canFlipLever()) {
                 LeverCollision.pull(level, pos, block);
             }
             return;

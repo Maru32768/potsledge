@@ -34,6 +34,10 @@ final class LeverCollision {
         return Objects.requireNonNull(SHAPES.get(state));
     }
 
+    static boolean isHandle(BlockState state, AABB localBox) {
+        return state.is(Blocks.LEVER) && !localBox.equals(boxes(state).getFirst());
+    }
+
     private static Direction lean(BlockState state) {
         var off = state.getValue(LeverBlock.FACE) == AttachFace.WALL ? Direction.UP : state.getValue(LeverBlock.FACING)
                                                                                            .getOpposite();
@@ -95,15 +99,14 @@ final class LeverCollision {
             if (!block.is(Blocks.LEVER)) {
                 continue;
             }
-            var shape = boxes(block);
-            for (var box : shape) {
+            for (var box : boxes(block)) {
                 double top = pos.getY() + box.maxY;
                 if (top < bottom || top > feet.y + 1e-6 || (best != null && top <= best.height)) {
                     continue;
                 }
                 double x = feet.x - pos.getX(), z = feet.z - pos.getZ();
                 if (x + half > box.minX && x - half < box.maxX && z + half > box.minZ && z - half < box.maxZ) {
-                    best = new Support(pos.immutable(), block, top, box != shape.getFirst());
+                    best = new Support(pos.immutable(), block, top, isHandle(block, box));
                 }
             }
         }
