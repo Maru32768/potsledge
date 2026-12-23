@@ -35,7 +35,7 @@ public final class PotDrive {
 
     public PotDrive(PotPhysicsState state) {
         this.state = state;
-        prevPose = currPose = capture(state, 0, 0, 0, 0, null);
+        prevPose = currPose = capture(state);
     }
 
     public PotPhysicsState state() {
@@ -54,7 +54,7 @@ public final class PotDrive {
         pendingMouseU = pendingMouseV = 0;
         substepsSinceSync = 0;
         clearSync();
-        prevPose = currPose = capture(state, 0, 0, 0, 0, null);
+        prevPose = currPose = capture(state);
         return currPose;
     }
 
@@ -82,7 +82,7 @@ public final class PotDrive {
         }
         state.snapCardinal(direction);
         HammerPhysics.fitToPlane(state, world);
-        prevPose = currPose = capture(state, 0, 0, 0, 0, null);
+        prevPose = currPose = capture(state);
     }
 
     // Runs the substeps that dt seconds more make due. While not active the driver's input does not reach the
@@ -113,16 +113,17 @@ public final class PotDrive {
                 state.rotateDegrees(turn * STEP_DT);
                 events.onTurn(state);
                 HammerPhysics.fitToPlane(state, world);
-                currPose = capture(state, 0, 0, 0, 0, null);
+                currPose = capture(state);
             }
             prevPose = currPose;
             var hit = HammerPhysics.substep(state, world.slice(state), stepMu, stepMv, params);
-            events.onSubstep(state, hit, substepsSinceSync + 1);
+            int stepOfTick = substepsSinceSync + 1;
+            events.onSubstep(state, hit, stepOfTick);
             if (hit.speed() > syncImpact) {
                 syncImpact = hit.speed();
                 syncStrikeBlock = hit.strikeBlock();
                 if (syncImpact >= PacketValidation.STRIKE_THRESHOLD) {
-                    syncStrike = Strike.at(state, substepsSinceSync + 1);
+                    syncStrike = Strike.at(state, stepOfTick);
                 }
             }
             if (hit.scrape() > syncScrape) {
@@ -130,7 +131,7 @@ public final class PotDrive {
                 syncScrapeBlock = hit.scrapeBlock();
             }
             syncPot = Math.max(syncPot, hit.potSpeed());
-            currPose = capture(state, 0, 0, 0, 0, null);
+            currPose = capture(state);
             if (++substepsSinceSync >= STEPS) {
                 // The server sounds a strike in preference to a scrape, so the block goes with that choice.
                 int block = syncImpact >= PacketValidation.STRIKE_THRESHOLD ? syncStrikeBlock : syncScrapeBlock;
@@ -166,6 +167,10 @@ public final class PotDrive {
         syncImpact = syncScrape = syncPot = 0;
         syncStrike = null;
         syncStrikeBlock = syncScrapeBlock = 0;
+    }
+
+    private static State capture(PotPhysicsState state) {
+        return capture(state, 0, 0, 0, 0, null);
     }
 
     private static State capture(PotPhysicsState state,
