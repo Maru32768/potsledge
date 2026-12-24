@@ -37,6 +37,8 @@ public final class StageClimber {
         @Override
         public void play(PotPhysicsState s, CollisionWorld terrain) {
             PotDrive.turnTo(s, yaw, terrain);
+            // The server checks each quarter turn in a sync of its own, so a tick passes before the next stroke.
+            new Stroke(0, 0, 0, 1).play(s, terrain);
         }
     }
 
