@@ -34,7 +34,7 @@ import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -42,11 +42,41 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-import static dev.marulabs.potsledge.PotFinish.Material.*;
-
 public final class DemoMedia implements ClientModInitializer {
-    private static final Material[][] ROWS = {{RED, ORANGE, YELLOW, LIME, GREEN, CYAN, LIGHT_BLUE, BLUE}, {PINK, MAGENTA, PURPLE, BROWN, WHITE, LIGHT_GRAY, GRAY, BLACK}, {NONE, IRON, COPPER, GOLD, DIAMOND, EMERALD, AMETHYST}};
+    private static final int ROWS = 3;
     private static final int WIDTH = 1280, HEIGHT = 720;
+
+    private record Slot(int row, int column) {
+    }
+
+    private static Slot displaySlot(Material material) {
+        return switch (material) {
+            case RED -> new Slot(0, 0);
+            case ORANGE -> new Slot(0, 1);
+            case YELLOW -> new Slot(0, 2);
+            case LIME -> new Slot(0, 3);
+            case GREEN -> new Slot(0, 4);
+            case CYAN -> new Slot(0, 5);
+            case LIGHT_BLUE -> new Slot(0, 6);
+            case BLUE -> new Slot(0, 7);
+            case PINK -> new Slot(1, 0);
+            case MAGENTA -> new Slot(1, 1);
+            case PURPLE -> new Slot(1, 2);
+            case BROWN -> new Slot(1, 3);
+            case WHITE -> new Slot(1, 4);
+            case LIGHT_GRAY -> new Slot(1, 5);
+            case GRAY -> new Slot(1, 6);
+            case BLACK -> new Slot(1, 7);
+            case NONE -> new Slot(2, 0);
+            case IRON -> new Slot(2, 1);
+            case COPPER -> new Slot(2, 2);
+            case GOLD -> new Slot(2, 3);
+            case DIAMOND -> new Slot(2, 4);
+            case EMERALD -> new Slot(2, 5);
+            case AMETHYST -> new Slot(2, 6);
+        };
+    }
+
     private final CameraLag lag = new CameraLag();
     private final Set<ChunkPos> chunks = new HashSet<>();
     private List<State> frames;
@@ -68,17 +98,6 @@ public final class DemoMedia implements ClientModInitializer {
         String source = System.getProperty("potsledge.demoReplay");
         if (source == null) {
             return;
-        }
-        var missing = EnumSet.allOf(Material.class);
-        for (var row : ROWS) {
-            for (var material : row) {
-                if (!missing.remove(material)) {
-                    throw new IllegalStateException("Duplicate pot finish: " + material);
-                }
-            }
-        }
-        if (!missing.isEmpty()) {
-            throw new IllegalStateException("Missing pot finishes: " + missing);
         }
         var dir = Path.of(source);
         try {
@@ -137,14 +156,23 @@ public final class DemoMedia implements ClientModInitializer {
             camera = new Marker(EntityType.MARKER, mc.level);
             camera.moveTo(0, 64, 39, 180, 18);
             mc.setCameraEntity(camera);
-            for (int row = 0; row < ROWS.length; row++) {
-                var materials = ROWS[row];
-                for (int i = 0; i < materials.length; i++) {
-                    var display = new PotEntity(PotSledge.POT, mc.level);
-                    display.setFinish(finish(materials[i]));
-                    display.moveTo((i - (materials.length - 1) * .5) * 1.1, 62 - row, 29.5 + row);
-                    mc.level.addEntity(display);
+            var placed = new HashMap<Slot, Material>();
+            int[] rowCounts = new int[ROWS];
+            for (var material : Material.values()) {
+                var slot = displaySlot(material);
+                if (placed.put(slot, material) != null) {
+                    throw new IllegalStateException("Duplicate pot finish slot: " + slot);
                 }
+                rowCounts[slot.row()]++;
+            }
+            for (var entry : placed.entrySet()) {
+                var slot = entry.getKey();
+                var display = new PotEntity(PotSledge.POT, mc.level);
+                display.setFinish(finish(entry.getValue()));
+                display.moveTo((slot.column() - (rowCounts[slot.row()] - 1) * .5) * 1.1,
+                               62 - slot.row(),
+                               29.5 + slot.row());
+                mc.level.addEntity(display);
             }
         } else if (camera != null && video == null && mc.levelRenderer.hasRenderedAllSections()) {
             readyTicks++;
@@ -152,7 +180,7 @@ public final class DemoMedia implements ClientModInitializer {
     }
 
     private static PotFinish finish(Material material) {
-        return material == NONE ? PotFinish.BARE : new PotFinish(material, PotFinish.MAX_COATS);
+        return material == Material.NONE ? PotFinish.BARE : new PotFinish(material, PotFinish.MAX_COATS);
     }
 
     private void build(MinecraftServer server) {
@@ -203,7 +231,7 @@ public final class DemoMedia implements ClientModInitializer {
                 image.writeToFile(Path.of("finishes.png"));
             }
             pot = new PotEntity(PotSledge.POT, mc.level);
-            pot.setFinish(finish(GOLD));
+            pot.setFinish(finish(Material.GOLD));
             rider = new RemotePlayer(mc.level, new GameProfile(new UUID(0, 0), "Climber"));
             mc.level.addEntity(pot);
             mc.level.addEntity(rider);

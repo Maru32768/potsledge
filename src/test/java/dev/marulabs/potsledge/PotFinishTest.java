@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -63,21 +64,19 @@ class PotFinishTest {
 
     @Test
     void eachCoatSurvivesCraftingSavingAndSpawningForEveryMaterial() {
-        var items = new ArrayList<>(List.of(Items.IRON_INGOT,
-                                            Items.COPPER_INGOT,
-                                            Items.GOLD_INGOT,
-                                            Items.DIAMOND,
-                                            Items.EMERALD,
-                                            Items.AMETHYST_SHARD));
-        for (var color : DyeColor.values()) {
-            items.add(DyeItem.byColor(color));
-        }
-        for (var item : items) {
+        var tested = new ArrayList<Item>();
+        for (var material : Material.values()) {
+            if (material == Material.NONE) {
+                continue;
+            }
+            var item = material.item;
+            tested.add(item);
             var pot = pot();
-            for (int i = 1; i <= 50; i++) {
+            for (int i = 1; i <= PotFinish.MAX_COATS; i++) {
                 var result = craft(new ItemStack(item), ItemStack.EMPTY, ItemStack.EMPTY, pot);
                 var finish = PotFinish.of(result);
                 assertSame(item, finish.material().item);
+                assertEquals(material, finish.material());
                 assertEquals(i, finish.coats());
                 assertEquals(i - 1,
                              PotFinish.of(pot)
@@ -95,6 +94,9 @@ class PotFinishTest {
                          PotFinish.of(pot)
                                   .coverage());
             rejected(pot, new ItemStack(item));
+        }
+        for (var color : DyeColor.values()) {
+            assertTrue(tested.contains(DyeItem.byColor(color)), "Missing dye finish for " + color);
         }
     }
 
