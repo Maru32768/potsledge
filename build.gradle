@@ -155,11 +155,12 @@ test {
     systemProperty 'potsledge.stress', providers.systemProperty('potsledge.stress').getOrElse('false')
     systemProperty 'junit.jupiter.testmethod.order.default', 'org.junit.jupiter.api.MethodOrderer$Random'
     systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$Random'
+    inputs.dir('docs')
     inputs.files('README.md',
             'README.ja.md',
-            'docs/development.md',
-            'docs/physics-spec.md',
+            'AGENTS.md',
             'gradle.properties',
+            'config/eclipse-formatter.xml',
             'demo/stage.txt',
             'demo/climb.txt')
 }

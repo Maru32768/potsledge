@@ -160,15 +160,21 @@ public final class DemoMedia implements ClientModInitializer {
             int[] rowCounts = new int[ROWS];
             for (var material : Material.values()) {
                 var slot = displaySlot(material);
+                if (slot.row() < 0 || slot.row() >= ROWS || slot.column() < 0) {
+                    throw new IllegalStateException("Invalid pot finish slot for " + material + ": " + slot);
+                }
                 if (placed.put(slot, material) != null) {
                     throw new IllegalStateException("Duplicate pot finish slot: " + slot);
                 }
                 rowCounts[slot.row()]++;
             }
-            for (var entry : placed.entrySet()) {
-                var slot = entry.getKey();
+            for (var material : Material.values()) {
+                var slot = displaySlot(material);
+                if (slot.column() >= rowCounts[slot.row()]) {
+                    throw new IllegalStateException("Non-contiguous pot finish slot for " + material + ": " + slot);
+                }
                 var display = new PotEntity(PotSledge.POT, mc.level);
-                display.setFinish(finish(entry.getValue()));
+                display.setFinish(finish(material));
                 display.moveTo((slot.column() - (rowCounts[slot.row()] - 1) * .5) * 1.1,
                                62 - slot.row(),
                                29.5 + slot.row());

@@ -18,7 +18,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -95,9 +97,16 @@ class PotFinishTest {
                                   .coverage());
             rejected(pot, new ItemStack(item));
         }
+        var expected = new HashSet<>(Set.of(Items.IRON_INGOT,
+                                            Items.COPPER_INGOT,
+                                            Items.GOLD_INGOT,
+                                            Items.DIAMOND,
+                                            Items.EMERALD,
+                                            Items.AMETHYST_SHARD));
         for (var color : DyeColor.values()) {
-            assertTrue(tested.contains(DyeItem.byColor(color)), "Missing dye finish for " + color);
+            expected.add(DyeItem.byColor(color));
         }
+        assertEquals(expected, Set.copyOf(tested), "PotFinish.Material items diverged from expected recipe inputs");
     }
 
     @Test
