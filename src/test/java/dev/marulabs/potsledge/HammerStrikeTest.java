@@ -278,12 +278,7 @@ class HammerStrikeTest {
             assertNull(HammerStrike.find(level, pos -> true, context, EAST, other, id));
             var base = new Vec3(2.98 / 16 + PotPhysicsState.HEAD, powered ? .7 : .3, .5);
             var baseHit = HammerStrike.find(level, pos -> true, context, EAST, base, id);
-            assertEquals(new HammerStrike(BlockPos.ZERO,
-                                          state,
-                                          Direction.EAST,
-                                          LeverCollision.boxes(state)
-                                                        .getFirst()),
-                         baseHit);
+            assertEquals(new HammerStrike(BlockPos.ZERO, state, Direction.EAST, LeverCollision.base(state)), baseHit);
             assertFalse(baseHit.canFlipLever());
             assertNull(HammerStrike.find(level, pos -> true, context, EAST, tip, Block.getId(wall)));
         }
