@@ -60,6 +60,7 @@ class DemoReplayTest {
         }
         Files.writeString(route, "0 0 0 20\nturn 90\n0 0 0 10\n");
         var frames = DemoReplay.frames(stage, terrain, route);
+        assertEquals(62, frames.size());
         assertEquals(0,
                      frames.getFirst()
                            .yaw());

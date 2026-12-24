@@ -26,22 +26,24 @@ import static java.lang.Math.*;
 
 public final class StageClimber {
     private static final int SECONDS = 900;
-    private static final Consumer<PotPhysicsState> NO_SAMPLE = ignored -> {
-    };
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
 
     sealed interface Move {
-        void play(PotPhysicsState s, CollisionWorld terrain);
+        default void play(PotPhysicsState s, CollisionWorld terrain) {
+            play(s, terrain, null);
+        }
+
+        void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample);
     }
 
     // What the client does for a turn key: the plane goes to a yaw about the pot, and a head that the new
     // plane has a block for moves out of it.
     record Turn(int yaw) implements Move {
         @Override
-        public void play(PotPhysicsState s, CollisionWorld terrain) {
+        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
             PotDrive.turnTo(s, yaw, terrain);
             // The server checks each quarter turn in a sync of its own, so a tick passes before the next stroke.
-            new Stroke(0, 0, 0, 1).play(s, terrain);
+            new Stroke(0, 0, 0, 1).play(s, terrain, sample);
         }
     }
 
@@ -59,11 +61,7 @@ public final class StageClimber {
         }
 
         @Override
-        public void play(PotPhysicsState s, CollisionWorld terrain) {
-            play(s, terrain, NO_SAMPLE);
-        }
-
-        void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
+        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
             int steps = moving * HammerPhysics.STEPS;
             for (int i = 0; i < steps + hold * HammerPhysics.STEPS; i++) {
                 HammerPhysics.substep(s,
@@ -71,7 +69,7 @@ public final class StageClimber {
                                       i < steps ? (double) u / steps : 0,
                                       i < steps ? (double) v / steps : 0,
                                       PhysicsParams.DEFAULT);
-                if ((i + 1) % (HammerPhysics.STEPS / 2) == 0) {
+                if (sample != null && (i + 1) % (HammerPhysics.STEPS / 2) == 0) {
                     sample.accept(s);
                 }
             }
@@ -374,7 +372,7 @@ public final class StageClimber {
                     : "turn " + ((Turn) move).yaw);
         }
         Files.write(file, lines);
-        if (!replay(file, terrain, NO_SAMPLE)) {
+        if (!replay(file, terrain, null)) {
             throw new IllegalStateException("Replay missed a turn or the goal: " + file);
         }
         System.out.println("Replay passed: " + file);
@@ -394,7 +392,7 @@ public final class StageClimber {
                 if (!ends.hasNext() || Integer.parseInt(word[1]) != end.yaw() || !staysAtGoal(s, terrain)) {
                     return false;
                 }
-                new Turn(end.yaw()).play(s, terrain);
+                new Turn(end.yaw()).play(s, terrain, sample);
                 end = ends.next();
             } else {
                 new Stroke(Integer.parseInt(word[0]),
