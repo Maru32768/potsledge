@@ -20,6 +20,8 @@ Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_H
 ./gradlew pitestPhysics              # Run PITest mutation coverage on dev.marulabs.potsledge.physics
 ./gradlew jmhPhysics -PjmhQuick=true # Run JMH benchmarks for physics substeps and terrain slicing
 ./gradlew runClient                  # Launch the development Minecraft client
+./gradlew demoMedia                  # Record the full demo, a short loop, and the pot finishes
+./gradlew updateReadmeMedia          # Record and replace both README images
 ```
 
 The distributable mod JAR is written to `build/libs/potsledge-0.1.0.jar`.

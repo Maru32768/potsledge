@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 import static java.lang.Math.*;
 
 public final class StageClimber {
+    static final int DEFAULT_TRIALS = 2_000_000;
     private static final int SECONDS = 900;
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
 
@@ -427,7 +428,7 @@ public final class StageClimber {
         Path root = Path.of(System.getProperty("stage.root", "."));
         var stage = Stage.parse(Files.readAllLines(root.resolve(args[0])));
         long seed = args.length > 1 ? Long.parseLong(args[1]) : 1;
-        int limit = args.length > 2 ? Integer.parseInt(args[2]) : 2_000_000;
+        int limit = args.length > 2 ? Integer.parseInt(args[2]) : DEFAULT_TRIALS;
         int first = args.length > 3 ? Integer.parseInt(args[3]) : 0;
         solve(stage, StageTerrain.of(stage), seed, limit, first, root.resolve("build/climb.txt"));
     }

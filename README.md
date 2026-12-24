@@ -6,9 +6,7 @@ Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing 
 
 **Pot & Sledge is an unofficial Minecraft mod developed and distributed by Maru32768. It is not an official port of Getting Over It with Bennett Foddy, and it is not approved by or affiliated with Mojang or Microsoft.**
 
-![A rider in a gold pot swings the hammer and turns onto suspended platforms on the demo course.](docs/media/climb.webp)
-
-[Generate the full climb video or refresh the preview](docs/development.md#record-the-demo-course).
+![An automated replay of a rider climbing the demo course with a sledgehammer.](docs/media/climb.webp)
 
 ## Requirements and installation
 
@@ -109,7 +107,7 @@ You cannot activate blocks on the far side of a wall even if the hammer shaft pa
 
 ![All 16 dye colors above a row of bare, iron, copper, gold, diamond, emerald, and amethyst pots.](docs/media/finishes.png)
 
-The top two rows show all 16 dye colors. The bottom row shows the bare pot followed by iron, copper, gold, diamond, emerald, and amethyst. Each finished pot has 50 coats.
+The top two rows show all 16 dye colors. The bottom row shows the bare pot followed by iron, copper, gold, diamond, emerald, and amethyst. Each finished pot has `50` coats.
 
 Craft an **Iron Pot** together with one of the materials below in any arrangement to apply a finish. Each item adds `1` coat, up to `50` coats, deepening the color with every coat.
 
@@ -143,5 +141,6 @@ When connected to an older server that does not synchronize settings, the client
 
 ## Development and physics specification
 
+- [Generate the full climb video or refresh the preview](docs/development.md#record-the-demo-course)
 - Building from source, running tests, architecture notes, and generating the demo climbing course: [docs/development.md](docs/development.md)
 - 2D rigid-body and motor physics specification, target measurements, and sync rules: [docs/physics-spec.md](docs/physics-spec.md)

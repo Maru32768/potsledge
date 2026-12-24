@@ -34,6 +34,7 @@ import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -67,6 +68,17 @@ public final class DemoMedia implements ClientModInitializer {
         String source = System.getProperty("potsledge.demoReplay");
         if (source == null) {
             return;
+        }
+        var missing = EnumSet.allOf(Material.class);
+        for (var row : ROWS) {
+            for (var material : row) {
+                if (!missing.remove(material)) {
+                    throw new IllegalStateException("Duplicate pot finish: " + material);
+                }
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Missing pot finishes: " + missing);
         }
         var dir = Path.of(source);
         try {

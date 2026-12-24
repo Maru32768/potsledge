@@ -28,7 +28,7 @@ public final class DemoReplay {
         return reached ? frames : List.of();
     }
 
-    static void prepare(Path root) throws Exception {
+    static void prepare(Path root, int trialLimit) throws Exception {
         var out = Files.createDirectories(root.resolve("build/demo-replay"));
         var drawing = Files.copy(root.resolve("demo/stage.txt"),
                                  out.resolve("stage.txt"),
@@ -44,10 +44,10 @@ public final class DemoReplay {
             }
         }
         System.out.println("No saved route reaches the summit. Searching for a new climb.");
-        StageClimber.solve(stage, terrain, 1, 2_000_000, 0, route);
+        StageClimber.solve(stage, terrain, 1, trialLimit, 0, route);
     }
 
     public static void main(String[] args) throws Exception {
-        prepare(Path.of(System.getProperty("stage.root")));
+        prepare(Path.of(System.getProperty("stage.root")), StageClimber.DEFAULT_TRIALS);
     }
 }

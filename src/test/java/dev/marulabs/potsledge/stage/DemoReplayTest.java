@@ -19,7 +19,7 @@ class DemoReplayTest {
         Files.writeString(build.resolve("climb.txt"), "0 0 0 20\n");
         for (var broken : List.of("0 0", "0 0 0 bad", "0 0 -1 20", "0 0 0 10 extra", "turn")) {
             Files.writeString(demo.resolve("climb.txt"), broken);
-            DemoReplay.prepare(root);
+            DemoReplay.prepare(root, 0);
             assertEquals("0 0 0 20\n", Files.readString(build.resolve("demo-replay/climb.txt")));
         }
     }
@@ -30,7 +30,7 @@ class DemoReplayTest {
         var stage = List.of("S minecraft:stone", "@ 2 0", "|SSSSSSSSSS|", "|SSSSSSSSSS|", "start 0 0", "goal 3 2");
         Files.write(demo.resolve("stage.txt"), stage);
         var saved = Files.writeString(demo.resolve("climb.txt"), "0 0 0 20\n");
-        DemoReplay.prepare(root);
+        DemoReplay.prepare(root, 4096);
         var route = root.resolve("build/demo-replay/climb.txt");
         var course = Stage.parse(stage);
         assertFalse(DemoReplay.frames(course, StageTerrain.of(course), route)

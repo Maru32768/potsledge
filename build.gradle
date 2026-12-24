@@ -73,6 +73,7 @@ loom.runs.create('demoMedia') {
     inherit loom.runs.getByName('client')
     source sourceSets.clientSmoke
     runDir 'build/run/demoMedia'
+    // On high-core Windows hosts the default heap and worker pool can exhaust the commit limit during asset loading.
     vmArg '-Xmx1536m'
     vmArg '-XX:ActiveProcessorCount=6'
     programArgs '--width', '1280', '--height', '720'
@@ -284,7 +285,21 @@ tasks.named('runClientSmoke') {
     dependsOn tasks.named('cleanClientSmokeRunDir')
 }
 
+tasks.register('checkDemoEncoders', Exec) {
+    commandLine 'ffmpeg', '-hide_banner', '-encoders'
+    standardOutput = new ByteArrayOutputStream()
+    timeout = java.time.Duration.ofSeconds(20)
+    doLast {
+        def encoders = standardOutput.toString('UTF-8').tokenize()
+        def missing = ['libx264', 'libwebp_anim'] - encoders
+        if (missing) {
+            throw new GradleException("FFmpeg needs these encoders for the demo: ${missing.join(', ')}")
+        }
+    }
+}
+
 tasks.register('prepareDemoReplay', JavaExec) {
+    dependsOn 'checkDemoEncoders'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.marulabs.potsledge.stage.DemoReplay'
     workingDir layout.buildDirectory
@@ -293,11 +308,12 @@ tasks.register('prepareDemoReplay', JavaExec) {
 }
 
 tasks.register('cleanDemoRunDir', Delete) {
+    dependsOn 'prepareDemoReplay'
     delete layout.buildDirectory.dir('run/demoMedia')
 }
 
 tasks.named('runDemoMedia') {
-    dependsOn 'prepareDemoReplay', 'cleanDemoRunDir'
+    dependsOn 'cleanDemoRunDir'
     timeout = java.time.Duration.ofMinutes(8)
 }
 
