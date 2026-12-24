@@ -210,6 +210,39 @@ class HammerStrikeTest {
     }
 
     @Test
+    void everyLeverStateFaceAndPartFollowsTheSwitchingMatrix() {
+        var states = Blocks.LEVER.getStateDefinition()
+                                 .getPossibleStates();
+        assertEquals(24, states.size());
+        for (var state : states) {
+            var mount = state.getValue(BlockStateProperties.ATTACH_FACE);
+            var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            var off = mount == AttachFace.WALL ? Direction.UP : facing.getOpposite();
+            var expectedLean = state.getValue(BlockStateProperties.POWERED) ? off.getOpposite() : off;
+            var base = LeverCollision.base(state);
+            var handle = LeverCollision.handle(state);
+            var all = LeverCollision.boxes(state);
+            assertEquals(1 + handle.size(), all.size(), state.toString());
+            assertTrue(all.contains(base), state.toString());
+            assertFalse(handle.contains(base), state.toString());
+            assertFalse(LeverCollision.isHandle(state, base), state.toString());
+            assertFalse(LeverCollision.isHandle(state, BLOCK), state.toString());
+            for (var face : Direction.values()) {
+                assertFalse(new HammerStrike(BlockPos.ZERO, state, face, base).canFlipLever(),
+                            () -> state + " base hit from " + face);
+                assertFalse(new HammerStrike(BlockPos.ZERO, state, face, BLOCK).canFlipLever(),
+                            () -> state + " unknown box hit from " + face);
+                for (var segment : handle) {
+                    assertTrue(all.contains(segment), state.toString());
+                    assertEquals(face == expectedLean,
+                                 new HammerStrike(BlockPos.ZERO, state, face, segment).canFlipLever(),
+                                 () -> state + " handle hit from " + face);
+                }
+            }
+        }
+    }
+
+    @Test
     void perpendicularBlowsCannotSwitchALeverInAnyMounting() {
         for (var state : Blocks.LEVER.getStateDefinition()
                                      .getPossibleStates()) {

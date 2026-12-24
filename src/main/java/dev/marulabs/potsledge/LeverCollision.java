@@ -22,21 +22,37 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 final class LeverCollision {
-    private static final Map<BlockState, List<AABB>> SHAPES = Blocks.LEVER.getStateDefinition()
-                                                                          .getPossibleStates()
-                                                                          .stream()
-                                                                          .collect(Collectors.toUnmodifiableMap(Function.identity(),
-                                                                                                                LeverCollision::model));
+    private record Shape(AABB base, List<AABB> handle, List<AABB> all) {
+    }
+
+    private static final Map<BlockState, Shape> SHAPES = Blocks.LEVER.getStateDefinition()
+                                                                     .getPossibleStates()
+                                                                     .stream()
+                                                                     .collect(Collectors.toUnmodifiableMap(Function.identity(),
+                                                                                                           LeverCollision::model));
 
     private LeverCollision() {
     }
 
-    static List<AABB> boxes(BlockState state) {
+    private static Shape shape(BlockState state) {
         return Objects.requireNonNull(SHAPES.get(state));
     }
 
+    static List<AABB> boxes(BlockState state) {
+        return shape(state).all();
+    }
+
+    static AABB base(BlockState state) {
+        return shape(state).base();
+    }
+
+    static List<AABB> handle(BlockState state) {
+        return shape(state).handle();
+    }
+
     static boolean isHandle(BlockState state, AABB localBox) {
-        return state.is(Blocks.LEVER) && !localBox.equals(boxes(state).getFirst());
+        return state.is(Blocks.LEVER) && shape(state).handle()
+                                                     .contains(localBox);
     }
 
     private static Direction lean(BlockState state) {
@@ -49,7 +65,7 @@ final class LeverCollision {
         return hitFace == lean(state);
     }
 
-    private static List<AABB> model(BlockState state) {
+    private static Shape model(BlockState state) {
         var face = state.getValue(LeverBlock.FACE);
         var facing = state.getValue(LeverBlock.FACING);
         var outward = switch (face) {
@@ -61,12 +77,12 @@ final class LeverCollision {
         var along = Vec3.atLowerCornerOf(lean(state).getNormal());
         var across = normal.cross(along);
         var origin = new Vec3(.5, .5, .5).subtract(normal.scale(.5));
-        var boxes = new ArrayList<AABB>();
         var corner = across.scale(3.0 / 16)
                            .add(along.scale(4.0 / 16));
-        boxes.add(new AABB(origin.subtract(corner),
-                           origin.add(corner)
-                                 .add(normal.scale(2.98 / 16))));
+        var base = new AABB(origin.subtract(corner),
+                            origin.add(corner)
+                                  .add(normal.scale(2.98 / 16)));
+        var handle = new ArrayList<AABB>();
 
         // The model pivots a 10 by 2 pixel handle at 45 degrees, one pixel above the support.
         // In half-diagonal units its sides are v = u ± 2 and its tip is v = 20 - u.
@@ -78,9 +94,12 @@ final class LeverCollision {
                            .add(along.scale((u - 2) * unit));
             var high = pivot.add(normal.scale((u + 1) * unit))
                             .add(along.scale(Math.min(u + 3, 20 - u) * unit));
-            boxes.add(new AABB(low.subtract(edge), high.add(edge)));
+            handle.add(new AABB(low.subtract(edge), high.add(edge)));
         }
-        return List.copyOf(boxes);
+        var all = new ArrayList<AABB>(handle.size() + 1);
+        all.add(base);
+        all.addAll(handle);
+        return new Shape(base, List.copyOf(handle), List.copyOf(all));
     }
 
     static final class Takeoff {
