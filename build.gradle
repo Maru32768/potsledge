@@ -155,7 +155,13 @@ test {
     systemProperty 'potsledge.stress', providers.systemProperty('potsledge.stress').getOrElse('false')
     systemProperty 'junit.jupiter.testmethod.order.default', 'org.junit.jupiter.api.MethodOrderer$Random'
     systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$Random'
-    inputs.files('docs/physics-spec.md', 'demo/stage.txt', 'demo/climb.txt')
+    inputs.files('README.md',
+            'README.ja.md',
+            'docs/development.md',
+            'docs/physics-spec.md',
+            'gradle.properties',
+            'demo/stage.txt',
+            'demo/climb.txt')
 }
 
 tasks.register('knotTest', Test) {
