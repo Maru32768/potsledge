@@ -3,7 +3,7 @@
   "id": "potsledge",
   "version": "${version}",
   "name": "Pot & Sledge",
-  "description": "Climb Minecraft terrain in an iron pot using a mouse-driven sledgehammer. This is an unofficial Minecraft mod and is not approved by or affiliated with Mojang or Microsoft.",
+  "description": "Climb Minecraft terrain in a pot using a mouse-driven sledgehammer. This is an unofficial Minecraft mod and is not approved by or affiliated with Mojang or Microsoft.",
   "authors": ["Maru32768"],
   "contact": {
     "homepage": "https://github.com/Maru32768/potsledge",
