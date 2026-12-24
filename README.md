@@ -21,7 +21,7 @@ Install Fabric Loader, Fabric API, and the Pot & Sledge mod JAR on both the clie
 
 ## How to play
 
-Craft an **Iron Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting grid arrangement. In Creative mode, you can find the **Iron Pot** in the **Tools & Utilities** tab.
+Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting grid arrangement. In Creative mode, you can find the **Pot** in the **Tools & Utilities** tab.
 
 1. Face the direction you want to travel and right-click a block face to place the pot. That direction becomes the right side of your screen.
 2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
@@ -111,7 +111,7 @@ You cannot activate blocks on the far side of a wall even if the hammer shaft pa
 
 The top two rows show all 16 dye colors. The bottom row shows the bare pot followed by iron, copper, gold, diamond, emerald, and amethyst. Each finished pot has `50` coats.
 
-Craft an **Iron Pot** together with one of the materials below in any arrangement to apply a finish. Each item adds `1` coat, up to `50` coats, deepening the color with every coat.
+Craft a **Pot** together with one of the materials below in any arrangement to apply a finish. Each item adds `1` coat, up to `50` coats, deepening the color with every coat.
 
 | Material | Finish |
 | --- | --- |
