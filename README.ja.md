@@ -1,6 +1,6 @@
 # Pot & Sledge
 
-<img src="src/main/resources/assets/potsledge/icon.png" width="128" alt="Pot &amp; Sledgeのアイコン。鉄の壺からスレッジハンマーが突き出ている">
+<img src="src/main/resources/assets/potsledge/icon.png" width="128" alt="Pot &amp; Sledgeのアイコン。大壺から大ハンマーが突き出ている">
 
 [English](README.md) | 日本語
 
