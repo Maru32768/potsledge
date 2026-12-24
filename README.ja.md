@@ -1,5 +1,7 @@
 # Pot & Sledge
 
+<img src="src/main/resources/assets/potsledge/icon.png" width="128" alt="Pot &amp; Sledgeのアイコン。鉄の壺からスレッジハンマーが突き出ている">
+
 [English](README.md) | 日本語
 
 Pot & Sledgeは[Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/)のマウスによるハンマー操作と登攀の物理挙動をMinecraftで再現するFabric Modです。大壺に乗り込み、2Dの進行平面上でハンマーを振りながら、その平面を好きな角度へ回転させて3次元のブロック地形を登れます。

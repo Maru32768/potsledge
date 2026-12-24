@@ -1,5 +1,7 @@
 # Pot & Sledge
 
+<img src="src/main/resources/assets/potsledge/icon.png" width="128" alt="Pot &amp; Sledge icon: a sledgehammer sticking out of an iron pot">
+
 English | [日本語](README.ja.md)
 
 Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing physics of [Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/) into Minecraft. Climb into an iron pot, swing your hammer across a 2D plane, and rotate that plane at any angle to scale three-dimensional block terrain.

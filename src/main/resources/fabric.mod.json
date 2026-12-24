@@ -12,6 +12,7 @@
     "support-ja": "https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge"
   },
   "license": "MIT",
+  "icon": "assets/potsledge/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.marulabs.potsledge.PotSledge"],
