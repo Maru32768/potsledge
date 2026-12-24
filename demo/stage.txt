@@ -69,8 +69,9 @@ f minecraft:oak_fence[north=true,south=true]
 E minecraft:oak_fence[east=true,north=true,south=true]
 W minecraft:oak_fence[north=true,south=true,west=true]
 X minecraft:black_stained_glass
-= minecraft:chain[axis=z]
 n minecraft:oak_trapdoor[facing=west,half=top,open=true]
+v minecraft:oak_trapdoor[facing=east,half=top,open=true]
+^ minecraft:oak_trapdoor[facing=east,half=bottom,open=true]
 O minecraft:waxed_chiseled_copper
 s minecraft:waxed_copper_trapdoor[facing=south,half=top,open=true]
 a minecraft:waxed_copper_trapdoor[facing=north,half=top,open=true]
@@ -472,7 +473,7 @@ goal 41 55
 |....................QQQQQQQuuuuuu\.....................SSSS........|
 |................................uu\....................SSSS........|
 |................................uuuYYYY................SSSS........|
-|............................................n....n.....SSSS........|
+|............................................nv...nv....SSSS........|
 |.......................................................SSSS........|
 |.....................................................NNSSSS........|
 |.....................................................SSSSSS........|
@@ -481,14 +482,14 @@ goal 41 55
 |.......SSSS......................................NNSSSSSSSS........|
 |.......SSSS......................................SSSSSSSSSS........|
 |.......SSSS...................................NNNSSSSSSSSSS........|
-|.......SSSS..............................NNNNNNNNSSSSSSSSSS........|
+|.......SSSS..............................SSSSSNNNSSSSSSSSSS........|
 |.......SSSS..............................NNNNNNNN..................|
-|.......SSSS........................iNbbbbNNNNNNNN..................|
-|.......SSSX..NNNNNNNNNNNiiiiii.....iNbbbbNNNNNNNN..................|
+|.......SSSS........................bNbbbbNNNNNNNN..................|
+|.......SSSX..NNNNNNNNNNNiiiiii.....bNbbbbNNNNNNNN..................|
+|.......SSSX..X..............ii.....................................|
+|.......SSSX..X...............i.....................................|
 |.......SSSX..X.....................................................|
-|.......SSSX..X.....................................................|
-|.......SSSX..X.....................................................|
-|.......SSSX=.X.....................................................|
+|.......SSSXv.X.....................................................|
 |.......SSSX....................................................MMMC|
 |.......SSSX..........qq........................................MMMM|
 |.......SSSX..........qq........................................MMMM|
@@ -510,6 +511,12 @@ goal 41 55
 |................f....."r.C".MM.y.DDDDooDDDDDDSSSSSSSSSSSSMMMMCCCCCC|
 |..........HH...LLL...GGGGDGGDDGGGSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
 |"r.."HHy"HHHr"LLLLLy"DDDDDDDDDDDDSSSSSSSSSSSSSSSSSSSSSSSSMMMMMCCCCC|
+
+; One end of each trapdoor pair hinges at the bottom.
+@ 46 37 2 2
+|^|
+@ 51 37 0 0
+|^|
 
 ; Torches on the face.
 @ 20 5 0 0
