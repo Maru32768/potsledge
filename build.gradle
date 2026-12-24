@@ -52,8 +52,8 @@ sourceSets {
         runtimeClasspath += output + sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
     clientSmoke {
-        compileClasspath += sourceSets.main.output + sourceSets.client.output + sourceSets.client.compileClasspath
-        runtimeClasspath += output + sourceSets.main.output + sourceSets.client.output + sourceSets.client.runtimeClasspath
+        compileClasspath += sourceSets.main.output + sourceSets.client.output + sourceSets.client.compileClasspath + sourceSets.test.output
+        runtimeClasspath += output + sourceSets.main.output + sourceSets.client.output + sourceSets.client.runtimeClasspath + sourceSets.test.output
     }
 }
 
@@ -67,6 +67,16 @@ loom.runs.create('clientSmoke') {
     runDir 'build/run/clientSmoke'
     vmArg '-Dpotsledge.clientSmokeTest=true'
     property 'potsledge.smokeOut', layout.buildDirectory.dir('client-smoke').get().asFile.absolutePath
+}
+
+loom.runs.create('demoMedia') {
+    inherit loom.runs.getByName('client')
+    source sourceSets.clientSmoke
+    runDir 'build/run/demoMedia'
+    vmArg '-Xmx1536m'
+    vmArg '-XX:ActiveProcessorCount=6'
+    programArgs '--width', '1280', '--height', '720'
+    property 'potsledge.demoReplay', layout.buildDirectory.dir('demo-replay').get().asFile.absolutePath
 }
 
 repositories { mavenCentral() }
@@ -272,4 +282,41 @@ tasks.register('cleanClientSmokeRunDir', Delete) {
 
 tasks.named('runClientSmoke') {
     dependsOn tasks.named('cleanClientSmokeRunDir')
+}
+
+tasks.register('prepareDemoReplay', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.potsledge.stage.DemoReplay'
+    workingDir layout.buildDirectory
+    systemProperty 'stage.root', projectDir
+    maxHeapSize = '1g'
+}
+
+tasks.register('cleanDemoRunDir', Delete) {
+    delete layout.buildDirectory.dir('run/demoMedia')
+}
+
+tasks.named('runDemoMedia') {
+    dependsOn 'prepareDemoReplay', 'cleanDemoRunDir'
+    timeout = java.time.Duration.ofMinutes(8)
+}
+
+def demoMediaDir = layout.buildDirectory.dir('run/demoMedia')
+tasks.register('demoMedia', Exec) {
+    dependsOn 'runDemoMedia'
+    workingDir demoMediaDir
+    timeout = java.time.Duration.ofMinutes(2)
+    doFirst {
+        def start = demoMediaDir.get().file('preview-start.txt').asFile.text
+        commandLine 'ffmpeg', '-v', 'error', '-y', '-ss', start, '-i', 'climb.mp4', '-t', '8',
+                '-vf', 'fps=16,scale=640:360:flags=lanczos', '-c:v', 'libwebp_anim',
+                '-q:v', '66', '-compression_level', '4', '-loop', '0', 'climb.webp'
+    }
+}
+
+tasks.register('updateReadmeMedia', Copy) {
+    dependsOn 'demoMedia'
+    from demoMediaDir
+    include 'climb.webp', 'finishes.png'
+    into 'docs/media'
 }

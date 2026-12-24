@@ -100,27 +100,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 creatingWorld = true;
                 System.out.println("CLIENT SMOKE: creating flat world from " + mc.screen.getClass()
                                                                                         .getSimpleName());
-                mc.options.onboardAccessibility = false;
-                mc.options.pauseOnLostFocus = false;
-                mc.options.renderDistance()
-                          .set(4);
-                mc.options.simulationDistance()
-                          .set(5);
-                mc.createWorldOpenFlows()
-                  .createFreshLevel("smoke-" + System.currentTimeMillis(),
-                                    new LevelSettings("smoke",
-                                                      GameType.CREATIVE,
-                                                      false,
-                                                      Difficulty.PEACEFUL,
-                                                      true,
-                                                      new GameRules(),
-                                                      WorldDataConfiguration.DEFAULT),
-                                    new WorldOptions(1L, false, false),
-                                    registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
-                                                            .getHolderOrThrow(WorldPresets.FLAT)
-                                                            .value()
-                                                            .createWorldDimensions(),
-                                    mc.screen);
+                createWorld(mc, "smoke", 4);
                 return;
             }
             if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null
@@ -222,6 +202,30 @@ public final class ClientSmokeMod implements ClientModInitializer {
             Runtime.getRuntime()
                    .halt(1);
         }
+    }
+
+    public static void createWorld(Minecraft mc, String name, int distance) {
+        mc.options.onboardAccessibility = false;
+        mc.options.pauseOnLostFocus = false;
+        mc.options.renderDistance()
+                  .set(distance);
+        mc.options.simulationDistance()
+                  .set(5);
+        mc.createWorldOpenFlows()
+          .createFreshLevel(name + "-" + System.currentTimeMillis(),
+                            new LevelSettings(name,
+                                              GameType.CREATIVE,
+                                              false,
+                                              Difficulty.PEACEFUL,
+                                              true,
+                                              new GameRules(),
+                                              WorldDataConfiguration.DEFAULT),
+                            new WorldOptions(1L, false, false),
+                            registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
+                                                    .getHolderOrThrow(WorldPresets.FLAT)
+                                                    .value()
+                                                    .createWorldDimensions(),
+                            mc.screen);
     }
 
     private void setupPot(ServerPlayer player) {

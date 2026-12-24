@@ -5,7 +5,8 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "dev.marulabs.potsledge.smoke.ClientSmokeMod"
+      "dev.marulabs.potsledge.smoke.ClientSmokeMod",
+      "dev.marulabs.potsledge.DemoMedia"
     ]
   },
   "depends": {

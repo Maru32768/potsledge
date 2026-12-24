@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 // What the physics is given for the pot a Stage's datapack summons, as LevelCollisionAdapter gives it to the
 // client: u is measured from where that pot starts or last turned and v is the world's height, so a state from
@@ -80,6 +81,10 @@ public final class StageTerrain implements CollisionWorld {
     // The same course for another thread: slice() keeps what it last cut.
     public StageTerrain again() {
         return new StageTerrain(blocks, ground, start, states);
+    }
+
+    public void forEachBlock(BiConsumer<BlockPos, BlockState> place) {
+        blocks.forEach((pos, block) -> place.accept(BlockPos.of(pos), block));
     }
 
     // The state the client makes for the summoned pot before anyone has moved it.

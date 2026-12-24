@@ -19,12 +19,15 @@ import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static java.lang.Math.*;
 
 public final class StageClimber {
     private static final int SECONDS = 900;
+    private static final Consumer<PotPhysicsState> NO_SAMPLE = ignored -> {
+    };
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
 
     sealed interface Move {
@@ -55,6 +58,10 @@ public final class StageClimber {
 
         @Override
         public void play(PotPhysicsState s, CollisionWorld terrain) {
+            play(s, terrain, NO_SAMPLE);
+        }
+
+        void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
             int steps = moving * HammerPhysics.STEPS;
             for (int i = 0; i < steps + hold * HammerPhysics.STEPS; i++) {
                 HammerPhysics.substep(s,
@@ -62,6 +69,9 @@ public final class StageClimber {
                                       i < steps ? (double) u / steps : 0,
                                       i < steps ? (double) v / steps : 0,
                                       PhysicsParams.DEFAULT);
+                if ((i + 1) % (HammerPhysics.STEPS / 2) == 0) {
+                    sample.accept(s);
+                }
             }
         }
     }
@@ -362,33 +372,37 @@ public final class StageClimber {
                     : "turn " + ((Turn) move).yaw);
         }
         Files.write(file, lines);
+        if (!replay(file, terrain, NO_SAMPLE)) {
+            throw new IllegalStateException("Replay missed a turn or the goal: " + file);
+        }
+        System.out.println("Replay passed: " + file);
+    }
+
+    boolean replay(Path file, CollisionWorld terrain, Consumer<PotPhysicsState> sample) throws IOException {
         var s = start.get();
         var ends = turns.iterator();
         var end = ends.next();
         for (String line : Files.readAllLines(file)) {
-            if (line.startsWith("#")) {
+            if (line.isBlank() || line.startsWith("#")) {
                 continue;
             }
             String[] word = line.split(" ", -1);
             goal = new int[]{end.x(), end.y(), end.z()};
             if (word[0].equals("turn")) {
-                if (!staysAtGoal(s, terrain)) {
-                    throw new IllegalStateException("Replay turned away from the leg's end: " + file);
+                if (!ends.hasNext() || Integer.parseInt(word[1]) != end.yaw() || !staysAtGoal(s, terrain)) {
+                    return false;
                 }
-                new Turn(Integer.parseInt(word[1])).play(s, terrain);
+                new Turn(end.yaw()).play(s, terrain);
                 end = ends.next();
             } else {
                 new Stroke(Integer.parseInt(word[0]),
                            Integer.parseInt(word[1]),
                            Integer.parseInt(word[2]),
-                           Integer.parseInt(word[3])).play(s, terrain);
+                           Integer.parseInt(word[3])).play(s, terrain, sample);
             }
         }
         goal = new int[]{end.x(), end.y(), end.z()};
-        if (ends.hasNext() || !staysAtGoal(s, terrain)) {
-            throw new IllegalStateException("Replay missed the goal: " + file);
-        }
-        System.out.println("Replay passed: " + file);
+        return !ends.hasNext() && staysAtGoal(s, terrain);
     }
 
     public static void main(String[] args) throws Exception {
@@ -397,8 +411,11 @@ public final class StageClimber {
         long seed = args.length > 1 ? Long.parseLong(args[1]) : 1;
         int limit = args.length > 2 ? Integer.parseInt(args[2]) : 2_000_000;
         int first = args.length > 3 ? Integer.parseInt(args[3]) : 0;
+        solve(stage, StageTerrain.of(stage), seed, limit, first, root.resolve("build/climb.txt"));
+    }
+
+    static void solve(Stage stage, StageTerrain terrain, long seed, int limit, int first, Path file) throws Exception {
         System.out.printf("Seed %d, up to %d trials a leg and %d s in all%n", seed, limit, SECONDS);
-        var terrain = StageTerrain.of(stage);
         Supplier<PotPhysicsState> start = terrain::start;
         if (first > 0) {
             // As if the pot had come to rest in the middle of that turn's block and turned.
@@ -436,7 +453,6 @@ public final class StageClimber {
                           strokes.stream()
                                  .filter(m -> m.moving > 0)
                                  .count());
-        Path file = root.resolve("build/climb.txt");
         if (!result.reached) {
             Files.deleteIfExists(file);
             throw new IllegalStateException("No route found within the search budget");
