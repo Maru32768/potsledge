@@ -433,8 +433,7 @@ public final class StageClimber {
         solve(stage, StageTerrain.of(stage), seed, limit, first, root.resolve("build/climb.txt"));
     }
 
-    static void solve(Stage stage, StageTerrain terrain, long seed, int limit, int first, Path file) throws Exception {
-        System.out.printf("Seed %d, up to %d trials a leg and %d s in all%n", seed, limit, SECONDS);
+    static StageClimber forStage(Stage stage, StageTerrain terrain, long seed, int first) {
         Supplier<PotPhysicsState> start = terrain::start;
         if (first > 0) {
             // As if the pot had come to rest in the middle of that turn's block and turned.
@@ -443,16 +442,18 @@ public final class StageClimber {
             start = () -> new PotPhysicsState(turn.x() + .5, Stage.GROUND + turn.y(), turn.z() + .5, turn.yaw());
             System.out.printf("From turn %d, at rest at (%d, %d, %d)%n", first, turn.x(), turn.z(), turn.y());
         }
-        var climber = new StageClimber(start,
-                                       stage.turns()
-                                            .subList(first,
-                                                     stage.turns()
-                                                          .size()),
-                                       new int[]{stage.goal()
-                                                      .x(), stage.goal()
-                                                                 .y(), Stage.LANE / 2},
-                                       Stage.GROUND,
-                                       seed);
+        var goal = stage.goal();
+        var turns = stage.turns();
+        return new StageClimber(start,
+                                turns.subList(first, turns.size()),
+                                new int[]{goal.x(), goal.y(), Stage.LANE / 2},
+                                Stage.GROUND,
+                                seed);
+    }
+
+    static void solve(Stage stage, StageTerrain terrain, long seed, int limit, int first, Path file) throws Exception {
+        System.out.printf("Seed %d, up to %d trials a leg and %d s in all%n", seed, limit, SECONDS);
+        var climber = forStage(stage, terrain, seed, first);
         long begin = System.nanoTime();
         var result = climber.search(terrain::again,
                                     min(16,

@@ -206,9 +206,8 @@ tasks.register('verifyProductionServer', net.fabricmc.loom.task.prod.ServerProdu
     }
 }
 
-// The demo course of demo/stage.txt: buildStage writes its datapack and climbStage looks for a way up it.
-// Both start the game's registries, which open logs/latest.log wherever they run, so they run in build/ and
-// take their paths from the project's folder.
+// Minecraft's registries open logs/latest.log in the working directory. Run the three course tasks in build/
+// and resolve their inputs relative to the project.
 tasks.register('buildStage', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.marulabs.potsledge.stage.Stage'
@@ -224,6 +223,15 @@ tasks.register('climbStage', JavaExec) {
     systemProperty 'stage.root', projectDir
     maxHeapSize = '1g'
     args 'demo/stage.txt'
+}
+
+tasks.register('prepareDemoReplay', JavaExec) {
+    dependsOn 'checkDemoEncoders'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.marulabs.potsledge.stage.DemoReplay'
+    workingDir layout.buildDirectory
+    systemProperty 'stage.root', projectDir
+    maxHeapSize = '1g'
 }
 
 tasks.register('physicsMetrics', JavaExec) {
@@ -296,15 +304,6 @@ tasks.register('checkDemoEncoders', Exec) {
             throw new GradleException("FFmpeg needs these encoders for the demo: ${missing.join(', ')}")
         }
     }
-}
-
-tasks.register('prepareDemoReplay', JavaExec) {
-    dependsOn 'checkDemoEncoders'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.marulabs.potsledge.stage.DemoReplay'
-    workingDir layout.buildDirectory
-    systemProperty 'stage.root', projectDir
-    maxHeapSize = '1g'
 }
 
 tasks.register('cleanDemoRunDir', Delete) {

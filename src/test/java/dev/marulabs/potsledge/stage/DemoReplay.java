@@ -17,12 +17,7 @@ public final class DemoReplay {
     }
 
     public static List<State> frames(Stage stage, StageTerrain terrain, Path route) throws IOException {
-        var goal = stage.goal();
-        var climber = new StageClimber(terrain::start,
-                                       stage.turns(),
-                                       new int[]{goal.x(), goal.y(), Stage.LANE / 2},
-                                       Stage.GROUND,
-                                       1);
+        var climber = StageClimber.forStage(stage, terrain, 1, 0);
         var frames = new ArrayList<State>();
         boolean reached = climber.replay(route, terrain, state -> frames.add(new PotDrive(state).pose()));
         return reached ? frames : List.of();
