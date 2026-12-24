@@ -39,6 +39,24 @@ Error Prone runs on both mod and test compilation with `-Werror`. A custom BugCh
 
 `verifyProductionServer` runs the GameTest suite against the remapped production JAR on the production server launcher. `runClientSmoke` creates a temporary flat world and verifies client prediction, the settings and block friction screens, pot finish rendering, and hold-to-dismount.
 
+## Record the demo course
+
+Run `./gradlew demoMedia` with a graphical display and FFmpeg (with `libx264` and `libwebp_anim`) on `PATH`. On Windows with mise, use `mise exec ffmpeg@8.1.2 -- .\gradlew.bat demoMedia`. Leave the 1280×720 client window at its original size. The client creates a fresh Superflat world and closes after recording. It captures the world before drawing menus and the HUD.
+
+The task rebuilds `build/run/demoMedia/` on every run. Copy any recordings you want to keep elsewhere before running it again.
+
+| File | Contents |
+| --- | --- |
+| `climb.mp4` | The full climb, rendered at 40 fps without audio |
+| `climb.webp` | An eight-second loop starting three seconds before the first turn, or the final eight seconds on a course without turns |
+| `finishes.png` | All 23 pots, including the bare pot, shot from the same angle |
+
+Run `./gradlew updateReadmeMedia` to record and replace the two images in `docs/media/` for both READMEs. Only the WebP and PNG belong in Git. Neither recording task runs during `check` or `build`.
+
+After editing [the course](../demo/stage.txt), run the same command. It checks `demo/climb.txt`, `build/climb.txt`, then `build/demo-replay/climb.txt` against the new terrain. If none reaches every turn and the summit at rest, it runs the [course search](#demo-course-demostagetxt) with its usual trial and time limits. If the search fails, the README images stay unchanged.
+
+The recording uses the solver's poses on the static course, rendered by Minecraft with a follow camera. It does not simulate live changes to interactive blocks. The verified input sequence is in `build/demo-replay/climb.txt`. If the old route no longer works, copy this file to `demo/climb.txt` and run `./gradlew :test --tests '*StageReplayTest'` to check the new route through the client driver and server validation before committing it with the course.
+
 ## Architecture overview
 
 Client physics steps every render frame at a fixed `320` Hz (`16` substeps per `50` ms game tick), decoupled from Minecraft's `20` Hz tick loop. The solver models the body (pot plus torso) and the hammer (a point mass biased toward the head along the shaft) as two coupled point masses, resolving force-limited swing and extension motors jointly with terrain contacts in an iterative impulse loop.

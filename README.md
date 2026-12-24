@@ -6,6 +6,10 @@ Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing 
 
 **Pot & Sledge is an unofficial Minecraft mod developed and distributed by Maru32768. It is not an official port of Getting Over It with Bennett Foddy, and it is not approved by or affiliated with Mojang or Microsoft.**
 
+![A rider in a gold pot swings the hammer and turns onto suspended platforms on the demo course.](docs/media/climb.webp)
+
+[Generate the full climb video or refresh the preview](docs/development.md#record-the-demo-course).
+
 ## Requirements and installation
 
 - Minecraft `1.21.1`
@@ -102,6 +106,10 @@ A lever's collision shape moves with its handle angle. If you perch the pot on a
 You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it. In multiplayer, hammer block interactions require support on both the server and the rider's client.
 
 ## Pot finishes
+
+![All 16 dye colors above a row of bare, iron, copper, gold, diamond, emerald, and amethyst pots.](docs/media/finishes.png)
+
+The top two rows show all 16 dye colors. The bottom row shows the bare pot followed by iron, copper, gold, diamond, emerald, and amethyst. Each finished pot has 50 coats.
 
 Craft an **Iron Pot** together with one of the materials below in any arrangement to apply a finish. Each item adds `1` coat, up to `50` coats, deepening the color with every coat.
 

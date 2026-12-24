@@ -6,6 +6,10 @@ Pot & Sledgeは[Getting Over It with Bennett Foddy](https://store.steampowered.c
 
 **Pot & SledgeはMaru32768が開発･配布する非公式のMinecraft Modです。Getting Over It with Bennett Foddyの公式移植ではなく、MojangおよびMicrosoftの承認や提携も受けていません。**
 
+![金色の大壺に乗ってハンマーを振り、デモステージの空中の足場へ向きを変える様子](docs/media/climb.webp)
+
+[登頂までの動画を生成する方法とプレビューの更新手順](docs/development.md#record-the-demo-course)
+
 ## 動作環境と導入方法
 
 - Minecraft `1.21.1`
@@ -102,6 +106,10 @@ Minecraftの｢キー割り当て｣画面で｢ブロック摩擦画面を開�
 柄が壁を貫通していても、壁の向こう側のブロックは操作できません。マルチプレイでは、サーバーと搭乗者のクライアントの両方が対応しているときに動作します。
 
 ## 大壺の仕上げ
+
+![上2段に染料16色、下段に無加工･鉄･銅･金･ダイヤモンド･エメラルド･アメジストの大壺](docs/media/finishes.png)
+
+上2段は染料全16色です。下段は左から無加工、鉄、銅、金、ダイヤモンド、エメラルド、アメジストの順です。無加工の大壺を除き、どれも50回塗り重ねています。
 
 大壺と下の素材を好きな配置で一緒にクラフトすると、表面に色と光沢を付けられます。素材1個につき`1`段階進み、最大`50`段階まで色が濃くなります。
 
