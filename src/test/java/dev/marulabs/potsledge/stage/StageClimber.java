@@ -5,6 +5,7 @@ import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PotDrive;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,6 +35,25 @@ public final class StageClimber {
         }
 
         void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample);
+
+        static @Nullable Move parse(String line) {
+            String[] word = line.split(" ", -1);
+            try {
+                if (word[0].equals("turn")) {
+                    return word.length == 2 ? new Turn(Integer.parseInt(word[1])) : null;
+                }
+                if (word.length != 4) {
+                    return null;
+                }
+                int moving = Integer.parseInt(word[2]), hold = Integer.parseInt(word[3]);
+                if (moving < 0 || hold < 0 || (long) moving + hold > Integer.MAX_VALUE / HammerPhysics.STEPS) {
+                    return null;
+                }
+                return new Stroke(Integer.parseInt(word[0]), Integer.parseInt(word[1]), moving, hold);
+            } catch (NumberFormatException invalid) {
+                return null;
+            }
+        }
     }
 
     // What the client does for a turn key: the plane goes to a yaw about the pot, and a head that the new
@@ -386,20 +406,18 @@ public final class StageClimber {
             if (line.isBlank() || line.startsWith("#")) {
                 continue;
             }
-            String[] word = line.split(" ", -1);
-            goal = new int[]{end.x(), end.y(), end.z()};
-            if (word[0].equals("turn")) {
-                if (!ends.hasNext() || Integer.parseInt(word[1]) != end.yaw() || !staysAtGoal(s, terrain)) {
+            var move = Move.parse(line);
+            if (move == null) {
+                return false;
+            }
+            if (move instanceof Turn turn) {
+                goal = new int[]{end.x(), end.y(), end.z()};
+                if (!ends.hasNext() || turn.yaw() != end.yaw() || !staysAtGoal(s, terrain)) {
                     return false;
                 }
-                new Turn(end.yaw()).play(s, terrain, sample);
                 end = ends.next();
-            } else {
-                new Stroke(Integer.parseInt(word[0]),
-                           Integer.parseInt(word[1]),
-                           Integer.parseInt(word[2]),
-                           Integer.parseInt(word[3])).play(s, terrain, sample);
             }
+            move.play(s, terrain, sample);
         }
         goal = new int[]{end.x(), end.y(), end.z()};
         return !ends.hasNext() && staysAtGoal(s, terrain);

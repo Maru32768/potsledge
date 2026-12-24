@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,7 +34,9 @@ import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +47,7 @@ public final class DemoMedia implements ClientModInitializer {
     private static final Material[][] ROWS = {{RED, ORANGE, YELLOW, LIME, GREEN, CYAN, LIGHT_BLUE, BLUE}, {PINK, MAGENTA, PURPLE, BROWN, WHITE, LIGHT_GRAY, GRAY, BLACK}, {NONE, IRON, COPPER, GOLD, DIAMOND, EMERALD, AMETHYST}};
     private static final int WIDTH = 1280, HEIGHT = 720;
     private final CameraLag lag = new CameraLag();
+    private final Set<ChunkPos> chunks = new HashSet<>();
     private List<State> frames;
     private StageTerrain terrain;
     private CompletableFuture<Void> setup;
@@ -111,6 +115,13 @@ public final class DemoMedia implements ClientModInitializer {
             setup = CompletableFuture.runAsync(() -> build(server), server);
         } else if (setup.isDone() && camera == null) {
             setup.join();
+            // ClientLevel.hasChunk always returns true, even before the chunk arrives.
+            var source = mc.level.getChunkSource();
+            for (var chunk : chunks) {
+                if (!source.hasChunk(chunk.x, chunk.z)) {
+                    return;
+                }
+            }
             camera = new Marker(EntityType.MARKER, mc.level);
             camera.moveTo(0, 64, 39, 180, 18);
             mc.setCameraEntity(camera);
@@ -144,11 +155,21 @@ public final class DemoMedia implements ClientModInitializer {
         rules.getRule(GameRules.RULE_RANDOMTICKING)
              .set(0, server);
         level.setDayTime(4000);
-        terrain.forEachBlock((pos,
-                              block) -> level.setBlock(pos, block, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+        var view = server.getPlayerList()
+                         .getPlayers()
+                         .getFirst()
+                         .getChunkTrackingView();
+        terrain.forEachBlock((pos, block) -> {
+            var chunk = new ChunkPos(pos);
+            if (chunks.add(chunk) && !view.contains(chunk)) {
+                throw new IllegalStateException("Course chunk " + chunk + " is outside the capture player's view");
+            }
+            level.setBlock(pos, block, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        });
         for (int x = -10; x < 10; x++) {
             for (int z = 26; z <= 40; z++) {
                 int top = Math.clamp(90 - z, 58, 61);
+                chunks.add(new ChunkPos(x >> 4, z >> 4));
                 for (int y = 58; y <= top; y++) {
                     var block = y == top ? Blocks.SMOOTH_QUARTZ : Blocks.STRIPPED_SPRUCE_WOOD;
                     level.setBlockAndUpdate(new BlockPos(x, y, z), block.defaultBlockState());

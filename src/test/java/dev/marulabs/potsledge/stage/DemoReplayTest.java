@@ -12,6 +12,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DemoReplayTest {
     @Test
+    void skipsBrokenRecordingsBeforeTryingTheNextCandidate(@TempDir Path root) throws Exception {
+        var demo = Files.createDirectory(root.resolve("demo"));
+        var build = Files.createDirectory(root.resolve("build"));
+        Files.writeString(demo.resolve("stage.txt"), "start 0 0\ngoal 0 0\n");
+        Files.writeString(build.resolve("climb.txt"), "0 0 0 20\n");
+        for (var broken : List.of("0 0", "0 0 0 bad", "0 0 -1 20", "0 0 0 10 extra", "turn")) {
+            Files.writeString(demo.resolve("climb.txt"), broken);
+            DemoReplay.prepare(root);
+            assertEquals("0 0 0 20\n", Files.readString(build.resolve("demo-replay/climb.txt")));
+        }
+    }
+
+    @Test
     void replacesAStaleRouteOnlyInTheCaptureDirectory(@TempDir Path root) throws Exception {
         var demo = Files.createDirectory(root.resolve("demo"));
         var stage = List.of("S minecraft:stone", "@ 2 0", "|SSSSSSSSSS|", "|SSSSSSSSSS|", "start 0 0", "goal 3 2");

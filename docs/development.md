@@ -53,7 +53,7 @@ The task rebuilds `build/run/demoMedia/` on every run. Copy any recordings you w
 
 Run `./gradlew updateReadmeMedia` to record and replace the two images in `docs/media/` for both READMEs. Only the WebP and PNG belong in Git. Neither recording task runs during `check` or `build`.
 
-After editing [the course](../demo/stage.txt), run the same command. It checks `demo/climb.txt`, `build/climb.txt`, then `build/demo-replay/climb.txt` against the new terrain. If none reaches every turn and the summit at rest, it runs the [course search](#demo-course-demostagetxt) with its usual trial and time limits. If the search fails, the README images stay unchanged.
+After editing [the course](../demo/stage.txt), run the same command. It checks `demo/climb.txt`, `build/climb.txt`, then `build/demo-replay/climb.txt` against the new terrain. It skips malformed routes. If none reaches every turn and the summit at rest, it runs the [course search](#demo-course-demostagetxt) with its usual trial and time limits. The client waits for the course chunks and rejects a course outside the player's eight-chunk view distance. If the search or recording fails, the README images stay unchanged.
 
 The recording uses the solver's poses on the static course, rendered by Minecraft with a follow camera. It does not simulate live changes to interactive blocks. The verified input sequence is in `build/demo-replay/climb.txt`. If the old route no longer works, copy this file to `demo/climb.txt` and run `./gradlew :test --tests '*StageReplayTest'` to check the new route through the client driver and server validation before committing it with the course.
 
