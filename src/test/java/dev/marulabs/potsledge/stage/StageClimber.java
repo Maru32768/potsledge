@@ -399,18 +399,30 @@ public final class StageClimber {
         System.out.println("Replay passed: " + file);
     }
 
-    boolean replay(Path file, CollisionWorld terrain, Consumer<PotPhysicsState> sample) throws IOException {
-        var s = start.get();
-        var ends = turns.iterator();
-        var end = ends.next();
+    static @Nullable List<Move> loadRoute(Path file) throws IOException {
+        var moves = new ArrayList<Move>();
         for (String line : Files.readAllLines(file)) {
             if (line.isBlank() || line.startsWith("#")) {
                 continue;
             }
             var move = Move.parse(line);
             if (move == null) {
-                return false;
+                return null;
             }
+            moves.add(move);
+        }
+        return moves;
+    }
+
+    boolean replay(Path file, CollisionWorld terrain, Consumer<PotPhysicsState> sample) throws IOException {
+        var moves = loadRoute(file);
+        if (moves == null) {
+            return false;
+        }
+        var s = start.get();
+        var ends = turns.iterator();
+        var end = ends.next();
+        for (var move : moves) {
             if (move instanceof Turn turn) {
                 goal = new int[]{end.x(), end.y(), end.z()};
                 if (!ends.hasNext() || turn.yaw() != end.yaw() || !staysAtGoal(s, terrain)) {
