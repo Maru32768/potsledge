@@ -54,6 +54,7 @@ Target behaviors and measurements in this document are verified against `Accepta
 - Wall, floor, and ceiling buttons contribute their vanilla selection box to pot and hammer collision (`2/16` block thick unpressed, `1/16` block while pressed). An empty or ridden pot resting on a floor button moves vertically with the button as it depresses and pops back up. Normal players walk through buttons as in vanilla.
 - Hammer head friction is strong enough that pressing the head against a wall or floor holds without slipping, enabling dead-hangs and ledge hooks. Both pot-bottom friction and head friction scale proportionally with the contacted box's `friction`. Pot-bottom friction equals `friction * potGrip`, tuned independently from the head multipliers (`headGrip` and `headSlip`). On ice, both the head and the pot slide.
 - Striking a face while moving tangentially along it reduces head friction. Tangential speeds up to the box's `gripSpeed` use `headGrip`; speeds at or above `2 * gripSpeed` use `headSlip`; speeds in between interpolate linearly. Across flush coplanar adjacent boxes, effective friction is evaluated per box before taking the maximum.
+- A sliding head can move farther than its width in one substep. A chain of flush tiles extending the contact face keeps it loaded even when the head clears every tile it touched at the start. A gap or a step ends the chain.
 - Hammer head impacts have zero restitution (no bounce).
 
 ## Body and hammer motion

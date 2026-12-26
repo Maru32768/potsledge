@@ -3,7 +3,9 @@ package dev.marulabs.potsledge.physics;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
@@ -239,7 +241,7 @@ final class Solver {
                 }
                 int mass = massOf(slot);
                 double along = (NORMAL_X[dirOf(slot)] != 0 ? vy[mass] : vx[mass]) * dt;
-                passing[slot] = along > clearAhead[slot] || -along > clearBack[slot];
+                passing[slot] = passesEdge(slot, along);
                 released |= passing[slot];
             }
             if (released) {
@@ -444,6 +446,49 @@ final class Solver {
             vx[BODY] *= HammerPhysics.MAX_POT_SPEED / speed;
             vy[BODY] *= HammerPhysics.MAX_POT_SPEED / speed;
         }
+    }
+
+    private boolean passesEdge(int slot, double along) {
+        double covered = along > 0 ? clearAhead[slot] : clearBack[slot];
+        double distance = abs(along);
+        if (distance <= covered) {
+            return false;
+        }
+        // Only the head can travel its full width in one substep. It can leave the last box it touched
+        // at the start and still be sliding along the same face on adjoining tiles.
+        if (massOf(slot) != HAMMER || covered < 2 * HEAD - TOUCH) {
+            return true;
+        }
+        int dir = dirOf(slot);
+        boolean wall = NORMAL_X[dir] != 0;
+        int normal = wall ? NORMAL_X[dir] : NORMAL_Y[dir];
+        double face = (wall ? px[HAMMER] : py[HAMMER]) - normal * (HEAD + gap[slot]);
+        double centre = wall ? py[HAMMER] : px[HAMMER];
+        record Span(double start, double end) {
+        }
+        var spans = new ArrayList<Span>();
+        for (var box : terrain) {
+            double surface = wall ? (dir == LEFT ? box.right() : box.left())
+                    : (dir == FLOOR ? box.top() : box.bottom());
+            if (abs(surface - face) > TOUCH) {
+                continue;
+            }
+            double low = wall ? box.bottom() : box.left();
+            double high = wall ? box.top() : box.right();
+            double start = HEAD + (along > 0 ? low - centre : centre - high);
+            double end = HEAD + (along > 0 ? high - centre : centre - low);
+            if (end > covered && start < distance) {
+                spans.add(new Span(start, end));
+            }
+        }
+        spans.sort(Comparator.comparingDouble(Span::start));
+        for (var span : spans) {
+            if (span.start() > covered + TOUCH) {
+                break;
+            }
+            covered = max(covered, span.end());
+        }
+        return distance > covered;
     }
 
     private double outsideTravel() {

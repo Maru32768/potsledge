@@ -44,7 +44,7 @@ While you ride a pot, standard walking, jumping, attacking, using items, droppin
 
 ## Terrain friction and surfaces
 
-When you push sideways against a wall while grounded, how far the pot slides depends on your push force and the friction under the pot, regardless of what the wall is made of. On stone ground, a gentle push holds firm while a strong push slides you away from the wall. On ice, even a light push slides the pot. When you move the hammer up or down along a wall, the wall's own friction determines grip: the head bites into stone, while ice, packed ice, and blue ice let it slip.
+When you push sideways against a wall while grounded, how far the pot slides depends on your push force and the friction under the pot, regardless of what the wall is made of. On stone ground, a gentle push holds firm while a strong push slides you away from the wall. On ice, even a light push slides the pot. When you move the hammer up or down along a wall, the wall's own friction determines grip: the head bites into stone, while ice, packed ice, and blue ice let it slip. The head stays in contact as it slides quickly across flush block seams. It can slip off at a gap or a step.
 
 To customize individual blocks, click **Block Friction** in **Pot & Sledge Settings** (or press its bound key). You can search and filter every vanilla and modded block with icons, then adjust its `friction` coefficient and `gripSpeed` threshold. Changes take effect immediately and save under `blockSurfaces` in the world's configuration file.
 

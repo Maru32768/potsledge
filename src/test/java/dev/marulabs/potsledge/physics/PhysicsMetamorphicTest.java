@@ -4,6 +4,7 @@ import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.IntRange;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
@@ -16,6 +17,55 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsMetamorphicTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
+
+    private static Box face(boolean wall, double low, double high, double plane, int side) {
+        double bottom = side > 0 ? plane : plane - 1;
+        return wall ? new Box(bottom, low, bottom + 1, high, P.stoneFriction(), P.gripSpeed(), 11)
+                : new Box(low, bottom, high, bottom + 1, P.stoneFriction(), P.gripSpeed(), 11);
+    }
+
+    @Test
+    void fastSlidesOverFlushSeamsKeepTheSameContactInEitherOrder() {
+        for (boolean wall : new boolean[]{false, true}) {
+            for (int side : new int[]{1, -1}) {
+                for (int direction : new int[]{1, -1}) {
+                    checkFastSlide(wall, side, direction);
+                }
+            }
+        }
+    }
+
+    private static void checkFastSlide(boolean wall, int side, int direction) {
+        var start = new PotPhysicsState(0, 0, 0, 0);
+        start.setHeadOffset(1.85, 0);
+        start.aim(1.85, 0);
+        start.vu = wall ? side * 5 : direction * 100;
+        start.vv = wall ? direction * 100 : side * 5;
+        double centre = wall ? start.headV() : start.headU();
+        double plane = (wall ? start.headU() : start.headV()) + side * HEAD;
+        double low = centre - 1, high = centre + 1;
+        var reference = start.copy();
+        var hit = HammerPhysics.substep(reference, List.of(face(wall, low, high, plane, side)), 0, 0, P);
+        assertTrue(hit.speed() >= 4 && hit.scrape() > 90, hit.toString());
+
+        // The trailing edge clears two joints in one substep. Neither new tile touches the head at the start.
+        double cut = centre + direction * (HEAD + .01);
+        double joint = cut + direction * .01;
+        var initial = direction > 0 ? face(wall, low, cut, plane, side) : face(wall, cut, high, plane, side);
+        var bridge = face(wall, Math.min(cut, joint), Math.max(cut, joint), plane, side);
+        var last = direction > 0 ? face(wall, joint, high, plane, side) : face(wall, low, joint, plane, side);
+        var tiles = List.of(initial, bridge, last);
+        for (var order : List.of(tiles, tiles.reversed())) {
+            var tiled = start.copy();
+            assertEquals(hit, HammerPhysics.substep(tiled, order, 0, 0, P), order.toString());
+            assertStatesClose(reference, tiled, 1e-9, order.toString());
+        }
+        var inset = face(wall, Math.min(cut, joint), Math.max(cut, joint), plane + side * .05, side);
+        for (var split : List.of(List.of(initial, last), List.of(initial, inset, last))) {
+            var released = HammerPhysics.substep(start.copy(), split, 0, 0, P);
+            assertEquals(0, released.scrape(), split.toString());
+        }
+    }
 
     private static List<Box> unitTiles(Box box) {
         var tiles = new ArrayList<Box>();
