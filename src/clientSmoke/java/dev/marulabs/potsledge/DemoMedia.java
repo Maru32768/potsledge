@@ -18,14 +18,12 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
@@ -35,7 +33,6 @@ import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -78,10 +75,9 @@ public final class DemoMedia implements ClientModInitializer {
     }
 
     private final CameraLag lag = new CameraLag();
-    private final Set<ChunkPos> chunks = new HashSet<>();
     private List<State> frames;
     private StageTerrain terrain;
-    private CompletableFuture<Void> setup;
+    private CompletableFuture<Set<ChunkPos>> setup;
     private boolean creatingWorld;
     private Marker camera;
     private PotEntity pot;
@@ -143,9 +139,9 @@ public final class DemoMedia implements ClientModInitializer {
             return;
         }
         if (setup == null) {
-            setup = CompletableFuture.runAsync(() -> build(server), server);
+            setup = CompletableFuture.supplyAsync(() -> build(server), server);
         } else if (setup.isDone() && camera == null) {
-            setup.join();
+            var chunks = setup.join();
             // ClientLevel.hasChunk always returns true, even before the chunk arrives.
             var source = mc.level.getChunkSource();
             for (var chunk : chunks) {
@@ -189,7 +185,12 @@ public final class DemoMedia implements ClientModInitializer {
         return material == Material.NONE ? PotFinish.BARE : new PotFinish(material, PotFinish.MAX_COATS);
     }
 
-    private void build(MinecraftServer server) {
+    private Set<ChunkPos> build(MinecraftServer server) {
+        var view = server.getPlayerList()
+                         .getPlayers()
+                         .getFirst()
+                         .getChunkTrackingView();
+        var chunks = DemoReplay.captureChunks(terrain, frames, view);
         var level = server.overworld();
         var rules = level.getGameRules();
         rules.getRule(GameRules.RULE_DAYLIGHT)
@@ -201,27 +202,10 @@ public final class DemoMedia implements ClientModInitializer {
         rules.getRule(GameRules.RULE_RANDOMTICKING)
              .set(0, server);
         level.setDayTime(4000);
-        var view = server.getPlayerList()
-                         .getPlayers()
-                         .getFirst()
-                         .getChunkTrackingView();
-        terrain.forEachBlock((pos, block) -> {
-            var chunk = new ChunkPos(pos);
-            if (chunks.add(chunk) && !view.contains(chunk)) {
-                throw new IllegalStateException("Course chunk " + chunk + " is outside the capture player's view");
-            }
-            level.setBlock(pos, block, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        });
-        for (int x = -10; x < 10; x++) {
-            for (int z = 26; z <= 40; z++) {
-                int top = Math.clamp(90 - z, 58, 61);
-                chunks.add(new ChunkPos(x >> 4, z >> 4));
-                for (int y = 58; y <= top; y++) {
-                    var block = y == top ? Blocks.SMOOTH_QUARTZ : Blocks.STRIPPED_SPRUCE_WOOD;
-                    level.setBlockAndUpdate(new BlockPos(x, y, z), block.defaultBlockState());
-                }
-            }
-        }
+        terrain.forEachBlock((pos,
+                              block) -> level.setBlock(pos, block, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+        DemoReplay.forEachDisplayBlock(level::setBlockAndUpdate);
+        return chunks;
     }
 
     private void capture(Minecraft mc) throws IOException {

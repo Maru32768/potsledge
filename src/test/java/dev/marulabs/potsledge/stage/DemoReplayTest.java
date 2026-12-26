@@ -1,5 +1,7 @@
 package dev.marulabs.potsledge.stage;
 
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -78,6 +80,32 @@ class DemoReplayTest {
                               .isEmpty());
         assertEquals("0 0 0 20\n", Files.readString(saved));
         assertFalse(Files.exists(root.resolve("build/climb.txt")));
+    }
+
+    @Test
+    void captureRequiresTrackedChunksForImplicitGroundSceneryAndTheDisplay(@TempDir Path dir) throws IOException {
+        var route = Files.writeString(dir.resolve("climb.txt"), "0 0 0 20\n");
+        var near = Stage.parse(List.of("start -1 0", "goal -1 0"));
+        var terrain = StageTerrain.of(near);
+        var frames = DemoReplay.frames(near, terrain, route);
+        var origin = new ChunkPos(0, 0);
+        var view = ChunkTrackingView.of(origin, 8);
+        var chunks = DemoReplay.captureChunks(terrain, frames, view);
+        assertTrue(chunks.contains(new ChunkPos(-1, 0)));
+        assertTrue(chunks.contains(new ChunkPos(-1, 1)));
+        assertTrue(chunks.contains(new ChunkPos(0, 2)));
+
+        var remote = Stage.parse(List.of("start 1024 0", "goal 1024 0"));
+        var flat = StageTerrain.of(remote);
+        var far = DemoReplay.frames(remote, flat, route);
+        assertEquals(40, far.size());
+        assertThrows(IllegalStateException.class, () -> DemoReplay.captureChunks(flat, far, view));
+        var remoteView = ChunkTrackingView.of(new ChunkPos(64, 0), 8);
+        assertThrows(IllegalStateException.class, () -> DemoReplay.captureChunks(flat, far, remoteView));
+
+        var scenery = Stage.parse(List.of("S minecraft:stone", "@ -1024 0", "|S|", "start -1 0", "goal -1 0"));
+        var distantBlock = StageTerrain.of(scenery);
+        assertThrows(IllegalStateException.class, () -> DemoReplay.captureChunks(distantBlock, frames, view));
     }
 
     @Test
