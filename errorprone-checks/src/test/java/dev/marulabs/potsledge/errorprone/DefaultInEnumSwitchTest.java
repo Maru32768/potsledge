@@ -84,6 +84,46 @@ class DefaultInEnumSwitchTest {
     }
 
     @Test
+    void unconditionalPatternsCanAlsoCatchFutureConstants() {
+        helper.addSourceLines("Test.java",
+                              "enum Kind { A, B }",
+                              "class Test {",
+                              "  void statement(Kind kind) {",
+                              "    switch (kind) {",
+                              "      case A -> {}",
+                              "      // BUG: Diagnostic contains: DefaultInEnumSwitch",
+                              "      case Kind rest -> {}",
+                              "    }",
+                              "  }",
+                              "  int expression(Kind kind) {",
+                              "    return switch (kind) {",
+                              "      case A -> 1;",
+                              "      // BUG: Diagnostic contains: DefaultInEnumSwitch",
+                              "      case Object rest when true -> 2;",
+                              "    };",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
+    void guardedPatternsAndNullStillRequireEveryConstant() {
+        helper.addSourceLines("Test.java",
+                              "enum Kind { A, B }",
+                              "class Test {",
+                              "  int expression(Kind kind, boolean enabled) {",
+                              "    return switch (kind) {",
+                              "      case null -> -1;",
+                              "      case Kind value when enabled -> 0;",
+                              "      case A -> 1;",
+                              "      case B -> 2;",
+                              "    };",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
     void exhaustiveEnumAndNonEnumExpressionsPass() {
         helper.addSourceLines("Test.java",
                               "class Test {",
