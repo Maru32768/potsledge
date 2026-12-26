@@ -605,6 +605,115 @@ class HammerPhysicsTest {
 
     // The shoulder moves as the pot leans, and the shaft's travel must hold however far the head has to follow.
     @Test
+    void swingFadesNearTheShoulderAndPassesUnderItWhenTheTwoArcsAreTied() {
+        var p = P.with("swingSpeed", 180)
+                 .with("swingForce", 3000)
+                 .with("extendForce", 0);
+        for (double side : new double[]{-1, 1}) {
+            var state = new PotPhysicsState(0, 0, 0, 0);
+            state.setHeadOffset(side, 0);
+            for (double[] sample : new double[][]{{.1, 0}, {.175, .15625}, {.25, .5}, {.325, .84375}, {.4, 1}}) {
+                state.aim(0, sample[0]);
+                assertEquals(Math.PI * sample[1], verticalSwing(state, p), 1e-9);
+            }
+            state.aim(-side, .001);
+            assertEquals(-Math.PI, verticalSwing(state, p), 1e-9);
+            state.aim(-side, .2);
+            assertEquals(Math.PI, verticalSwing(state, p), 1e-9);
+        }
+    }
+
+    private static double verticalSwing(PotPhysicsState state, PhysicsParams p) {
+        var solver = HammerPhysics.solveSubstep(state, List.of(), 0, 0, p);
+        return solver.vy[Solver.HAMMER] - solver.vy[Solver.BODY];
+    }
+
+    @Test
+    void touchingTheNewPlaneOnAnyFaceDoesNotRelocateOrStopTheHead() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.tilt = .2;
+        s.setHeadOffset(-1.3, .4);
+        s.omega = 2;
+        s.extensionSpeed = -3;
+        double x = s.headU(), y = s.headV();
+        var touching = List.of(box(x + HEAD, y - 1, x + 1, y + 1, 1),
+                               box(x - 1, y - 1, x - HEAD, y + 1, 1),
+                               box(x - 1, y + HEAD, x + 1, y + 1, 1),
+                               box(x - 1, y - 1, x + 1, y - HEAD, 1));
+        for (var face : touching) {
+            var turned = s.copy();
+            HammerPhysics.fitToPlane(turned, ignored -> List.of(face));
+            assertEquals(x, turned.headU());
+            assertEquals(y, turned.headV());
+            assertEquals(2, turned.omega);
+            assertEquals(-3, turned.extensionSpeed);
+        }
+    }
+
+    @Test
+    void onlyTheNecessarySidewaysHeadShiftCanBlockALean() {
+        for (double side : new double[]{-1, 1}) {
+            for (double length : new double[]{MIN, 1.5, MAX}) {
+                var start = new PotPhysicsState(0, 0, 0, 0);
+                start.angle = .4;
+                start.length = length;
+                start.omega = 2.5;
+                start.extensionSpeed = -.7;
+                start.vu = 2;
+                start.vv = -3;
+                start.tiltSpeed = side * (length == MAX ? -12 : 12);
+                if (side < 0) {
+                    start.angle = Math.PI - start.angle;
+                }
+                double direction = Math.signum(start.tiltSpeed);
+                double face = start.headU() + direction * HEAD;
+                double left = direction > 0 ? face : face - .01;
+                var wall = box(left, 0, left + .01, 4, 1);
+                var above = box(left, start.headV() + HEAD, left + .01, 4, 1);
+                double back = start.headU() - direction * HEAD;
+                double behind = direction > 0 ? back - .01 : back;
+                var trailing = box(behind, 0, behind + .01, 4, 1);
+                boolean needsShift = length == MIN || length == MAX;
+                var clear = start.copy();
+                HammerPhysics.lean(clear, 0, List.of(above, trailing), P, STEP_DT);
+                assertTrue(clear.tilt * direction > .01);
+                assertEquals(start.headU() + (needsShift ? clear.shoulderU() : 0), clear.headU(), 1e-9);
+                assertEquals(start.headV(), clear.headV(), 1e-9);
+                assertEquals(headVu(start), headVu(clear), 1e-9);
+                assertEquals(headVv(start), headVv(clear), 1e-9);
+
+                var pressed = start.copy();
+                HammerPhysics.lean(pressed, 0, List.of(wall), P, STEP_DT);
+                assertEquals(needsShift ? 0 : clear.tilt, pressed.tilt, 1e-9);
+                assertEquals(needsShift ? 0 : clear.tiltSpeed, pressed.tiltSpeed, 1e-9);
+                assertEquals(start.headU(), pressed.headU(), 1e-9);
+                assertEquals(start.headV(), pressed.headV(), 1e-9);
+            }
+        }
+    }
+
+    @Test
+    void pinningAccountsForBothPotTravelAndShoulderMotionBeforeCursorReturn() {
+        var p = P.with("cursorPin", .25)
+                 .with("cursorPinMoving", .75)
+                 .with("cursorReturn", 0);
+        for (double speed : new double[]{0, 400, 3000}) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.setHeadOffset(1.5, 0);
+            s.vu = 4;
+            s.vv = -3;
+            s.tiltSpeed = 6;
+            s.mouseSpeed = speed;
+            s.aim(1.5, 0);
+            HammerPhysics.substep(s, List.of(), 0, 0, p);
+            double pin = .25 + .5 * Math.min(1, s.mouseSpeed / 1000);
+            assertTrue(s.shoulderU() > .01 && s.u > .005);
+            assertEquals(1.5 - pin * (s.u + s.shoulderU()), s.targetU, 1e-9);
+            assertEquals(-pin * s.v, s.targetV, 1e-9);
+        }
+    }
+
+    @Test
     void leaningKeepsTheShaftWithinItsTravel() {
         var ledge = List.of(box(-10, -1, 0, 0, P.stoneFriction()));
         for (double[] head : new double[][]{{MAX, 0}, {-MAX, 0}, {MIN, 0}, {-MIN, 0}, {0, MAX}, {0, -MIN}}) {
