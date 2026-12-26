@@ -26,6 +26,8 @@ final class Solver {
     // A heavy body hanging from the head converges by only a few percent per pass, and a solve that stops
     // short of the answer can add energy, so the cap is generous.
     private static final int MAX_PASSES = 1000;
+    private static final int MAX_OUTER_LOOPS = 25;
+    private static final int MAX_TOTAL_PASSES = 10_000;
     private static final int MAX_FRICTION_PASSES = 12;
     // Cap inner passes spent bracketing friction so slow-converging hanging poses cannot stall a frame.
     private static final int MAX_BRACKET_PASSES = 1200;
@@ -150,6 +152,8 @@ final class Solver {
         totalPasses = 0;
         outerLoops = 0;
         while (true) {
+            // A change of motor response or a released face can restart bracketing within the same substep.
+            boolean lastSolve = remainingSolves() == 1;
             outerLoops++;
             int passes = 0;
             for (; passes < MAX_PASSES; passes++) {
@@ -159,7 +163,7 @@ final class Solver {
                         + pair(3, cos, sin, longest, NEGATIVE_INFINITY, 0, 1);
                 for (int slot = 0; slot < 8; slot++) {
                     if (gap[slot] < POSITIVE_INFINITY) {
-                        moved += contact(slot);
+                        moved += contact(slot, lastSolve);
                     }
                 }
                 if (moved < SETTLED) {
@@ -168,9 +172,12 @@ final class Solver {
                 }
             }
             totalPasses += passes;
+            if (lastSolve) {
+                break;
+            }
             if (withFriction) {
                 boolean canBracket = !fellBack && frictionPasses < MAX_FRICTION_PASSES
-                        && bracketPasses + passes <= MAX_BRACKET_PASSES;
+                        && bracketPasses + passes <= MAX_BRACKET_PASSES && remainingSolves() > 2;
                 if (narrowFriction(canBracket, fellBack)) {
                     if (canBracket) {
                         bracketPasses += passes;
@@ -355,6 +362,10 @@ final class Solver {
                             (float) min(160, pot));
     }
 
+    private int remainingSolves() {
+        return min(MAX_OUTER_LOOPS - outerLoops, (MAX_TOTAL_PASSES - totalPasses) / MAX_PASSES);
+    }
+
     double frictionCap(int slot) {
         return passing[slot] ? 0 : friction[slot] * normalImpulse[slot];
     }
@@ -530,7 +541,7 @@ final class Solver {
 
     // Lets the mass close the gap by the end of the substep but not pass it, then applies friction up to
     // the slot's grip.
-    private double contact(int slot) {
+    private double contact(int slot, boolean lastSolve) {
         int mass = massOf(slot), nx = NORMAL_X[dirOf(slot)], ny = NORMAL_Y[dirOf(slot)];
         double own = inverse[mass][mass];
         double closing = vx[mass] * nx + vy[mass] * ny;
@@ -542,6 +553,11 @@ final class Solver {
             vy[point] += normal * inverse[mass][point] * ny;
         }
         double sliding = vy[mass] * nx - vx[mass] * ny;
+        // With no retries left, the grip may only decrease. Following increases in the normal load
+        // here would let coupled wall and floor friction feed on each other.
+        if (lastSolve) {
+            grip[slot] = min(grip[slot], frictionCap(slot));
+        }
         double limit = passing[slot] ? 0 : grip[slot];
         sum = clamp(tangentImpulse[slot] - sliding / own, -limit, limit);
         double tangent = sum - tangentImpulse[slot];

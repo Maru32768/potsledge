@@ -29,7 +29,8 @@ class SolverTest {
         for (int slot = 0; slot < 8; slot++) {
             double normal = solver.normalImpulse[slot];
             double tangent = Math.abs(solver.tangentImpulse[slot]);
-            double limit = solver.frictionCap(slot);
+            assertTrue(Double.isFinite(normal) && normal >= 0, context + " invalid normal at slot " + slot);
+            double limit = solver.passing[slot] ? 0 : solver.friction[slot] * normal;
             if (normal <= 1e-10) {
                 assertTrue(tangent <= 1e-8,
                            context + " slot " + slot + " kept tangent " + tangent + " with normal " + normal);
@@ -163,6 +164,54 @@ class SolverTest {
             }
             assertTrue(max - min < .08,
                        "landing coast diverged across gap phases: " + java.util.Arrays.toString(coasted));
+        }
+    }
+
+    @Test
+    void slowConvergenceOnALedgeBoundsInnerPassesWithoutDroppingGrip() {
+        var params = AcceptanceTest.MEASURED;
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1.4, .2);
+        s.aim(1.2, .2);
+        double top = s.headV() - HEAD;
+        var ledge = new Box(1.2, top - 1, 1.6, top, params.stoneFriction(), params.gripSpeed(), 1);
+        var solver = HammerPhysics.substepWithSolver(s, List.of(ledge), 0, 0, params);
+        assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 3000, "totalPasses=" + solver.totalPasses);
+        assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 8, "outerLoops=" + solver.outerLoops);
+        int floor = Solver.slot(Solver.HAMMER, Solver.FLOOR);
+        assertTrue(solver.normalImpulse[floor] > .25);
+        assertTrue(Math.abs(solver.tangentImpulse[floor]) > 1);
+        assertFrictionWithinCoulombCone(solver, "slow ledge pull");
+    }
+
+    @Test
+    void landingMidBraceKeepsTheSamePassBudgetEvenWhenTheHeadSlidesOff() {
+        for (boolean slidesOff : new boolean[]{false, true}) {
+            var s = new PotPhysicsState(0, .0027, 0, 0);
+            s.angle = Math.toRadians(-148);
+            s.length = MIN;
+            s.vu = .75;
+            s.vv = -.7;
+            s.omega = -1.6;
+            s.aim(0, 2);
+            double left = s.headU() - HEAD;
+            double top = slidesOff ? s.headV() - HEAD + .0002 : 5;
+            var floor = new Box(-4, -1, 4, 0, 2, P.gripSpeed(), 1);
+            var wall = new Box(left - 1, 0, left, top, 2, P.gripSpeed(), 2);
+            var solver = HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P);
+            assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, "outerLoops=" + solver.outerLoops);
+            assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000, "totalPasses=" + solver.totalPasses);
+            int base = Solver.slot(Solver.BODY, Solver.FLOOR);
+            int brace = Solver.slot(Solver.HAMMER, Solver.LEFT);
+            assertTrue(solver.normalImpulse[base] > .1);
+            assertEquals(slidesOff, solver.passing[brace]);
+            if (slidesOff) {
+                assertEquals(0, solver.tangentImpulse[brace], 1e-8);
+                assertTrue(Math.abs(solver.tangentImpulse[base]) > 1);
+            } else {
+                assertTrue(Math.abs(solver.tangentImpulse[brace]) > .5);
+            }
+            assertFrictionWithinCoulombCone(solver, "mid-brace landing, wall top=" + top);
         }
     }
 
