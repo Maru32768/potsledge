@@ -92,7 +92,7 @@ public final class HammerPhysics {
         state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
                             solver.py[Solver.HAMMER] - state.v - SHOULDER);
         // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
-        if (abs(state.length - clamp(state.length, MIN, MAX)) < 1e-9) {
+        if (abs(state.length - clamp(state.length, MIN, MAX)) < max(1e-9, solver.travelTolerance())) {
             state.length = clamp(state.length, MIN, MAX);
         }
         double relU = solver.vx[Solver.HAMMER] - state.vu, relV = solver.vy[Solver.HAMMER] - state.vv;

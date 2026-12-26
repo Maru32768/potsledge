@@ -221,6 +221,33 @@ class PhysicsMetamorphicTest {
         }
     }
 
+    @Test
+    void reachingEitherExtensionLimitFarFromTheOriginDoesNotStopFreeFlight() {
+        for (double sign : new double[]{-1, 1}) {
+            for (double limit : new double[]{MIN, MAX}) {
+                var start = new PotPhysicsState(0, 0, 0, 0);
+                start.vu = 5;
+                start.setHeadOffset(sign * (limit == MAX ? MAX - .0001 : MIN + .0001), 0);
+                start.aim(sign * (limit == MAX ? 2.65 : .6), 0);
+                var reference = start.copy();
+                HammerPhysics.substep(reference, List.of(), 0, 0, P);
+                assertEquals(limit, reference.length, 1e-10);
+                assertTrue(reference.vu > 4);
+                for (int offset : new int[]{-30_000_000, -40_000, 40_000, 30_000_000}) {
+                    var shifted = start.copy();
+                    shifted.u = offset;
+                    HammerPhysics.substep(shifted, List.of(), 0, 0, P);
+                    assertEquals(reference.u, shifted.u - offset, 1e-7, "u at " + offset);
+                    assertEquals(reference.v, shifted.v, 1e-7, "v at " + offset);
+                    assertEquals(reference.vu, shifted.vu, 1e-7, "vu at " + offset);
+                    assertEquals(reference.vv, shifted.vv, 1e-7, "vv at " + offset);
+                    assertTrue(shifted.length >= MIN && shifted.length <= MAX, "length=" + shifted.length);
+                    assertEquals(limit, shifted.length, 1e-8);
+                }
+            }
+        }
+    }
+
     @Property(tries = 30)
     void largeCoordinateTranslationPreservesRelativeMotion(@ForAll long seed,
                                                            @ForAll @IntRange(min = -1_000_000, max = 1_000_000) int offset) {

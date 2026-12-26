@@ -30,7 +30,7 @@ Target behaviors and measurements in this document are verified against `Accepta
 - The shoulder sits `SHOULDER` (`1.06`) blocks above the pot base and acts as the hammer pivot. When the pot leans by `tilt`, the shoulder shifts horizontally by `shoulderU()` (`SHOULDER * sin(tilt)`) while keeping the same height.
 - `tilt` is the pot's lean angle in radians (positive leans toward `+u`), and `tiltSpeed` is its angular rate. `|tilt|` never exceeds `MAX_TILT` (`0.9`). `overhang` and `load` record how the pot base was supported on the previous substep and are not synchronized over the network.
 - `angle` is the hammer shaft direction measured from the shifted shoulder (`0` along `+u`, counter-clockwise positive, normalized to `(-pi, pi]`).
-- `length` is the distance from the shoulder to the center of the hammer head, bounded to `[MIN, MAX]` (`0.89` to `2.37`).
+- `length` is the distance from the shoulder to the center of the hammer head, bounded to `[MIN, MAX]` (`0.89` to `2.37`). At either limit, the solver allows for rounding at both endpoints before it treats an increase in length error as a blocked move. This keeps free motion independent of the distance travelled along the plane.
 - `omega` is the hammer's angular velocity and `extensionSpeed` is its radial extension rate.
 - `angle`, `length`, `targetU`, and `targetV` are all measured relative to the lean-shifted shoulder.
 - `targetU` and `targetV` are the cursor coordinates relative to the shoulder. `aim` clamps the cursor inside a circle of radius `CONTROL` (`2.8`) centered `CONTROL_CENTER_V` (`0.28`) below the shoulder.

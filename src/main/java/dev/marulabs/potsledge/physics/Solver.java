@@ -330,8 +330,9 @@ final class Solver {
             }
         }
         double bodyWas = py[BODY], headWas = py[HAMMER];
-        keepWithinTravel();
-        if (outsideTravel() > startOutside + 1e-12) {
+        double tolerance = travelTolerance();
+        keepWithinTravel(tolerance);
+        if (outsideTravel() > startOutside + tolerance) {
             // Terrain left no way to bring the shaft back to its length, so the substep did not happen:
             // the pose it started from fits both the travel and the terrain.
             System.arraycopy(startX, 0, px, 0, 2);
@@ -489,6 +490,13 @@ final class Solver {
             covered = max(covered, span.end());
         }
         return distance > covered;
+    }
+
+    // Each end of the shaft rounds independently at the precision of its world coordinates.
+    double travelTolerance() {
+        double x = max(abs(px[BODY]), abs(px[HAMMER]));
+        double y = max(abs(py[BODY]), abs(py[HAMMER]));
+        return max(1e-12, 2 * ulp(max(x, y)));
     }
 
     private double outsideTravel() {
@@ -652,14 +660,14 @@ final class Solver {
 
     // Straight-line motion carries a swinging head off its arc, and a sweep can stop one mass short. Moving
     // the masses back to a length inside the travel fixes that without touching the velocities.
-    private void keepWithinTravel() {
+    private void keepWithinTravel(double tolerance) {
         // A mass that is pressed against terrain stays put, so a hanging body does not drag its head along
         // the ledge. Otherwise the split keeps the centre of mass where it is.
         double preferred = held[HAMMER] == held[BODY] ? headShare : held[HAMMER] ? 0 : 1;
         for (int attempt = 0; attempt < 7; attempt++) {
             double x = px[HAMMER] - px[BODY] - shoulderX, y = py[HAMMER] - py[BODY] - SHOULDER, length = hypot(x, y);
             double target = clamp(length, MIN, MAX);
-            if (abs(length - target) < 1e-12) {
+            if (abs(length - target) < tolerance) {
                 return;
             }
             if (attempt < 3) {

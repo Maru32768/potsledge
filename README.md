@@ -32,7 +32,7 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 
 | Input | Action |
 | --- | --- |
-| Mouse movement | Control hammer angle and extension |
+| Mouse movement | Control hammer angle and extension. The head reaches `0.89` to `2.37` blocks from your shoulder, even after long stretches without turning. |
 | `W` / `S` or Mouse Wheel | Zoom the side-view camera between `2` and `20` blocks |
 | `A` / `D` | Smoothly rotate the movement plane and camera around your position |
 | `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
