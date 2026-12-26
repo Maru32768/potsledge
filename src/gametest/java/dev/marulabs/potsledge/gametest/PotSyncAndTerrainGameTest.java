@@ -123,6 +123,47 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void aTorsoCannotSkipThinBarsAtFullSpeedFromEightHeadings(GameTestHelper helper) {
+        var centre = new BlockPos(3, 2, 3);
+        helper.setBlock(centre, Blocks.IRON_BARS);
+        var player = TestPlayers.spawn(helper);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(3.5, 1, 3.5));
+        var pivot = pot.position();
+        helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
+
+        for (int yaw = -135; yaw <= 180; yaw += 45) {
+            var axis = new Vec3(Math.cos(Math.toRadians(yaw)), 0, Math.sin(Math.toRadians(yaw)));
+            for (double phase : new double[]{0, .025, .05, .075}) {
+                var from = pivot.subtract(axis.scale(3 - phase));
+                var to = from.add(axis.scale(6));
+                pot.setPos(from);
+                pot.setPlane(yaw);
+                var jump = new State(to.x, to.y, to.z, yaw, 0, 1, 1, 0, 0, 0);
+                String context = "yaw=" + yaw + " phase=" + phase;
+                helper.assertTrue(PacketValidation.valid(jump, true, from.x, from.y, from.z, yaw), context);
+                int generation = pot.generation();
+                pot.accept(player, generation, jump);
+                pot.tick();
+                helper.assertTrue(pot.generation() == generation + 1, "No correction for " + context);
+                helper.assertTrue(pot.position()
+                                     .distanceTo(from) < 1e-6,
+                                  "Moved through bars at " + context);
+            }
+        }
+
+        helper.setBlock(centre, Blocks.AIR);
+        var end = pot.position()
+                     .add(-6, 0, 0);
+        int generation = pot.generation();
+        pot.accept(player, generation, new State(end.x, end.y, end.z, 180, 0, 1, 1, 0, 0, 0));
+        pot.tick();
+        helper.assertTrue(pot.generation() == generation && pot.position()
+                                                               .distanceTo(end) < 1e-6,
+                          "Removing the bars should open the path");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void worldBorderRejectsOutOfBoundsMove(GameTestHelper helper) {
         var level = helper.getLevel();
         var border = level.getWorldBorder();
