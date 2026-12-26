@@ -22,6 +22,47 @@ class DemoReplayTest {
             DemoReplay.prepare(root, 0);
             assertEquals("0 0 0 20\n", Files.readString(build.resolve("demo-replay/climb.txt")));
         }
+        var broken = Files.write(demo.resolve("climb.txt"), new byte[]{(byte) 0xc3, 0x28});
+        DemoReplay.prepare(root, 0);
+        assertEquals("0 0 0 20\n", Files.readString(build.resolve("demo-replay/climb.txt")));
+        assertArrayEquals(new byte[]{(byte) 0xc3, 0x28}, Files.readAllBytes(broken));
+        assertThrows(IOException.class, () -> StageClimber.loadRoute(root.resolve("absent.txt")));
+    }
+
+    @Test
+    void boundsTheWholeReplayBeforeSimulatingAnyMove(@TempDir Path dir) throws IOException {
+        var route = dir.resolve("climb.txt");
+        var hour = "# one hour\n\n10 -20 10 9\nturn 90\n0 0 0 71980\n";
+        Files.writeString(route, hour);
+        assertEquals(List.of(new StageClimber.Stroke(10, -20, 10, 9),
+                             new StageClimber.Turn(90),
+                             new StageClimber.Stroke(0, 0, 0, 71980)),
+                     StageClimber.loadRoute(route));
+        for (String invalid : List.of("",
+                                      "# no moves\n",
+                                      hour + "turn 0\n",
+                                      hour + "0 0 1 0\n",
+                                      "0 0 0 72001",
+                                      "0 0 0 134217727",
+                                      "0 0 2147483647 1",
+                                      "0 0 1 2147483647",
+                                      "0 0 0 0",
+                                      "1 0 0 20",
+                                      "0 -1 0 20")) {
+            Files.writeString(route, invalid);
+            assertNull(StageClimber.loadRoute(route), invalid);
+        }
+    }
+
+    @Test
+    void rejectsOversizedFilesEvenWhenTheMovesFitTheTickBudget(@TempDir Path dir) throws IOException {
+        var route = dir.resolve("climb.txt");
+        var suffix = "\n0 0 0 20\n";
+        var comment = "#".repeat(4 * 1024 * 1024 - suffix.length());
+        Files.writeString(route, comment + suffix);
+        assertNotNull(StageClimber.loadRoute(route));
+        Files.writeString(route, comment + "#" + suffix);
+        assertNull(StageClimber.loadRoute(route));
     }
 
     @Test

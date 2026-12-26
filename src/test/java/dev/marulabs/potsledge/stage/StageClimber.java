@@ -8,6 +8,7 @@ import dev.marulabs.potsledge.physics.PotPhysicsState;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +29,9 @@ import static java.lang.Math.*;
 public final class StageClimber {
     static final int DEFAULT_TRIALS = 2_000_000;
     private static final int SECONDS = 900;
+    // Capture retains two poses per tick. A short line can request hours of frames before reaching the goal.
+    private static final int MAX_ROUTE_TICKS = 60 * 60 * 20;
+    private static final int MAX_ROUTE_BYTES = 4 * 1024 * 1024;
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
 
     sealed interface Move {
@@ -38,7 +42,7 @@ public final class StageClimber {
         void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample);
 
         static @Nullable Move parse(String line) {
-            String[] word = line.split(" ", -1);
+            String[] word = line.split(" ", 5);
             try {
                 if (word[0].equals("turn")) {
                     return word.length == 2 ? new Turn(Integer.parseInt(word[1])) : null;
@@ -46,11 +50,15 @@ public final class StageClimber {
                 if (word.length != 4) {
                     return null;
                 }
+                int u = Integer.parseInt(word[0]), v = Integer.parseInt(word[1]);
                 int moving = Integer.parseInt(word[2]), hold = Integer.parseInt(word[3]);
-                if (moving < 0 || hold < 0 || (long) moving + hold > Integer.MAX_VALUE / HammerPhysics.STEPS) {
+                if (moving < 0 || hold < 0 || (long) moving + hold > MAX_ROUTE_TICKS) {
                     return null;
                 }
-                return new Stroke(Integer.parseInt(word[0]), Integer.parseInt(word[1]), moving, hold);
+                if (moving == 0 && (u != 0 || v != 0 || hold == 0)) {
+                    return null;
+                }
+                return new Stroke(u, v, moving, hold);
             } catch (NumberFormatException invalid) {
                 return null;
             }
@@ -400,18 +408,30 @@ public final class StageClimber {
     }
 
     static @Nullable List<Move> loadRoute(Path file) throws IOException {
-        var moves = new ArrayList<Move>();
-        for (String line : Files.readAllLines(file)) {
-            if (line.isBlank() || line.startsWith("#")) {
-                continue;
-            }
-            var move = Move.parse(line);
-            if (move == null) {
-                return null;
-            }
-            moves.add(move);
+        if (Files.size(file) > MAX_ROUTE_BYTES) {
+            return null;
         }
-        return moves;
+        var moves = new ArrayList<Move>();
+        int remaining = MAX_ROUTE_TICKS;
+        try (var reader = Files.newBufferedReader(file)) {
+            for (String line; (line = reader.readLine()) != null;) {
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                var move = Move.parse(line);
+                if (move == null) {
+                    return null;
+                }
+                remaining -= move instanceof Stroke stroke ? stroke.moving() + stroke.hold() : 1;
+                if (remaining < 0) {
+                    return null;
+                }
+                moves.add(move);
+            }
+        } catch (CharacterCodingException invalid) {
+            return null;
+        }
+        return moves.isEmpty() ? null : moves;
     }
 
     boolean replay(Path file, CollisionWorld terrain, Consumer<PotPhysicsState> sample) throws IOException {
