@@ -173,6 +173,46 @@ class LeverCollisionTest {
     }
 
     @Test
+    void aQuarterBlockRiseFromTheActualLeverTipCountsAsTakeoff() {
+        var level = wallLevel();
+        var end = FEET.add(0, .25, 0);
+        var shortRise = new Vec3(end.x, Math.nextDown(end.y), end.z);
+        assertNull(new LeverCollision.Takeoff().advance(level, pos -> true, FEET, pose(shortRise)));
+        assertNotNull(new LeverCollision.Takeoff().advance(level, pos -> true, FEET, pose(end)));
+        assertNotNull(new LeverCollision.Takeoff().advance(level, pos -> true, FEET, pose(end.add(.135, 0, 0))));
+    }
+
+    @Test
+    void takeoffAllowsTheMinimumRiseAndMaximumSidewaysTravelOnTheLastTick() {
+        var level = wallLevel();
+        for (double sideways : new double[]{.135, .135001}) {
+            var takeoff = new LeverCollision.Takeoff();
+            var start = FEET;
+            for (int i = 0; i < 3; i++) {
+                var end = start.add(0, .05, 0);
+                assertNull(takeoff.advance(level, pos -> true, start, pose(end)));
+                start = end;
+            }
+            var launch = start.add(sideways, .25, 0);
+            var contact = takeoff.advance(level, pos -> true, start, pose(launch));
+            assertEquals(sideways == .135, contact != null);
+            assertNull(takeoff.advance(level, pos -> true, launch, pose(launch.add(0, .5, 0))));
+        }
+    }
+
+    @Test
+    void aPauseOrSideStepBreaksTheLaunchEvenWhenTheNextRiseIsFast() {
+        var level = wallLevel();
+        var first = FEET.add(0, .05, 0);
+        for (var end : List.of(first, first.add(.1, .05, 0), first.add(0, -.01, 0))) {
+            var takeoff = new LeverCollision.Takeoff();
+            assertNull(takeoff.advance(level, pos -> true, FEET, pose(first)));
+            assertNull(takeoff.advance(level, pos -> true, first, pose(end)));
+            assertNull(takeoff.advance(level, pos -> true, end, pose(end.add(0, .3, 0))));
+        }
+    }
+
+    @Test
     void quickPushTripsOnceButHoldingAndSlowLiftsDoNot() {
         assertEquals(1, pushes(20, 0));
         assertEquals(1, pushes(20, 13));

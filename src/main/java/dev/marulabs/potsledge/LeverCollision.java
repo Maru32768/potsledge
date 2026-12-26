@@ -116,7 +116,8 @@ final class LeverCollision {
         // A planted head has no impact speed. The pot needs several sync ticks to accelerate off it.
         @Nullable
         SwitchSupport advance(BlockGetter level, Predicate<BlockPos> loaded, Vec3 start, State end) {
-            double rise = end.y() - start.y;
+            // At the handle tip, subtracting the two heights can round an exact quarter-block rise down.
+            double rise = end.y() == start.y + MIN_RISE_PER_TICK ? MIN_RISE_PER_TICK : end.y() - start.y;
             if (rise <= 1e-6 || Math.hypot(end.x() - start.x, end.z() - start.z) > .01 + rise * .5) {
                 reset();
                 return null;

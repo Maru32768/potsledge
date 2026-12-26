@@ -101,7 +101,7 @@ Strike a block briskly with the hammer head while riding to trigger it. No mouse
 
 Both the hammer head and the pot collide with buttons and with lever bases and handles, so you can hook them or perch the pot on top of them. Pressing a button shrinks its thickness from `2` pixels to `1` pixel. Resting the pot on a floor button does not press it.
 
-A lever's collision shape moves with its handle angle. If you perch the pot on an upward-pointing wall lever and launch briskly straight up, pushing off flips the handle down into its `ON` position. Resting on the handle or lifting yourself slowly leaves it in place.
+A lever's collision shape moves with its handle angle. To flip an upward-pointing wall lever down to `ON`, launch straight up from its handle. The pot must rise by at least `0.25` blocks in a single tick during the first `4` ticks of the launch. Resting on the handle or lifting yourself slowly leaves it in place.
 
 You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it. In multiplayer, hammer block interactions require support on both the server and the rider's client.
 

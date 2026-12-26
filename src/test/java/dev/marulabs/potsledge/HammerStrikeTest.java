@@ -20,12 +20,14 @@ import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static dev.marulabs.potsledge.TestBlocks.blocks;
@@ -39,6 +41,115 @@ class HammerStrikeTest {
     static void startRegistries() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    @Test
+    void realLeverContactsDistinguishTheTipAndBothEdgesOfTheBase() {
+        var pos = new BlockPos(-8, 12, 4);
+        for (var state : Blocks.LEVER.getStateDefinition()
+                                     .getPossibleStates()) {
+            var mount = state.getValue(BlockStateProperties.ATTACH_FACE);
+            var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            var outward = switch (mount) {
+                case FLOOR -> Direction.UP;
+                case CEILING -> Direction.DOWN;
+                case WALL -> facing;
+            };
+            var off = mount == AttachFace.WALL ? Direction.UP : facing.getOpposite();
+            var lean = state.getValue(BlockStateProperties.POWERED) ? off.getOpposite() : off;
+            var support = Vec3.atCenterOf(pos)
+                              .relative(outward, -.5);
+            var tip = support.relative(outward, .47);
+            var level = blocks(Map.of(pos,
+                                      state,
+                                      pos.relative(outward.getOpposite()),
+                                      Blocks.STONE.defaultBlockState()));
+            var plane = facing.getAxis() == Direction.Axis.X ? EAST : new PlaneBasis(90);
+            double reach = 11 * Math.sqrt(.5) / 16 + PotPhysicsState.HEAD;
+            var end = tip.relative(lean, reach);
+            var handleBoxes = LeverCollision.handle(state);
+            checkLeverContact(level, pos, state, plane, end, lean, handleBoxes, true);
+
+            var side = facing.getClockWise();
+            var across = side.getAxis() == Direction.Axis.X ? EAST : new PlaneBasis(90);
+            for (var edge : new Direction[]{side, side.getOpposite()}) {
+                var handle = tip.relative(lean, .42)
+                                .relative(edge, 1.0 / 16 + PotPhysicsState.HEAD);
+                var base = support.relative(outward, .17)
+                                  .relative(lean, -.2)
+                                  .relative(edge, 3.0 / 16 + PotPhysicsState.HEAD);
+                checkLeverContact(level, pos, state, across, handle, edge, handleBoxes, false);
+                checkLeverContact(level, pos, state, across, base, edge, List.of(LeverCollision.base(state)), false);
+            }
+            var front = support.relative(lean, .42)
+                               .relative(outward, 1.0 / 16 + reach);
+            checkLeverContact(level, pos, state, plane, front, outward, handleBoxes, false);
+        }
+    }
+
+    private static void checkLeverContact(BlockGetter level,
+                                          BlockPos pos,
+                                          BlockState state,
+                                          PlaneBasis plane,
+                                          Vec3 head,
+                                          Direction face,
+                                          List<AABB> expectedPart,
+                                          boolean flips) {
+        var hit = HammerStrike.find(level, p -> true, CollisionContext.empty(), plane, head, Block.getId(state));
+        String at = state + " from " + face + " at " + head;
+        assertNotNull(hit, at);
+        assertEquals(pos, hit.pos(), at);
+        assertEquals(state, hit.block(), at);
+        assertEquals(face, hit.face(), at);
+        assertTrue(expectedPart.contains(hit.localBox()), at);
+        assertEquals(flips, hit.canFlipLever(), at);
+    }
+
+    @Test
+    void strikeOriginTracksBothComponentsOfAnObliqueLeanAtTheImpactSubstep() {
+        var strike = new Strike(0, 0, 0, 30, HammerPhysics.STEPS / 4);
+        var end = new State(12, 6, -2, 30, 0, 1, 1, 0, 10, 0, 1, 0, -.4f, strike);
+        var origin = HammerStrike.origin(new Vec3(8, 2, -6), .4f, end, 1.62);
+        double side = PotPhysicsState.SHOULDER * Math.sin(.2);
+        assertEquals(9 + side * Math.sqrt(3) / 2, origin.shoulder().x, 1e-7);
+        assertEquals(3 + PotPhysicsState.SHOULDER, origin.shoulder().y, 1e-7);
+        assertEquals(-5 + side / 2, origin.shoulder().z, 1e-7);
+        var head = origin.shoulder()
+                         .add(Math.sqrt(3), 0, 1);
+        assertTrue(HammerStrike.reachable(origin.shoulder(),
+                                          new PlaneBasis(30),
+                                          new Strike(head.x, head.y, head.z, 30, 4)));
+    }
+
+    @Test
+    void reachIncludesTheShaftAndPlaneTolerancesButExcludesTheBlockRangeLimit() {
+        double near = PotPhysicsState.MIN - .15;
+        double far = PotPhysicsState.MAX + .15;
+        assertTrue(reachable(near, 0, 0, 1));
+        assertFalse(reachable(Math.nextDown(near), 0, 0, 1));
+        assertTrue(reachable(far, 0, 0, 1));
+        assertFalse(reachable(Math.nextUp(far), 0, 0, 1));
+        assertTrue(reachable(1, 0, .15, 1));
+        assertFalse(reachable(1, 0, Math.nextUp(.15), 1));
+        var origin = new HammerStrike.Origin(Vec3.ZERO, Vec3.ZERO);
+        var block = new BlockPos(3, 4, 0);
+        assertFalse(origin.inRange(block, 5));
+        assertTrue(origin.inRange(block, Math.nextUp(5.0)));
+    }
+
+    @Test
+    void aFlushSlabCanReceiveTheHitEvenWhenItsOtherFaceIsInset() {
+        var full = Blocks.STONE.defaultBlockState();
+        var slab = Blocks.STONE_SLAB.defaultBlockState();
+        for (boolean top : new boolean[]{false, true}) {
+            var half = slab.setValue(BlockStateProperties.SLAB_TYPE, top ? SlabType.TOP : SlabType.BOTTOM);
+            var level = blocks(Map.of(BlockPos.ZERO, full, BlockPos.ZERO.south(), half));
+            var head = new Vec3(.5, top ? 1 + PotPhysicsState.HEAD : -PotPhysicsState.HEAD, 1.35);
+            var hit = HammerStrike.find(level, p -> true, CollisionContext.empty(), EAST, head, Block.getId(full));
+            assertNotNull(hit);
+            assertEquals(half, hit.block());
+            assertEquals(top ? Direction.UP : Direction.DOWN, hit.face());
+        }
     }
 
     @Test
@@ -313,6 +424,7 @@ class HammerStrikeTest {
                                         Block.getId(state));
             assertNotNull(hit, state.toString());
             assertEquals(side, hit.face(), state.toString());
+            assertEquals(LeverCollision.base(state), hit.localBox(), state.toString());
             assertTrue(LeverCollision.canFlipFrom(state, side), state.toString());
             assertFalse(hit.canFlipLever(), state.toString());
         }
