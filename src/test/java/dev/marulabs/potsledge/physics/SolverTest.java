@@ -190,6 +190,55 @@ class SolverTest {
     }
 
     @Test
+    void aBracedHeadLeavesTheWholeWeightOnTheFloorAndOnlyFloorFrictionOpposesThePush() {
+        var p = P.with("airDrag", 2)
+                 .with("swingForce", 400)
+                 .with("extendForce", 400)
+                 .with("extendReach", 1)
+                 .with("extendSpeed", 20);
+        double drag = Math.exp(-p.airDrag() * STEP_DT);
+        for (double side : new double[]{-1, 1}) {
+            for (double friction : new double[]{.005, p.stoneFriction()}) {
+                assertBrace(p, side, friction, 0, 1, p.extendForce());
+                // Half the reach requests a quarter of the extension speed, below both force limits.
+                double force = p.bodyMass() * (5 - 2 * drag) / .075;
+                assertBrace(p, side, friction, -.8, .5, force);
+                assertBrace(p, side, friction, .8, .5, force);
+            }
+        }
+    }
+
+    private static void assertBrace(PhysicsParams p,
+                                    double side,
+                                    double friction,
+                                    double height,
+                                    double gap,
+                                    double force) {
+        var floor = new Box(-10, -1, 10, 0, friction, p.gripSpeed(), 1);
+        var wall = new Box(side > 0 ? 1.5 : -2.5, 0, side > 0 ? 2.5 : -1.5, 4, 2, p.gripSpeed(), 2);
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(side * (1.5 - HEAD), height);
+        s.vu = -side * 2;
+        s.extensionSpeed = -s.vu * Math.cos(s.angle);
+        s.omega = s.vu * Math.sin(s.angle) / s.length;
+        s.aim(s.headRelU() + side * gap, s.headRelV());
+        var solver = HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, p);
+
+        // With the head fixed, the hammer mass moves at the body's speed times the remaining arm.
+        // As speed rises by delta, the motor gives up bodyMass * delta / .075 of its force.
+        double drag = Math.exp(-p.airDrag() * STEP_DT);
+        double mass = p.bodyMass(), arm = 1 - p.hammerBalance();
+        double load = (mass + 1) * p.gravity() * drag;
+        double net = force - load * friction * p.potGrip();
+        double gain = net * STEP_DT / (mass + arm * arm + mass * STEP_DT / .075);
+        assertEquals(load, solver.load, 1e-6);
+        assertEquals(0, solver.vx[Solver.HAMMER], 1e-8);
+        assertEquals(0, solver.vy[Solver.HAMMER], 1e-8);
+        assertEquals(2 * drag + gain, -side * s.vu, 1e-8);
+        assertEquals(s.vu * STEP_DT, s.u, 1e-9);
+    }
+
+    @Test
     void aGroundedPushWithTheShaftFullyRetractedCannotUseWallGripToBrake() {
         var weak = P.with("headGrip", .01)
                     .with("headSlip", 0);
