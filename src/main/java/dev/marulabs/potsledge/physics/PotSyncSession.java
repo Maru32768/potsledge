@@ -1,18 +1,18 @@
 package dev.marulabs.potsledge.physics;
 
 public final class PotSyncSession {
-    private static final int DETACHED = Integer.MIN_VALUE;
-
-    private int entityId = DETACHED;
+    private boolean attached;
+    private int entityId;
     private int generation;
 
     public void attach(int entityId, int initialGeneration) {
+        attached = true;
         this.entityId = entityId;
         this.generation = initialGeneration;
     }
 
     public void detach() {
-        entityId = DETACHED;
+        attached = false;
         generation = 0;
     }
 
@@ -21,11 +21,12 @@ public final class PotSyncSession {
     }
 
     public boolean isAttached(int entityId) {
-        return this.entityId != DETACHED && this.entityId == entityId;
+        return attached && this.entityId == entityId;
     }
 
     public boolean acceptCorrection(int entityId, int newGeneration) {
-        if (!isAttached(entityId) || newGeneration < generation) {
+        // Generations wrap. Only advances of less than half the counter range are unambiguous.
+        if (!isAttached(entityId) || newGeneration - generation < 0) {
             return false;
         }
         generation = newGeneration;
