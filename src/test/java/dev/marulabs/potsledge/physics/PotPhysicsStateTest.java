@@ -40,6 +40,56 @@ class PotPhysicsStateTest {
     }
 
     @Test
+    void aTurnProjectsBothVelocityAndLeanOntoTheNewPlane() {
+        var s = new PotPhysicsState(3, 4, -2, 30);
+        s.u = 7;
+        s.vu = -8;
+        s.vv = 3;
+        s.tilt = .2;
+        s.tiltSpeed = -.6;
+        double x = s.x(), z = s.z();
+        s.setPlaneYaw(150);
+        assertEquals(x, s.x(), 1e-12);
+        assertEquals(z, s.z(), 1e-12);
+        assertEquals(4, s.vu, 1e-12);
+        assertEquals(3, s.vv);
+        assertEquals(-.1, s.tilt, 1e-12);
+        assertEquals(.3, s.tiltSpeed, 1e-12);
+        assertEquals(-PotPhysicsState.SHOULDER * Math.sin(.1), s.shoulderU(), 1e-12);
+    }
+
+    @Test
+    void snappingSkipsTheNearestCardinalOnlyWithinHalfADegree() {
+        for (int side : new int[]{-1, 1}) {
+            var onEdge = new PotPhysicsState(0, 0, 0, side * 89.5);
+            onEdge.snapCardinal(side);
+            assertEquals(side * 90, onEdge.plane.yawDeg());
+            var near = new PotPhysicsState(0, 0, 0, side * 89.51);
+            near.snapCardinal(0);
+            assertEquals(side * 89.51, near.plane.yawDeg());
+            near.snapCardinal(side);
+            assertEquals(180, near.plane.yawDeg());
+        }
+    }
+
+    @Test
+    void turningIntoANarrowShaftFindsTheOpenDirectionAndCarriesTheCursorAlong() {
+        var s = new PotPhysicsState(5, 0, -6, 0);
+        s.aim(1.1, .15);
+        var walls = List.of(new Box(-3, -3, -.45, 3, 1, 1, 1),
+                            new Box(.45, -3, 3, 3, 1, 1, 2),
+                            new Box(-.45, 1.7, .45, 3, 1, 1, 3));
+        PotDrive.turnTo(s, 90, turned -> {
+            assertEquals(90, turned.plane.yawDeg());
+            return walls;
+        });
+        assertEquals(0, s.headRelU(), 1e-10);
+        assertEquals(-1, s.headRelV(), 1e-10);
+        assertEquals(.1, s.targetU - s.headRelU(), 1e-10);
+        assertEquals(.15, s.targetV - s.headRelV(), 1e-10);
+    }
+
+    @Test
     void relocatingABlockedHeadStopsTheHammerButPreservesTheLean() {
         var state = new PotPhysicsState(0, 0, 0, 0);
         state.omega = 2;

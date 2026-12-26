@@ -1,6 +1,7 @@
 package dev.marulabs.potsledge.physics;
 
 import dev.marulabs.potsledge.physics.PacketValidation.State;
+import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -213,6 +214,68 @@ class PacketValidationTest {
             return true;
         }, g -> fail("unexpected rejection"));
         assertEquals(0, applied.get());
+    }
+
+    @Test
+    void aTurnAllowsLateralMotionButStillChargesAllThreeAxesToTheSameDistanceLimit() {
+        assertFalse(valid(new State(0, 0, .01, 0, 0, 1, 0, 0, 0, 0)));
+        assertTrue(valid(new State(0, 0, Math.nextDown(.01), 0, 0, 1, 0, 0, 0, 0)));
+        assertTrue(valid(new State(1, 1, 6, 90, 0, 1, 0, 0, 0, 0)));
+        assertFalse(valid(new State(2, 0, 6, 90, 0, 1, 0, 0, 0, 0)));
+        assertFalse(valid(new State(2, -6, 0, 90, 0, 1, 0, 0, 0, 0)));
+    }
+
+    @Test
+    void impactAndScrapeIncludeTheSpeedCapAndRejectTheNextFloat() {
+        assertTrue(valid(new State(0, 0, 0, 0, 0, 1, 0, 0, 160, 160)));
+        for (float outside : new float[]{Math.nextDown(0f), Math.nextUp(160f)}) {
+            assertFalse(valid(new State(0, 0, 0, 0, 0, 1, 0, 0, outside, 0)));
+            assertFalse(valid(new State(0, 0, 0, 0, 0, 1, 0, 0, 0, outside)));
+        }
+    }
+
+    @Test
+    void anEarlyStrikeMustMatchThePlaneBeforeOrAfterASnapAcrossTheYawWrap() {
+        var end = new State(0, 0, 0, -95, 0, 1, 0, 0, 0, 0);
+        for (int step : new int[]{1, HammerPhysics.STEPS - 1}) {
+            for (float yaw : new float[]{179, -175, -101, -95, -89}) {
+                assertTrue(new Strike(0, 1, 0, yaw, step).matchesPose(179, end), "yaw=" + yaw);
+            }
+            for (float yaw : new float[]{181, -181, -174.98f, -135, -101.02f, -88.98f, Float.NaN}) {
+                assertFalse(new Strike(0, 1, 0, yaw, step).matchesPose(179, end), "yaw=" + yaw);
+            }
+        }
+        for (int step : new int[]{-1, 0, HammerPhysics.STEPS + 1}) {
+            assertFalse(new Strike(0, 1, 0, 179, step).matchesPose(179, end));
+        }
+    }
+
+    @Test
+    void aFinalStrikeMustFollowTheTiltedShoulderAndTheEndOfTheShaft() {
+        var s = new PotPhysicsState(3, 4, -5, 37);
+        s.tilt = .35;
+        s.angle = -.54;
+        s.length = 1.8;
+        s.u = 2.5;
+        double reach = s.u + PotPhysicsState.SHOULDER * Math.sin(s.tilt) + s.length * Math.cos(s.angle);
+        double x = 3 + reach * Math.cos(Math.toRadians(37));
+        double y = 4 + PotPhysicsState.SHOULDER + s.length * Math.sin(s.angle);
+        double z = -5 + reach * Math.sin(Math.toRadians(37));
+        int last = HammerPhysics.STEPS;
+        var strike = Strike.at(s, last);
+        assertEquals(x, strike.x(), 1e-12);
+        assertEquals(y, strike.y(), 1e-12);
+        assertEquals(z, strike.z(), 1e-12);
+        var end = new PotDrive(s).pose();
+        assertTrue(strike.matchesPose(34, end));
+        assertTrue(new Strike(x + .024, y - .024, z + .024, 37, last).matchesPose(34, end));
+        assertFalse(new Strike(x, y, z, 34, last).matchesPose(34, end));
+        assertFalse(new Strike(x - .026, y, z, 37, last).matchesPose(34, end));
+        assertFalse(new Strike(x, y + .026, z, 37, last).matchesPose(34, end));
+        assertFalse(new Strike(x, y, z - .026, 37, last).matchesPose(34, end));
+        var level = new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0);
+        assertTrue(new Strike(1, PotPhysicsState.SHOULDER, Math.nextDown(.025), 0, last).matchesPose(0, level));
+        assertFalse(new Strike(1, PotPhysicsState.SHOULDER, .025, 0, last).matchesPose(0, level));
     }
 
     @Test
