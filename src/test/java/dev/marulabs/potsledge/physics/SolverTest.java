@@ -88,8 +88,24 @@ class SolverTest {
             s.setHeadOffset(1.5 - HEAD, -.8);
             for (int i = 0; i < 32; i++) {
                 s.aim(target[0], target[1]);
-                assertFrictionWithinCoulombCone(HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P),
-                                                "wall brace (" + target[0] + "," + target[1] + ") step=" + i);
+                var solver = HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P);
+                assertFrictionWithinCoulombCone(solver, "wall brace (" + target[0] + "," + target[1] + ") step=" + i);
+                if (i == 0) {
+                    boolean pullUp = target[1] > 0;
+                    int unloaded = pullUp ? Solver.slot(Solver.HAMMER, Solver.RIGHT)
+                            : Solver.slot(Solver.BODY, Solver.FLOOR);
+                    double mu = P.stoneFriction() * (pullUp ? P.headGrip() : P.potGrip());
+                    double cap = mu * solver.normalImpulse[unloaded];
+                    assertTrue(cap > .1, "unloaded contact lost all pressure");
+                    assertEquals(cap, Math.abs(solver.tangentImpulse[unloaded]), .001 * cap);
+                    if (pullUp) {
+                        assertEquals(0, s.vu, 1e-6);
+                        assertTrue(s.headV() > SHOULDER - .8);
+                    } else {
+                        assertTrue(s.vu < -.1);
+                        assertEquals(1.5 - HEAD, s.headU(), 1e-6);
+                    }
+                }
             }
         }
 
@@ -142,7 +158,7 @@ class SolverTest {
     // solver-tolerance overshoot in the sweep.
     @Test
     void landingAcrossSubstepGapPhasesKeepsConsistentFriction() {
-        double[] gaps = {.002, .006, .010, .013};
+        double[] gaps = {.002, .006, .010, .013, .014, .015};
         for (PhysicsParams params : List.of(P, AcceptanceTest.MEASURED)) {
             var floor = new Box(-50, -1, 50, 0, params.stoneFriction(), params.gripSpeed(), 1);
             double[] coasted = new double[gaps.length];
@@ -152,9 +168,15 @@ class SolverTest {
                 s.vv = -4.9;
                 s.setHeadOffset(-1.5, HEAD - (gaps[i] + SHOULDER));
                 s.aim(s.headRelU(), s.headRelV());
-                for (int step = 0; step < 160; step++) {
+                HammerPhysics.substep(s, List.of(floor), 0, 0, params);
+                assertEquals(0, s.v, 1e-8);
+                assertEquals(-gaps[i] / STEP_DT, s.vv, 1e-6, "landing gap=" + gaps[i]);
+                HammerPhysics.substep(s, List.of(floor), 0, 0, params);
+                assertTrue(s.vu > .8 && s.vu < 1.7, "speed after landing at gap=" + gaps[i] + ": " + s.vu);
+                for (int step = 2; step < 160; step++) {
                     HammerPhysics.substep(s, List.of(floor), 0, 0, params);
                 }
+                assertTrue(s.u > .03 && s.u < .09, "coast at gap=" + gaps[i] + ": " + s.u);
                 coasted[i] = s.u;
             }
             double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
@@ -165,6 +187,49 @@ class SolverTest {
             assertTrue(max - min < .08,
                        "landing coast diverged across gap phases: " + java.util.Arrays.toString(coasted));
         }
+    }
+
+    @Test
+    void aGroundedPushWithTheShaftFullyRetractedCannotUseWallGripToBrake() {
+        var weak = P.with("headGrip", .01)
+                    .with("headSlip", 0);
+        var ice = Surface.DEFAULTS.get("minecraft:ice");
+        for (var params : List.of(P, weak)) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.setHeadOffset(Math.sqrt(MIN * MIN - .25 * .25), .25);
+            s.aim(s.headRelU(), s.headRelV());
+            s.vu = 3;
+            double face = s.headU() + HEAD;
+            var floor = new Box(-4, -1, 4, 0, params.stoneFriction(), params.gripSpeed(), 1);
+            var stoneWall = new Box(face, 0, face + 1, 3, params.stoneFriction(), params.gripSpeed(), 2);
+            var iceWall = new Box(face, 0, face + 1, 3, ice.friction(), ice.gripSpeed(), 3);
+            var other = s.copy();
+            var stone = HammerPhysics.substepWithSolver(s, List.of(floor, stoneWall), 50, 0, params);
+            var slippery = HammerPhysics.substepWithSolver(other, List.of(floor, iceWall), 50, 0, params);
+            int base = Solver.slot(Solver.BODY, Solver.FLOOR);
+            int wall = Solver.slot(Solver.HAMMER, Solver.RIGHT);
+            assertTrue(stone.normalImpulse[wall] > 1 && stone.normalImpulse[base] > .1);
+            assertTrue(s.vu > 0 && s.vu < 3);
+            assertEquals(stone.normalImpulse[base], slippery.normalImpulse[base], 1e-8);
+            assertEquals(s.vu, other.vu, 1e-8);
+            assertEquals(s.u, other.u, 1e-10);
+        }
+    }
+
+    @Test
+    void aSlidingHeadUsesTheAvailableLedgeGripBeforeTheBracketBudgetRunsOut() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(2.1, .3);
+        s.aim(1.3, .25);
+        double top = s.headV() - HEAD;
+        var ledge = new Box(1.78, top - 1, 2.42, top, P.stoneFriction(), P.gripSpeed(), 1);
+        var solver = HammerPhysics.substepWithSolver(s, List.of(ledge), 0, 0, P);
+        int floor = Solver.slot(Solver.HAMMER, Solver.FLOOR);
+        double cap = P.stoneFriction() * P.headGrip() * solver.normalImpulse[floor];
+        assertTrue(cap > .4);
+        assertTrue(solver.vx[Solver.HAMMER] < -4);
+        assertEquals(cap, Math.abs(solver.tangentImpulse[floor]), .001 * cap);
+        assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 1200, "totalPasses=" + solver.totalPasses);
     }
 
     @Test

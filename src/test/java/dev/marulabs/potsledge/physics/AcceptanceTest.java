@@ -596,16 +596,22 @@ class AcceptanceTest {
     }
 
     private static double wallPush(double side, double height, double counts, double friction) {
-        return wallPush(side, height, counts, friction, STONE_SURFACE);
+        return wallPush(side, height, counts, friction, STONE_SURFACE, P);
     }
 
-    private static double wallPush(double side, double height, double counts, double friction, Surface surface) {
+    private static double wallPush(double side,
+                                   double height,
+                                   double counts,
+                                   double friction,
+                                   Surface surface,
+                                   PhysicsParams params) {
         var st = new PotPhysicsState(0, 0, 0, 0);
         st.setHeadOffset(side * (1.5 - PotPhysicsState.HEAD), height);
         st.aim(st.headRelU(), st.headRelV());
-        var floor = box(-100, -1, 100, 0, friction);
+        var floor = new Box(-100, -1, 100, 0, friction, params.gripSpeed(), 0);
         var wall = new Box(2 * side - .5, 0, 2 * side + .5, 3, surface.friction(), surface.gripSpeed(), 0);
-        stroke(st, side * counts, 0, .3, 0, List.of(floor, wall), P);
+        stroke(st, side * counts, 0, .3, 0, List.of(floor, wall), params);
+        assertEquals(0, st.v, 1e-6);
         return -side * st.u;
     }
 
@@ -624,8 +630,40 @@ class AcceptanceTest {
                     assertTrue(onIce > onStone + .05);
                     for (var entry : Surface.DEFAULTS.entrySet()) {
                         String context = entry.getKey() + " at height " + height + ", counts " + side * counts;
-                        assertEquals(onStone, wallPush(side, height, counts, GRIP, entry.getValue()), .001, context);
-                        assertEquals(onIce, wallPush(side, height, counts, ice, entry.getValue()), .001, context);
+                        assertEquals(onStone, wallPush(side, height, counts, GRIP, entry.getValue(), P), .001, context);
+                        assertEquals(onIce, wallPush(side, height, counts, ice, entry.getValue(), P), .001, context);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void weakHammerGripOnAnIcyWallCannotBypassGroundFriction() {
+        var defaults = PhysicsParams.DEFAULT;
+        var weak = defaults.with("headGrip", .01)
+                           .with("headSlip", 0);
+        double stone = defaults.stoneFriction();
+        double ice = Surface.DEFAULTS.get("minecraft:ice")
+                                     .friction();
+        for (var params : List.of(defaults, weak)) {
+            for (double side : new double[]{-1, 1}) {
+                for (double height : new double[]{HEAD_ON_FLOOR, -.4, .4}) {
+                    for (double counts : new double[]{300, 600}) {
+                        double onStone = wallPush(side, height, counts, stone, Surface.BASE, params);
+                        double onIce = wallPush(side, height, counts, ice, Surface.BASE, params);
+                        if (counts == 300) {
+                            assertEquals(0, onStone, 1e-6);
+                        } else {
+                            assertTrue(onStone > .35);
+                        }
+                        assertTrue(onIce > onStone + .05);
+                        for (var wall : Surface.DEFAULTS.values()) {
+                            String context = wall + " at " + height + ", stroke=" + side * counts + ", grip="
+                                    + params.headGrip();
+                            assertEquals(onStone, wallPush(side, height, counts, stone, wall, params), 1e-8, context);
+                            assertEquals(onIce, wallPush(side, height, counts, ice, wall, params), 1e-8, context);
+                        }
                     }
                 }
             }
