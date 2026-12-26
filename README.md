@@ -25,7 +25,7 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 
 1. Face the direction you want to travel and right-click a block face to place the pot. That direction becomes the right side of your screen.
 2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
-3. Move the mouse to swing and extend the hammer around your shoulder. Only the pot, your torso above it, and the hammer head collide with terrain. The shaft passes through blocks. Pull the head straight beneath the pot and push down fast to jump. To climb a ledge, raise the hammer high, hook the head over the lip, and pull down and inward.
+3. Move the mouse to swing and extend the hammer around your shoulder. The pot and your torso meet at the rim with no gap for thin blocks to slip through. The hammer head also hits blocks, while the shaft passes through them. Pull the head straight beneath the pot and push down fast to jump. To climb a ledge, raise the hammer high, hook the head over the lip, and pull down and inward.
 4. Hold **Sneak** for 15 ticks (0.75 seconds) to dismount. Attack an empty pot repeatedly to break and pick it up.
 
 ### Controls

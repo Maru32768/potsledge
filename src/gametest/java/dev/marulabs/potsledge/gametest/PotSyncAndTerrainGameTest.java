@@ -164,6 +164,35 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void thePotAndTorsoCannotStraddleAClosedTrapdoorInTransit(GameTestHelper helper) {
+        var barrier = new BlockPos(3, 2, 3);
+        helper.setBlock(barrier, Blocks.OAK_TRAPDOOR);
+        var player = TestPlayers.spawn(helper);
+        // The 3/16-block slab straddles the join at the rim, well clear of both ends of the move.
+        var pot = helper.spawn(PotSledge.POT, new Vec3(2.5, 2 + 3.0 / 32 - PotPhysicsState.HEIGHT, 3.5));
+        pot.setPlane(0);
+        helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
+        var start = pot.position();
+        var end = start.add(2, 0, 0);
+        var jump = new State(end.x, end.y, end.z, 0, 0, 1, 1, 0, 0, 0);
+        int generation = pot.generation();
+        pot.accept(player, generation, jump);
+        pot.tick();
+        helper.assertTrue(pot.generation() == generation + 1, "Passed through a trapdoor at the pot rim");
+        helper.assertTrue(pot.position()
+                             .distanceTo(start) < 1e-6,
+                          "Rejected jump moved the pot");
+
+        helper.setBlock(barrier, Blocks.AIR);
+        pot.accept(player, pot.generation(), jump);
+        pot.tick();
+        helper.assertTrue(pot.position()
+                             .distanceTo(end) < 1e-6,
+                          "Removing the trapdoor should open the path");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void worldBorderRejectsOutOfBoundsMove(GameTestHelper helper) {
         var level = helper.getLevel();
         var border = level.getWorldBorder();

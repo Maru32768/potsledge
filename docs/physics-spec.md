@@ -47,6 +47,7 @@ Target behaviors and measurements in this document are verified against `Accepta
 
 - Only three shapes collide with terrain: the pot, the rider's torso above the pot, and the hammer head. The hammer shaft passes freely through terrain.
 - The pot is an axis-aligned box of width `WIDTH` (`0.75`) and height `HEIGHT` (`0.85`). The torso is an axis-aligned box of width `TORSO_WIDTH` (`0.51`) extending from the top of the pot up to `TORSO_TOP` (`1.61`). The hammer head is a square of half-extent `HEAD` (`0.14`) around the head center.
+- The server checks a narrower body along the movement path to allow for differences between a tick and its substeps. The torso starts at the top of the inset pot so that thin blocks cannot pass through a gap at the rim.
 - None of the three shapes penetrate terrain or tunnel through thin blocks at high speed between substeps.
 - Only the bottom face of the pot experiences terrain friction; the pot's side walls and the torso are frictionless.
 - Vanilla levers contribute both their mounting base and their `45°` tilted handle to pot and hammer collision. The handle from pivot to tip is approximated by fine stair-stepped boxes: wall levers point up when `OFF` and down when `ON`, while floor and ceiling levers tilt according to facing and power state. Empty pots also come to rest on lever bases and handles while falling. Normal player collision is unchanged.

@@ -434,15 +434,13 @@ public final class PotEntity extends Entity {
 
     // The torso's square stays inside the client's torso slab at any plane yaw, so legal moves are never refused.
     boolean bodyBlocked(AABB pot, double inset) {
-        double half = PotPhysicsState.TORSO_WIDTH * .5 / Math.sqrt(2);
+        // Insetting both boxes independently would open a 2 * inset gap at the rim.
+        var base = pot.deflate(inset);
+        double half = PotPhysicsState.TORSO_WIDTH * .5 / Math.sqrt(2) - inset;
         double cx = (pot.minX + pot.maxX) * .5, cz = (pot.minZ + pot.maxZ) * .5;
-        var torso = new AABB(cx - half,
-                             pot.minY + PotPhysicsState.HEIGHT,
-                             cz - half,
-                             cx + half,
-                             pot.minY + PotPhysicsState.TORSO_TOP,
-                             cz + half);
-        return boxBlocked(pot.deflate(inset)) || boxBlocked(torso.deflate(inset));
+        var torso = new AABB(cx
+                - half, base.maxY, cz - half, cx + half, pot.minY + PotPhysicsState.TORSO_TOP - inset, cz + half);
+        return boxBlocked(base) || boxBlocked(torso);
     }
 
     private boolean boxBlocked(AABB box) {
