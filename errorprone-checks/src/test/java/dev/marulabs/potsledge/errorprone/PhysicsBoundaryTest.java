@@ -74,6 +74,43 @@ class PhysicsBoundaryTest {
     }
 
     @Test
+    void libraryMembersCannotLinkGameTypesThroughDescriptorsOrInferredCasts() {
+        helper.addSourceLines("Level.java", "package net.minecraft.world;", "public class Level {}")
+              .addSourceLines("Bridge.java",
+                              "package library;",
+                              "import net.minecraft.world.Level;",
+                              "public class Bridge {",
+                              "  public Bridge(Level level) {}",
+                              "  public static Level[][] field;",
+                              "  public static Level one() { return null; }",
+                              "  public static void accept(Level[] values) {}",
+                              "  public static java.util.List<Level> levels() { return null; }",
+                              "  public static void accept(int value) {}",
+                              "}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "import library.Bridge;",
+                              "class Test {",
+                              "  // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "  Object field = Bridge.field;",
+                              "  // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "  Object value = Bridge.one();",
+                              "  // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "  Object instance = new Bridge(null);",
+                              "  // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "  java.util.function.Supplier<Object> supplier = Bridge::one;",
+                              "  void receive() {",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.accept(null);",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    var first = Bridge.levels().get(0);",
+                              "    Bridge.accept(1);",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
     void physicsAndLibraryTypesAreAllowedAndTextIsIgnored() {
         helper.addSourceLines("Gson.java", "package com.google.gson;", "public class Gson {}")
               .addSourceLines("Nullable.java", "package org.jetbrains.annotations;", "public @interface Nullable {}")

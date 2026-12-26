@@ -9,9 +9,12 @@ import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.Type;
 
 @BugPattern(summary = "Keep physics independent of Minecraft, Fabric and mod adapters", severity = BugPattern.SeverityLevel.ERROR)
 public final class PhysicsBoundary extends BugChecker implements BugChecker.CompilationUnitTreeMatcher {
@@ -25,6 +28,45 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
     private static boolean forbidden(String name) {
         return within(name, "net.minecraft") || within(name, "com.mojang") || within(name, "net.fabricmc")
                 || within(name, "org.spongepowered") || (within(name, MOD) && !within(name, PHYSICS));
+    }
+
+    private static boolean forbiddenPackage(Symbol symbol) {
+        var owner = symbol.packge();
+        return owner != null && forbidden(owner.getQualifiedName()
+                                               .toString());
+    }
+
+    private static Symbol forbiddenType(Type type) {
+        while (type instanceof Type.ArrayType array) {
+            type = array.elemtype;
+        }
+        return type instanceof Type.ClassType && forbiddenPackage(type.tsym) ? type.tsym : null;
+    }
+
+    private static Symbol dependency(Tree node, VisitorState state) {
+        Symbol symbol = ASTHelpers.getSymbol(node);
+        if (symbol == null || forbiddenPackage(symbol)) {
+            return symbol;
+        }
+        if (!(symbol instanceof Symbol.MethodSymbol) && !(symbol instanceof Symbol.VarSymbol)) {
+            return null;
+        }
+        // A call can link a forbidden descriptor or insert a cast to an inferred type.
+        Symbol inferred = forbiddenType(ASTHelpers.getType(node));
+        if (inferred != null) {
+            return inferred;
+        }
+        Type signature = symbol.erasure(state.getTypes());
+        if (symbol instanceof Symbol.MethodSymbol) {
+            for (Type parameter : signature.getParameterTypes()) {
+                Symbol argument = forbiddenType(parameter);
+                if (argument != null) {
+                    return argument;
+                }
+            }
+            signature = signature.getReturnType();
+        }
+        return forbiddenType(signature);
     }
 
     @Override
@@ -59,11 +101,19 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
                 return check(node) ? null : super.visitMemberReference(node, unused);
             }
 
+            @Override
+            public Void visitMethodInvocation(MethodInvocationTree node, Void unused) {
+                return check(node) ? null : super.visitMethodInvocation(node, unused);
+            }
+
+            @Override
+            public Void visitNewClass(NewClassTree node, Void unused) {
+                return check(node) ? null : super.visitNewClass(node, unused);
+            }
+
             private boolean check(Tree node) {
-                Symbol symbol = ASTHelpers.getSymbol(node);
-                if (symbol == null || symbol.packge() == null || !forbidden(symbol.packge()
-                                                                                  .getQualifiedName()
-                                                                                  .toString())) {
+                Symbol symbol = dependency(node, state);
+                if (symbol == null) {
                     return false;
                 }
                 String dependency = symbol instanceof Symbol.PackageSymbol ? symbol.toString() : symbol.enclClass()
