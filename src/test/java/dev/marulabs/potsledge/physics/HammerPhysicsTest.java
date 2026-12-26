@@ -79,8 +79,8 @@ class HammerPhysicsTest {
     }
 
     // Whether the pot, the torso or the head is more than slack deep inside the box.
-    private static boolean inside(PotPhysicsState s, Box b, double slack) {
-        for (double[] shape : shapes(s)) {
+    private static boolean inside(double[][] shapes, Box b, double slack) {
+        for (double[] shape : shapes) {
             if (depth(b, shape, false) > slack && depth(b, shape, true) > slack) {
                 return true;
             }
@@ -116,7 +116,7 @@ class HammerPhysicsTest {
                           left + width,
                           bottom + random.nextDouble(.1, 3),
                           random.nextBoolean() ? P.stoneFriction() : 0);
-            if (!inside(start, box, -.05)) {
+            if (!inside(shapes(start), box, -.05)) {
                 boxes.add(box);
             }
         }
@@ -241,11 +241,13 @@ class HammerPhysicsTest {
             }
             double[][] before = shapes(s);
             var impact = HammerPhysics.substep(s, terrain, countsU, countsV, P);
+            double[][] after = shapes(s);
             for (Box box : terrain) {
-                String where = box + " at step " + i + ": pot=(" + s.u + "," + s.v + ") head=(" + s.headU() + ","
-                        + s.headV() + ")";
-                assertFalse(inside(s, box, 1e-6), "inside " + where);
-                assertFalse(passedThrough(before, shapes(s), box), "passed through " + where);
+                boolean penetrated = inside(after, box, 1e-6);
+                if (penetrated || passedThrough(before, after, box)) {
+                    fail((penetrated ? "inside " : "passed through ") + box + " at step " + i + ": pot=(" + s.u + ","
+                            + s.v + ") head=(" + s.headU() + "," + s.headV() + ")");
+                }
             }
             assertTrue(Math.hypot(s.vu, s.vv) <= HammerPhysics.MAX_POT_SPEED + 1e-9);
             assertTrue(impact.speed() >= 0 && impact.speed() <= 160 && impact.scrape() >= 0 && impact.scrape() <= 160);
@@ -263,7 +265,7 @@ class HammerPhysicsTest {
         var sliver = box(1.66, .5, 1.66, 1.6, P.stoneFriction());
         double[][] before = shapes(s);
         HammerPhysics.substep(s, List.of(sliver), 0, 0, P);
-        assertFalse(inside(s, sliver, 1e-6), "head at " + s.headU());
+        assertFalse(inside(shapes(s), sliver, 1e-6), "head at " + s.headU());
         assertFalse(passedThrough(before, shapes(s), sliver), "head at " + s.headU());
     }
 
@@ -291,7 +293,7 @@ class HammerPhysicsTest {
             HammerPhysics.substep(s, terrain, 0, 0, P);
             assertTrue(s.length >= MIN && s.length <= MAX, "length " + s.length + " at step " + i);
             for (Box box : terrain) {
-                assertFalse(inside(s, box, 1e-6), "inside " + box + " at step " + i);
+                assertFalse(inside(shapes(s), box, 1e-6), "inside " + box + " at step " + i);
             }
         }
     }

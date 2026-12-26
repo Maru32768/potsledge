@@ -255,9 +255,7 @@ class PhysicsMetamorphicTest {
         }
     }
 
-    @Property(tries = 60)
-    void arbitraryValidParamsStayFiniteAndWithinHardBounds(@ForAll long seed) {
-        var random = new Random(seed);
+    private static PhysicsParams randomParams(Random random) {
         PhysicsParams params = PhysicsParams.DEFAULT;
         for (RecordComponent component : PhysicsParams.class.getRecordComponents()) {
             String name = component.getName();
@@ -270,6 +268,62 @@ class PhysicsMetamorphicTest {
             };
             params = params.with(name, value);
         }
+        return params;
+    }
+
+    private static final double HALF_WIDTH = 2.55, ROOF = 5.25;
+
+    private static List<Box> room(double thickness, double friction, double gripSpeed) {
+        double edge = HALF_WIDTH + thickness;
+        return List.of(new Box(-edge, -thickness, edge, 0, friction, gripSpeed, 1),
+                       new Box(-edge, 0, -HALF_WIDTH, ROOF, friction, gripSpeed, 2),
+                       new Box(HALF_WIDTH, 0, edge, ROOF, friction, gripSpeed, 3),
+                       new Box(-edge, ROOF, edge, ROOF + thickness, friction, gripSpeed, 4));
+    }
+
+    @Property(tries = 64)
+    void fullSpeedImpactsStayInsideEvenInfinitelyThinWalls(@ForAll long seed) {
+        var random = new Random(seed);
+        var params = random.nextBoolean() ? P : randomParams(random);
+        double friction = switch (random.nextInt(4)) {
+            case 0 -> 0;
+            case 1 -> 2;
+            case 2 -> .005;
+            default -> params.stoneFriction();
+        };
+        var solid = room(1, friction, params.gripSpeed());
+        var thin = new ArrayList<>(room(random.nextBoolean() ? 0 : 1.0 / 1024, friction, params.gripSpeed()));
+        Collections.shuffle(thin, random);
+        var a = new PotPhysicsState(0, ROOF / 2 - SHOULDER, 0, 0);
+        a.angle = random.nextDouble(-Math.PI, Math.PI);
+        a.length = random.nextDouble(MIN, MAX);
+        a.aim(a.headRelU(), a.headRelV());
+        a.omega = random.nextDouble(-62, 62);
+        a.extensionSpeed = random.nextDouble(-120, 120);
+        double direction = random.nextDouble(-Math.PI, Math.PI);
+        a.vu = HammerPhysics.MAX_POT_SPEED * Math.cos(direction);
+        a.vv = HammerPhysics.MAX_POT_SPEED * Math.sin(direction);
+        var b = a.copy();
+        for (int i = 0; i < 96; i++) {
+            double u = random.nextDouble(-80, 80), v = random.nextDouble(-80, 80);
+            var impact = HammerPhysics.substep(a, solid, u, v, params);
+            var solver = HammerPhysics.substepWithSolver(b, thin, u, v, params);
+            String ctx = "seed=" + seed + " step=" + i;
+            assertTrue(Math.abs(b.u) + WIDTH / 2 <= HALF_WIDTH + 1e-6 && b.v >= -1e-6 && b.v + TORSO_TOP <= ROOF + 1e-6,
+                       ctx + " body");
+            assertTrue(Math.abs(b.headU()) + HEAD <= HALF_WIDTH + 1e-6 && b.headV() >= HEAD - 1e-6
+                    && b.headV() + HEAD <= ROOF + 1e-6, ctx + " head");
+            assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, ctx + " loops");
+            assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000, ctx + " passes");
+            assertStatesClose(a, b, 1e-9, ctx);
+            assertEquals(impact, solver.impact, ctx);
+        }
+    }
+
+    @Property(tries = 60)
+    void arbitraryValidParamsStayFiniteAndWithinHardBounds(@ForAll long seed) {
+        var random = new Random(seed);
+        var params = randomParams(random);
         var boxes = new ArrayList<Box>();
         boxes.add(new Box(-50, -1, 50, 0, params.stoneFriction(), params.gripSpeed(), 1));
         for (int i = 0; i < 6; i++) {

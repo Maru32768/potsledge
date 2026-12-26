@@ -39,6 +39,44 @@ class PlaneBasisTest {
     }
 
     @Test
+    void cardinalSlicesIncludeTheLastTouchingFaceOnEitherSide() {
+        double half = PotPhysicsState.WIDTH / 2;
+        for (double side : new double[]{-1, 1}) {
+            double edge = side * half;
+            double outside = side * Math.nextUp(half);
+            var east = new PlaneBasis(0);
+            var south = new PlaneBasis(90);
+            assertNotNull(east.chord(1, 2, edge, edge, half));
+            assertNull(east.chord(1, 2, outside, outside, half));
+            assertNotNull(south.chord(edge, edge, 1, 2, half));
+            assertNull(south.chord(outside, outside, 1, 2, half));
+        }
+    }
+
+    @Test
+    void aDiagonalCornerBecomesAThinObstacleAtTheCentreOfTheOverlap() {
+        double half = PotPhysicsState.WIDTH / 2;
+        for (double yaw : new double[]{45, -135}) {
+            var plane = new PlaneBasis(yaw);
+            double sign = Math.signum(yaw);
+            var graze = plane.sliceAabb(1, 2, 2.5, 3.5, 6, 7, half, .13, 8, 45);
+            assertNotNull(graze);
+            assertEquals(sign * 2.25 * Math.sqrt(2), graze.left(), 1e-12);
+            assertEquals(graze.left(), graze.right());
+            assertEquals(6, graze.bottom());
+            assertEquals(7, graze.top());
+            assertEquals(.13, graze.friction());
+            assertEquals(8, graze.gripSpeed());
+            assertEquals(45, graze.block());
+            var full = plane.sliceAabb(1, 2, 1, 2, 6, 7, half, .13, 8, 45);
+            assertNotNull(full);
+            double lo = (1 - half) * Math.sqrt(2), hi = (2 + half) * Math.sqrt(2);
+            assertEquals((yaw > 0 ? lo : -hi) + half, full.left(), 1e-12);
+            assertEquals((yaw > 0 ? hi : -lo) - half, full.right(), 1e-12);
+        }
+    }
+
+    @Test
     void cardinalSnapAlignsObliqueAnglesTo0_90_180_270() {
         var s = new PotPhysicsState(0, 0, 0, 37);
         s.snapCardinal(1);

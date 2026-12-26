@@ -280,6 +280,64 @@ class SolverTest {
         }
     }
 
+    @Test
+    void aDiagonalCornerImpactStopsOnlyThePointThatHitAndTransfersTheImpulse() {
+        var p = P.with("airDrag", 0);
+        double c = p.hammerBalance(), mass = p.bodyMass();
+        for (boolean torso : new boolean[]{false, true}) {
+            for (double side : new double[]{-1, 1}) {
+                var s = new PotPhysicsState(0, 0, 0, 0);
+                s.setHeadOffset(side * (torso ? -1.5 : 1.5), 0);
+                s.aim(s.headRelU(), 0);
+                s.vu = side * 30;
+                s.vv = 25;
+                double x = (torso ? TORSO_WIDTH / 2 : 1.5 + HEAD) + .04;
+                double y = (torso ? TORSO_TOP : s.headV() + HEAD) + .03;
+                double left = side > 0 ? x : -x - .0625;
+                var corner = new Box(left, y, left + .0625, y + .125, 0, p.gripSpeed(), 9);
+                var solver = HammerPhysics.solveSubstep(s, List.of(corner), 0, 0, p);
+                int hit = torso ? Solver.BODY : Solver.HAMMER;
+                int free = torso ? Solver.HAMMER : Solver.BODY;
+                assertEquals(torso ? 0 : 9, solver.impact.strikeBlock());
+                assertEquals(30, torso ? solver.impact.potSpeed() : solver.impact.speed(), 1e-5);
+                assertEquals((torso ? s.u : s.headU()) + side * .04, solver.px[hit], 1e-9);
+                assertEquals(0, solver.vx[hit], 1e-8);
+                // The unstruck point receives no external impulse. Its generalized momentum is conserved.
+                double hammer = (1 - c) * solver.vx[Solver.BODY] + c * solver.vx[Solver.HAMMER];
+                if (torso) {
+                    assertEquals(s.vu, hammer, 1e-8);
+                } else {
+                    assertEquals((mass + 1 - c) * s.vu, mass * solver.vx[free] + (1 - c) * hammer, 1e-8);
+                }
+                assertEquals(s.vv - p.gravity() * STEP_DT, solver.vy[hit], 1e-8);
+                assertEquals(solver.vy[hit], solver.vy[free], 1e-8);
+            }
+        }
+    }
+
+    @Test
+    void aSecondStepBeyondTheLipStillStopsTheHeadVertically() {
+        var p = P.with("airDrag", 0);
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1.5, 0);
+        s.aim(1.5, 0);
+        s.vu = 30;
+        s.vv = -20;
+        double lip = s.headV() - HEAD;
+        var upper = new Box(1, 0, s.headU() - HEAD + .02, lip, 0, p.gripSpeed(), 1);
+        var lower = new Box(s.headU() + HEAD + .02, 0, 3, lip - .01, 0, p.gripSpeed(), 2);
+        var missed = HammerPhysics.solveSubstep(s, List.of(upper), 0, 0, p);
+        var caught = HammerPhysics.solveSubstep(s, List.of(upper, lower), 0, 0, p);
+        double speed = s.vv - p.gravity() * STEP_DT;
+        assertEquals(speed, missed.vy[Solver.HAMMER], 1e-8);
+        assertEquals(0, missed.impact.speed());
+        assertEquals(-speed, caught.impact.speed(), 1e-5);
+        assertEquals(0, caught.vy[Solver.HAMMER], 1e-8);
+        assertEquals(s.vu, caught.vx[Solver.HAMMER], 1e-8);
+        double c = p.hammerBalance(), m = p.bodyMass();
+        assertEquals((m + 1 - c) * speed, (m + (1 - c) * (1 - c)) * caught.vy[Solver.BODY], 1e-8);
+    }
+
     @Property(tries = 80)
     void everyContactObeysItsFinalNormalImpulse(@ForAll long seed) {
         var random = new Random(seed);
