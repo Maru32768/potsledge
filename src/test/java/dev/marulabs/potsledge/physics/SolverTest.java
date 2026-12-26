@@ -218,15 +218,20 @@ class SolverTest {
 
     @Test
     void aSlidingHeadUsesTheAvailableLedgeGripBeforeTheBracketBudgetRunsOut() {
+        assertSlidingGrip(2.1, 1.3, .25, .4);
+        assertSlidingGrip(1.7, .8, .2, .02);
+    }
+
+    private static void assertSlidingGrip(double x, double aimX, double aimY, double minCap) {
         var s = new PotPhysicsState(0, 0, 0, 0);
-        s.setHeadOffset(2.1, .3);
-        s.aim(1.3, .25);
+        s.setHeadOffset(x, .3);
+        s.aim(aimX, aimY);
         double top = s.headV() - HEAD;
-        var ledge = new Box(1.78, top - 1, 2.42, top, P.stoneFriction(), P.gripSpeed(), 1);
+        var ledge = new Box(x - .32, top - 1, x + .32, top, P.stoneFriction(), P.gripSpeed(), 1);
         var solver = HammerPhysics.substepWithSolver(s, List.of(ledge), 0, 0, P);
         int floor = Solver.slot(Solver.HAMMER, Solver.FLOOR);
         double cap = P.stoneFriction() * P.headGrip() * solver.normalImpulse[floor];
-        assertTrue(cap > .4);
+        assertTrue(cap > minCap, "cap=" + cap);
         assertTrue(solver.vx[Solver.HAMMER] < -4);
         assertEquals(cap, Math.abs(solver.tangentImpulse[floor]), .001 * cap);
         assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 1200, "totalPasses=" + solver.totalPasses);
@@ -376,6 +381,19 @@ class SolverTest {
                        "seed=" + seed + " step=" + step + " outerLoops=" + solver.outerLoops);
             assertTrue(solver.totalPasses >= 1 && solver.totalPasses <= 10_000,
                        "seed=" + seed + " step=" + step + " totalPasses=" + solver.totalPasses);
+        }
+    }
+
+    @Test
+    void freeFlightNeedsNoFrictionRetries() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1.4, .2);
+        s.aim(1.2, .2);
+        var solver = HammerPhysics.substepWithSolver(s, List.of(), 0, 0, P);
+        assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 2, "outerLoops=" + solver.outerLoops);
+        for (int slot = 0; slot < 8; slot++) {
+            assertEquals(0, solver.normalImpulse[slot]);
+            assertEquals(0, solver.tangentImpulse[slot]);
         }
     }
 
