@@ -2,6 +2,7 @@ package dev.marulabs.potsledge.gametest;
 
 import dev.marulabs.potsledge.PhysicsRulesPatchC2SPayload;
 import dev.marulabs.potsledge.PhysicsRulesS2CPayload;
+import dev.marulabs.potsledge.PotCorrection;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.PotStateSyncC2SPayload;
 import dev.marulabs.potsledge.PotStateSyncC2SPayload.Layout;
@@ -14,7 +15,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.LevelResource;
@@ -22,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class MultiplayerCompatGameTest implements FabricGameTest {
@@ -66,6 +70,61 @@ public final class MultiplayerCompatGameTest implements FabricGameTest {
         pot.accept(player, pot.generation(), invalid);
         pot.tick();
         helper.assertTrue(pot.generation() > genBeforeInvalid, "Invalid legacy state must trigger rejection");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void aRejectedBurstCorrectsOnceAndResumesFromTheLastAcceptedPose(GameTestHelper helper) {
+        var session = TestPlayers.connect(helper, GameType.SURVIVAL);
+        var player = session.player();
+        var pot = helper.spawn(PotSledge.POT, new Vec3(2.5, 1, 2.5));
+        pot.setPlane(0f);
+        helper.assertTrue(player.startRiding(pot, true), "Player should mount pot");
+
+        int old = pot.generation();
+        double x = pot.getX(), y = pot.getY(), z = pot.getZ();
+        var first = new State(x + .125, y, z, 0, .25f, 1, 1, 0, 0, 0);
+        var impossible = new State(x + 20, y, z, 0, 0, 1, 1, 0, 0, 0);
+        var tail = new State(x + .375, y, z, 0, 0, 1, 1, 0, 0, 0);
+        pot.accept(player, old, first);
+        pot.accept(player, old, impossible);
+        pot.accept(player, old, tail);
+        pot.tick();
+        helper.assertValueEqual(pot.generation(), old + 1, "Rejected burst generation");
+        for (int tick = 0; tick < 30; tick++) {
+            pot.accept(player, old, tail);
+            pot.accept(player, old, impossible);
+            pot.tick();
+            helper.assertValueEqual(pot.getX(), first.x(), "Discarded packets moved the pot");
+        }
+        var next = new State(x + .5, y, z, 0, .5f, 1, 1, 0, 0, 0);
+        pot.accept(player, old + 1, next);
+        pot.accept(player, old, tail);
+        pot.tick();
+        helper.assertValueEqual(pot.getX(), next.x(), "First packet after the correction");
+        helper.assertValueEqual(pot.generation(), old + 1, "Stale packets changed the generation");
+
+        var corrections = new ArrayList<PotCorrection>();
+        for (var message : session.channel()
+                                  .outboundMessages()) {
+            if (message instanceof ClientboundCustomPayloadPacket packet
+                    && packet.payload() instanceof PotCorrection correction) {
+                corrections.add(correction);
+            }
+        }
+        helper.assertValueEqual(corrections.size(), 1, "Corrections during high RTT");
+        var correction = corrections.getFirst()
+                                    .snapshot();
+        helper.assertValueEqual(correction.entityId(), pot.getId(), "Corrected entity");
+        helper.assertValueEqual(correction.generation(), old + 1, "Correction generation");
+        helper.assertValueEqual(correction.state()
+                                          .x(),
+                                first.x(),
+                                "Corrected position");
+        helper.assertValueEqual(correction.state()
+                                          .angle(),
+                                first.angle(),
+                                "Corrected angle");
         helper.succeed();
     }
 

@@ -20,16 +20,23 @@ final class TestPlayers {
     }
 
     static ServerPlayer spawn(GameTestHelper helper, GameType gameType) {
+        return connect(helper, gameType).player();
+    }
+
+    record Session(ServerPlayer player, EmbeddedChannel channel) {
+    }
+
+    static Session connect(GameTestHelper helper, GameType gameType) {
         var level = helper.getLevel();
         var server = level.getServer();
         var profile = new GameProfile(UUID.randomUUID(), "test-mock-player");
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(server, level, profile, cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        var channel = new EmbeddedChannel(connection);
         server.getPlayerList()
               .placeNewPlayer(connection, player, cookie);
         player.setGameMode(gameType);
-        return player;
+        return new Session(player, channel);
     }
 }
