@@ -98,6 +98,30 @@ class PhysicsMetamorphicTest {
         }
     }
 
+    @Test
+    void aFaceAtTheGripLimitCountsInEitherOrderButTheNextGapDoesNot() {
+        var start = new PotPhysicsState(0, 0, 0, 0);
+        start.vu = 1;
+        start.vv = -1;
+        double gap = 1e-12, limit = gap + 1e-7;
+        var near = strip(false, -1, 0, gap, 0, 1);
+        for (double distance : new double[]{Math.nextDown(limit), limit, Math.nextUp(limit)}) {
+            var far = strip(false, 0, 1, distance, 2, 2);
+            double grip = distance > limit ? 0 : 2;
+            var expected = start.copy();
+            var floor = strip(false, -1, 1, gap, grip, 1);
+            HammerPhysics.substep(expected, List.of(floor), 0, 0, P);
+            for (var order : List.of(List.of(near, far), List.of(far, near))) {
+                var actual = start.copy();
+                var solver = HammerPhysics.substepWithSolver(actual, order, 0, 0, P);
+                int slot = Solver.slot(Solver.BODY, Solver.FLOOR);
+                assertTrue(solver.normalImpulse[slot] > 0);
+                assertEquals(grip * P.potGrip(), solver.friction[slot]);
+                assertStatesClose(expected, actual, 1e-10, order.toString());
+            }
+        }
+    }
+
     private static Box strip(boolean wall, double low, double high, double gap, double friction, int block) {
         return wall ? new Box(1.5 + gap, SHOULDER + low, 2.5, SHOULDER + high, friction, P.gripSpeed(), block)
                 : new Box(low, -1, high, -gap, friction, P.gripSpeed(), block);

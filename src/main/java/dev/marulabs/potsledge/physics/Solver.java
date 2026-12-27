@@ -571,7 +571,8 @@ final class Solver {
                 }
                 double back = vertical ? right - box.left() : top - box.bottom();
                 double ahead = vertical ? box.right() - left : box.top() - bottom;
-                if (distance < gap[slot] - TOUCH || (seen & (1 << slot)) == 0) {
+                // Use the same rounded limit in both orders. Subtracting TOUCH from the farther gap can lose a tie.
+                if (distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0) {
                     seen |= 1 << slot;
                     friction[slot] = rub;
                     block[slot] = box.block();
