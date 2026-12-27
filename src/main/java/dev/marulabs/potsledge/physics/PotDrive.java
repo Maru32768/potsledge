@@ -26,7 +26,8 @@ public final class PotDrive {
 
     // Follows, in order, all that moves the pot: enough to move another one exactly the same way.
     public interface Recorder {
-        void onReset(PotPhysicsState state);
+        // Returns the state to go on from: this one, or another that a State could only round.
+        PotPhysicsState onReset(PotPhysicsState state);
 
         void onTurn(PotPhysicsState state);
 
@@ -71,10 +72,10 @@ public final class PotDrive {
         clearInput();
         substepsSinceSync = 0;
         clearSync();
-        prevPose = currPose = capture(state);
         if (recorder != null) {
-            recorder.onReset(state);
+            state = recorder.onReset(state);
         }
+        prevPose = currPose = capture(state);
         return currPose;
     }
 

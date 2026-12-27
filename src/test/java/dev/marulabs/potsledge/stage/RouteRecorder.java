@@ -14,13 +14,26 @@ import java.util.List;
 // will use, so a climb the replay could not repeat is known at the moment it parts from it, not at the summit.
 public final class RouteRecorder implements PotDrive.Recorder {
     private static final int REST = 20 * HammerPhysics.STEPS;
+    // How long the pot stands still at a place before the player can go back there, and how far apart such
+    // places are.
+    private static final int FOOTHOLD_REST = 5 * HammerPhysics.STEPS;
+    private static final double FOOTHOLD_GAP = 1;
+
+    // The climb as it was when the pot came to rest: its last move may have grown since.
+    private record Foothold(PotPhysicsState state, int moves, StageClimber.Move last, int substeps) {
+        boolean near(PotPhysicsState pot) {
+            return Math.hypot(Math.hypot(pot.x() - state.x(), pot.z() - state.z()), pot.v - state.v) < FOOTHOLD_GAP;
+        }
+    }
 
     private final StageTerrain terrain;
     private final StageClimber climber;
     private final List<StageClimber.Move> moves = new ArrayList<>();
     // Null while the pot is somewhere the replay would not be.
     private @Nullable PotPhysicsState twin;
-    private int substeps, rested;
+    private int substeps, rested, still;
+    private final List<Foothold> footholds = new ArrayList<>();
+    private @Nullable Foothold returning;
 
     public RouteRecorder(Stage stage) {
         terrain = StageTerrain.of(stage);
@@ -41,12 +54,44 @@ public final class RouteRecorder implements PotDrive.Recorder {
         return true;
     }
 
+    // Has the climb go on from the last foothold, or from the one before if the pot is still at the last, once
+    // the pot is reset. Returns where that is, or null with nowhere to go back to.
+    public @Nullable PotPhysicsState goBack() {
+        if (footholds.isEmpty()) {
+            return null;
+        }
+        if (footholds.size() > 1 && twin != null && footholds.getLast()
+                                                             .near(twin)) {
+            footholds.removeLast();
+        }
+        returning = footholds.getLast();
+        return returning.state.copy();
+    }
+
     @Override
-    public void onReset(PotPhysicsState state) {
-        moves.clear();
-        substeps = rested = 0;
+    public PotPhysicsState onReset(PotPhysicsState state) {
+        rested = still = 0;
+        if (returning != null) {
+            while (footholds.getLast() != returning) {
+                footholds.removeLast();
+            }
+            moves.subList(returning.moves, moves.size())
+                 .clear();
+            moves.set(returning.moves - 1, returning.last);
+            substeps = returning.substeps;
+            twin = returning.state.copy();
+            returning = null;
+            return twin.copy();
+        }
         twin = terrain.start();
         compare(state);
+        // A pot mounted anywhere else can still go back to a foothold of the climb so far.
+        if (twin != null) {
+            moves.clear();
+            footholds.clear();
+            substeps = 0;
+        }
+        return state;
     }
 
     @Override
@@ -67,6 +112,13 @@ public final class RouteRecorder implements PotDrive.Recorder {
         substeps++;
         rested = climber.atGoal(twin) ? rested + 1 : 0;
         compare(state);
+        still = state.load > 0 && Math.hypot(state.vu, state.vv) < .05 ? still + 1 : 0;
+        // Going on from a whole tick keeps the ticks of the replay those of the climb.
+        if (twin != null && still >= FOOTHOLD_REST && substeps % HammerPhysics.STEPS == 0
+                && (footholds.isEmpty() || !footholds.getLast()
+                                                     .near(twin))) {
+            footholds.add(new Foothold(twin.copy(), moves.size(), moves.getLast(), substeps));
+        }
     }
 
     private void add(StageClimber.Move move) {

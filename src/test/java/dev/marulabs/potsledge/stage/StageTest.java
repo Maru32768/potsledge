@@ -153,6 +153,22 @@ class StageTest {
     }
 
     @Test
+    void onlyTheLastLegOfTheDemoDropsAPotToTheGround() throws IOException {
+        var blocks = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")))
+                          .blocks();
+        for (int along = 17; along <= 47; along++) {
+            for (int across = 0; across < Stage.LANE; across++) {
+                assertNotNull(blocks.get(List.of(along, 44, 12 + across)), "a hole under the way east at x " + along);
+                if (along <= 32) {
+                    int z = along - 14;
+                    assertNotNull(blocks.get(List.of(21 + across, 44, z)), "a hole under the way south at z " + z);
+                }
+            }
+        }
+        assertNull(blocks.get(List.of(41, 44, 9)));
+    }
+
+    @Test
     void namesTheLineOfACharacterWithoutABlock() {
         var e = assertThrows(IllegalArgumentException.class, () -> Stage.parse(List.of("@ 0 0", "|x|")));
         assertTrue(e.getMessage()

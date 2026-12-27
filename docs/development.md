@@ -47,7 +47,8 @@ Error Prone runs on both mod and test compilation with `-Werror`. A custom BugCh
 The demo video replays the mouse input in `demo/climb.txt`. To use your own climb, run `./gradlew runRecordClimb`. The client opens a new demo world. Climb into the pot and play to the summit:
 
 - A red square in the top-left corner shows that the climb is being recorded. Falls and pauses do not stop the recording, and paused time is left out.
-- The square disappears once the climb can no longer be replayed, for example after you leave the pot, change a physics setting, change a block near the pot, or play for more than an hour. Close the client and run the task again.
+- Press `R` after a fall to go back to where the pot last stood still for a quarter of a second. Everything since then is cut from the recording. Press it again to go back one place further.
+- The square disappears once the climb can no longer be replayed, for example after you leave the pot, change a physics setting, change a block near the pot, or play for more than an hour. If `R` does not bring it back, close the client and run the task again.
 - Rest on the gold at the summit for a second. The client replays the climb to check it, overwrites `demo/climb.txt`, and closes.
 
 Then run `./gradlew :test --tests '*StageReplayTest'` to check the route through the client driver and server validation, and refresh the README images as described below.
@@ -78,7 +79,7 @@ The client sends state synchronization packets at `20` Hz (every `16` substeps),
 
 ## Demo course (`demo/stage.txt`)
 
-`demo/stage.txt` defines a vanilla-block climbing course built on a Superflat world. The route climbs the south face of a rock peak across grass, quarry ledges, ice, and an amethyst-and-copper geode, then leaves the cliff face and rotates the movement plane three times (south, east, and north) across suspended platforms before returning to the summit beacon. Plane-rotation pads are `3x3` chiseled copper platforms. Each character in `demo/stage.txt` represents one block in a side-view cross-section, and the file header documents the syntax. Only vanilla blocks are used.
+`demo/stage.txt` defines a vanilla-block climbing course built on a Superflat world. The route climbs the south face of a rock peak across grass, quarry ledges, ice, and an amethyst-and-copper geode, then leaves the cliff face and rotates the movement plane three times (south, east, and north) across suspended platforms before returning to the summit beacon. A glass floor under the southward and eastward legs catches falls, and copper steps lead back up to the pad. Only a fall on the last leg drops to the ground. Plane-rotation pads are `3x3` chiseled copper platforms. Each character in `demo/stage.txt` represents one block in a side-view cross-section, and the file header documents the syntax. Only vanilla blocks are used.
 
 The mod JAR carries this file. `DemoWorld` adds a row for the course to the bottom of the world list, creates a `potsledge-demo` save when a player opens the row, and builds the course before the world's first tick. A marker file named `potsledge-demo` inside the save identifies it, and the row is hidden while such a save exists. The mod never creates the demo in an existing folder. An edited course therefore reaches only demo worlds created afterwards. The datapack below is for editing the course.
 

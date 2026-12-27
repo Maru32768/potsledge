@@ -570,19 +570,22 @@ goal 41 55
 |......................................|
 |....w.................................|
 
-; Out from the rock: south over the drop from the top calcite step.
-@z 3 46 21 23
-|............|
-|............|
-|............|
-|............|
-|............|
-|.........OOO|
-|...s..s..uuu|
-|.........uuu|
+; Out from the rock: south over the drop from the top calcite step. A pot that falls here or on the way east
+; lands on the glass, and the copper steps lead it back up to the pad it left.
+@z 3 44 21 23
+|................|
+|................|
+|................|
+|................|
+|................|
+|.........OOO....|
+|...s..s..uuu....|
+|.........uuu.uu.|
+|u...........uuu.|
+|uggggggggggggggu|
 
 ; East, in front of the rock.
-@ 24 48 12 14
+@ 24 44 12 14
 |................|
 |................|
 |................|
@@ -593,9 +596,19 @@ goal 41 55
 |......QQ........|
 |......QQ........|
 |...UUUQQ........|
+|................|
+|u...............|
+|u...............|
+|uggggggggggggggg|
+@ 17 44 12 14
+|...u|
+|...u|
+|uggg|
+@ 43 44 12 14
+|ggggu|
 
-; And north again, onto the summit.
-@z 3 50 40 42
+; And north again, onto the summit. Nothing catches a fall here.
+@z 3 44 40 42
 |............|
 |............|
 |............|
@@ -605,3 +618,9 @@ goal 41 55
 |.........OOO|
 |.........uuu|
 |.........uuu|
+|............|
+|............|
+|............|
+|............|
+|............|
+|.........ggg|

@@ -149,6 +149,63 @@ class RouteRecorderTest {
     }
 
     @Test
+    void goesBackToAFootholdAndForgetsWhatCameAfter(@TempDir Path dir) throws IOException {
+        var stage = Stage.parse(List.of("start 0 0", "goal 0 0"));
+        var player = new Player(stage);
+        var random = new Random(3);
+        player.idle(.503);
+        var first = player.drive.state()
+                                .copy();
+        for (int round = 0; round < 5; round++) {
+            for (int tries = 0; tries < 50 && apart(player.drive.state(), first) < 6; tries++) {
+                player.play(1, 144, random);
+            }
+            player.drive.addMouse(3, 5);
+            player.idle(1.2);
+            goBackTo(first, player);
+            assertTrue(player.recorder.recording());
+            player.play(.3, 144, random);
+        }
+        goBackTo(first, player);
+        player.idle(1.51);
+        var file = dir.resolve("climb.txt");
+        assertTrue(player.recorder.save(file));
+        var frames = DemoReplay.frames(stage, StageTerrain.of(stage), file);
+        assertTrue(frames.size() < 100, "kept " + frames.size() + " frames of what was cut");
+        assertTrue(frames.stream()
+                         .allMatch(frame -> Math.hypot(frame.x() - first.x(), frame.z() - first.z()) < .5));
+    }
+
+    private static void goBackTo(PotPhysicsState foothold, Player player) {
+        PotPhysicsState to;
+        do {
+            to = player.recorder.goBack();
+            assertNotNull(to);
+            // A correction carries the pose in floats, and only roughly where the pot is to go.
+            player.drive.reset(new PotDrive(to).pose(), player.terrain);
+            assertEquals(to.targetU, player.drive.state().targetU);
+        } while (apart(to, foothold) > .5);
+    }
+
+    private static double apart(PotPhysicsState a, PotPhysicsState b) {
+        return Math.hypot(a.x() - b.x(), a.z() - b.z());
+    }
+
+    @Test
+    void goesBackToTheClimbAfterMountingElsewhere() {
+        var player = new Player(PAD);
+        assertNull(player.recorder.goBack(), "nowhere to go back to yet");
+        player.idle(1);
+        player.drive.reset(player.start(.25), player.terrain);
+        assertFalse(player.recorder.recording());
+        assertNotNull(player.recorder.goBack());
+        player.drive.reset(player.start(.25), player.terrain);
+        assertTrue(player.recorder.recording());
+        player.idle(1);
+        assertTrue(player.recorder.recording());
+    }
+
+    @Test
     void savesNothingAwayFromTheSummit(@TempDir Path dir) throws IOException {
         var player = new Player(Stage.parse(List.of("start 0 0", "goal 4 0")));
         player.idle(2);
