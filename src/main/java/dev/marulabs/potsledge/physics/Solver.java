@@ -331,20 +331,7 @@ final class Solver {
                 }
                 stop(mass, 1, 0);
             }
-            for (int direction = 0; direction < 4; direction++) {
-                double out = min(depth[slot(mass, direction)], PUSH_OUT);
-                if (out == 0) {
-                    continue;
-                }
-                // A turn can renew the same overlap every substep. Adding a push after the sweep has
-                // already cleared it can drive even a speed-capped pot past the server's tick limit.
-                double away = NORMAL_X[direction] * freeX + NORMAL_Y[direction] * freeY;
-                double extra = max(0, out - max(0, away));
-                if (extra > 0) {
-                    boolean vertical = NORMAL_X[direction] == 0;
-                    slide(mass, vertical, (vertical ? NORMAL_Y[direction] : NORMAL_X[direction]) * extra);
-                }
-            }
+            pushOut(mass, freeX, freeY);
         }
         double bodyWas = py[BODY], headWas = py[HAMMER];
         double tolerance = travelTolerance();
@@ -380,6 +367,23 @@ final class Solver {
                             impactBlock(strikeBox, strikeDir),
                             impactBlock(scrapeBox, scrapeDir),
                             (float) min(160, pot));
+    }
+
+    private void pushOut(int mass, double freeX, double freeY) {
+        for (int direction = 0; direction < 4; direction++) {
+            double out = min(depth[slot(mass, direction)], PUSH_OUT);
+            if (out == 0) {
+                continue;
+            }
+            // A turn can renew the same overlap every substep. Adding a push after the sweep has
+            // already cleared it can drive even a speed-capped pot past the server's tick limit.
+            double away = NORMAL_X[direction] * freeX + NORMAL_Y[direction] * freeY;
+            double extra = max(0, out - max(0, away));
+            if (extra > 0) {
+                boolean vertical = NORMAL_X[direction] == 0;
+                slide(mass, vertical, (vertical ? NORMAL_Y[direction] : NORMAL_X[direction]) * extra);
+            }
+        }
     }
 
     private int remainingSolves() {
