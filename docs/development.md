@@ -22,9 +22,17 @@ Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_H
 ./gradlew runClient                  # Launch the development Minecraft client
 ./gradlew demoMedia                  # Record the full demo, a short loop, and the pot decorations
 ./gradlew updateReadmeMedia          # Record and replace the pot decorations image in the READMEs
+./gradlew publishCurseforge -PdryRun # Validate CurseForge release metadata without uploading
 ```
 
-The distributable mod JAR is written to `build/libs/potsledge-0.1.0.jar`.
+The distributable mod JAR is written to `build/libs/potsledge-1.0.0.jar`.
+
+## Releasing
+
+Pushing a version tag matching `version` in `gradle.properties` (for example `v1.0.0` when `version=1.0.0`) triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml):
+
+1. `github-release` verifies that the tag matches `gradle.properties`, runs `build`, `:buildSrc:test`, and `verifyProductionServer`, and creates the GitHub Release with `potsledge-<version>.jar` and generated release notes.
+2. `curseforge` downloads the verified JAR artifact from `github-release` and publishes it to CurseForge (`CURSEFORGE_PROJECT_ID` variable or `curseforge_project_id`, authenticated via the `CURSEFORGE_TOKEN` secret). The workflow can also be re-run for an existing `v*` tag via `workflow_dispatch`.
 
 ## Formatting, static analysis, and tests
 

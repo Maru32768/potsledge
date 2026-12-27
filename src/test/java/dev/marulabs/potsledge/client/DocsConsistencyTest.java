@@ -75,6 +75,11 @@ class DocsConsistencyTest {
             assertTrue(devDoc.contains("`" + value + "`"),
                        "docs/development.md must mention `" + value + "` from gradle.properties (" + key + ")");
         }
+        String modVersion = props.getProperty("version");
+        assertNotNull(modVersion, "Missing version in gradle.properties");
+        String expectedJar = "`build/libs/potsledge-" + modVersion + ".jar`";
+        assertTrue(devDoc.contains(expectedJar),
+                   "docs/development.md must mention " + expectedJar + " from gradle.properties (version)");
     }
 
     @Test

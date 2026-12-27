@@ -2,6 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
     id 'com.diffplug.spotless' version '8.10.3'
     id 'net.ltgt.errorprone' version '5.1.1'
+    id 'me.modmuss50.mod-publish-plugin' version '2.2.1'
 }
 
 spotless {
@@ -143,7 +144,7 @@ tasks.withType(JavaCompile).configureEach {
         }
     }
 }
-processResources {
+tasks.withType(ProcessResources).configureEach {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand(version: project.version) }
 }
@@ -185,6 +186,33 @@ tasks.named('check') {
     dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('compileClientSmokeJava')
 }
 jar { from('LICENSE') }
+
+publishMods {
+    def customJar = providers.gradleProperty('publishJar')
+    if (customJar.isPresent()) {
+        file = customJar.map { layout.projectDirectory.file(it) }
+    } else {
+        file = remapJar.archiveFile
+    }
+    def ver = project.version.toString()
+    type = ver.contains('-alpha') ? ALPHA : (ver.contains('-') ? BETA : STABLE)
+    displayName = "Pot & Sledge ${project.version}"
+    changelog = providers.environmentVariable('RELEASE_CHANGELOG').orElse("Release ${project.version}")
+    modLoaders.add('fabric')
+    dryRun = providers.gradleProperty('dryRun').isPresent()
+
+    curseforge {
+        projectId = providers.environmentVariable('CURSEFORGE_PROJECT_ID')
+                .orElse(providers.gradleProperty('curseforge_project_id'))
+        accessToken = providers.environmentVariable('CURSEFORGE_TOKEN')
+        minecraftVersions.add(providers.gradleProperty('minecraft_version'))
+        javaVersions.add(JavaVersion.VERSION_21)
+        client = true
+        server = true
+        changelogType = 'markdown'
+        requires('fabric-api')
+    }
+}
 
 tasks.register('gametestJar', Jar) {
     from sourceSets.gametest.output
