@@ -182,7 +182,8 @@ public final class DemoMedia implements ClientModInitializer {
     }
 
     private static PotDecoration decoration(Material material) {
-        return material == Material.NONE ? PotDecoration.NONE : new PotDecoration(material, PotDecoration.MAX_LEVEL);
+        return material == Material.NONE ? PotDecoration.UNDECORATED
+                : new PotDecoration(material, PotDecoration.MAX_LEVEL);
     }
 
     private Set<ChunkPos> build(MinecraftServer server) {

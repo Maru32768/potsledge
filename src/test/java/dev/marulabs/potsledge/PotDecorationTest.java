@@ -75,22 +75,20 @@ class PotDecorationTest {
             tested.add(item);
             var pot = pot();
             for (int i = 1; i <= PotDecoration.MAX_LEVEL; i++) {
+                var before = PotDecoration.of(pot);
                 var result = craft(new ItemStack(item), ItemStack.EMPTY, ItemStack.EMPTY, pot);
                 var decoration = PotDecoration.of(result);
                 assertSame(item, decoration.material().item);
                 assertEquals(material, decoration.material());
                 assertEquals(i, decoration.level());
-                assertEquals(i - 1,
-                             PotDecoration.of(pot)
-                                          .level());
-                assertTrue(decoration.coverage() > PotDecoration.of(pot)
-                                                                .coverage());
+                assertEquals(i - 1, before.level());
+                assertTrue(decoration.coverage() > before.coverage());
                 var tag = new CompoundTag();
                 decoration.write(tag);
-                assertEquals(decoration, PotDecoration.read(tag));
+                var loaded = PotDecoration.read(tag);
+                assertEquals(decoration, loaded);
                 assertEquals(decoration, PotDecoration.unpack(decoration.packed()));
-                pot = PotDecoration.read(tag)
-                                   .applyTo(pot());
+                pot = loaded.applyTo(pot());
             }
             assertEquals(1,
                          PotDecoration.of(pot)
@@ -152,11 +150,11 @@ class PotDecorationTest {
     }
 
     @Test
-    void missingAndInvalidDecorationsAreNone() {
-        assertEquals(PotDecoration.NONE, PotDecoration.of(pot()));
-        assertEquals(PotDecoration.NONE, PotDecoration.read(new CompoundTag()));
+    void missingAndInvalidDecorationsAreUndecorated() {
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.of(pot()));
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.read(new CompoundTag()));
         for (int packed : new int[]{0, -1, 1, 19 << 8, 19 << 8 | 51, 23 << 8 | 1, Integer.MAX_VALUE}) {
-            assertEquals(PotDecoration.NONE, PotDecoration.unpack(packed));
+            assertEquals(PotDecoration.UNDECORATED, PotDecoration.unpack(packed));
         }
         assertEquals(new PotDecoration(Material.GOLD, 50), PotDecoration.unpack(19 << 8 | 50));
     }
@@ -165,14 +163,14 @@ class PotDecorationTest {
     void onlyAnIntTagCanStoreADecoration() {
         var tag = new CompoundTag();
         tag.putByte("potsledge:decoration", (byte) 50);
-        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.read(tag));
         tag.putShort("potsledge:decoration", (short) 4914);
-        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.read(tag));
         tag.putString("potsledge:decoration", "4914");
-        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.read(tag));
         tag.putLong("potsledge:decoration", (1L << 32) + 4914);
-        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.read(tag));
         tag.putDouble("potsledge:decoration", 4914.9);
-        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        assertEquals(PotDecoration.UNDECORATED, PotDecoration.read(tag));
     }
 }

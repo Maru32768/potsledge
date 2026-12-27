@@ -10,7 +10,7 @@ import net.minecraft.world.item.component.CustomData;
 
 public record PotDecoration(Material material, int level) {
     public static final int MAX_LEVEL = 50;
-    public static final PotDecoration NONE = new PotDecoration(Material.NONE, 0);
+    public static final PotDecoration UNDECORATED = new PotDecoration(Material.NONE, 0);
     private static final String KEY = "potsledge:decoration";
 
     public enum Surface {
@@ -88,18 +88,18 @@ public record PotDecoration(Material material, int level) {
     static PotDecoration unpack(int packed) {
         int level = packed & 255;
         if (level == 0 || level > MAX_LEVEL) {
-            return NONE;
+            return UNDECORATED;
         }
         for (var material : Material.ALL) {
             if (material != Material.NONE && material.id == packed >>> 8) {
                 return new PotDecoration(material, level);
             }
         }
-        return NONE;
+        return UNDECORATED;
     }
 
     static PotDecoration read(CompoundTag tag) {
-        return tag.contains(KEY, Tag.TAG_INT) ? unpack(tag.getInt(KEY)) : NONE;
+        return tag.contains(KEY, Tag.TAG_INT) ? unpack(tag.getInt(KEY)) : UNDECORATED;
     }
 
     void write(CompoundTag tag) {
@@ -112,7 +112,7 @@ public record PotDecoration(Material material, int level) {
 
     public static PotDecoration of(ItemStack stack) {
         var data = stack.get(DataComponents.CUSTOM_DATA);
-        return data == null ? NONE : read(data.copyTag());
+        return data == null ? UNDECORATED : read(data.copyTag());
     }
 
     ItemStack applyTo(ItemStack stack) {

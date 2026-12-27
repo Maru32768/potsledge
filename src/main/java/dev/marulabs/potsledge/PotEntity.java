@@ -69,7 +69,7 @@ public final class PotEntity extends Entity {
     private Vec3 destination = Vec3.ZERO;
     private int lerpSteps;
     private @Nullable State prediction;
-    private PotDecoration decoration = PotDecoration.NONE;
+    private PotDecoration decoration = PotDecoration.UNDECORATED;
 
     public PotEntity(EntityType<? extends PotEntity> type, Level level) {
         super(type, level);
