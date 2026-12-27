@@ -2,6 +2,9 @@ package dev.marulabs.potsledge.stage;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -120,7 +123,7 @@ class StageTest {
 
     @Test
     void theCourseInTheRepositoryStandsOnItsBlocks() throws Exception {
-        var course = Stage.parse(java.nio.file.Files.readAllLines(java.nio.file.Path.of("demo/stage.txt")));
+        var course = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
         var blocks = course.blocks();
         int lane = Stage.LANE / 2;
         assertNull(blocks.get(List.of(course.start()
