@@ -17,6 +17,7 @@ import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Type;
+import com.sun.tools.javac.tree.JCTree;
 
 @BugPattern(summary = "Keep physics independent of Minecraft, Fabric and mod adapters", severity = BugPattern.SeverityLevel.ERROR)
 public final class PhysicsBoundary extends BugChecker implements BugChecker.CompilationUnitTreeMatcher {
@@ -56,6 +57,20 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
     }
 
     private static Symbol dependency(Tree node, VisitorState state) {
+        // Even zero trailing arguments make javac allocate an array of the inferred element type.
+        Type element = switch (node) {
+            case JCTree.JCMethodInvocation call -> call.varargsElement;
+            case JCTree.JCNewClass constructor -> constructor.varargsElement;
+            case JCTree.JCMemberReference reference -> reference.varargsElement;
+            default -> null;
+        };
+        if (element != null) {
+            Symbol dependency = forbiddenType(state.getTypes()
+                                                   .erasure(element));
+            if (dependency != null) {
+                return dependency;
+            }
+        }
         if (node instanceof LambdaExpressionTree || node instanceof MemberReferenceTree) {
             // The bootstrap method links the instantiated functional signature as well as the implementation.
             Type target = ASTHelpers.getType(node);

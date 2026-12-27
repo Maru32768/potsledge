@@ -142,6 +142,37 @@ class PhysicsBoundaryTest {
     }
 
     @Test
+    void emptyGenericVarargsStillCreateAnArrayAtTheCallSite() {
+        helper.addSourceLines("Level.java", "package net.minecraft.world;", "public class Level {}")
+              .addSourceLines("Bridge.java",
+                              "package library;",
+                              "import java.util.List;",
+                              "import net.minecraft.world.Level;",
+                              "public class Bridge {",
+                              "  public static List<Level> levels() { return null; }",
+                              "  @SafeVarargs public static <T> void consume(List<T> list, T... rest) {}",
+                              "  @SafeVarargs public <T> Bridge(List<T> list, T... rest) {}",
+                              "  public static void register(java.util.function.Consumer<List<Level>> action) {}",
+                              "}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "import library.Bridge;",
+                              "class Test {",
+                              "  void call() {",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.consume(Bridge.levels());",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    new Bridge(Bridge.levels());",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.register(Bridge::consume);",
+                              "    Bridge.consume(java.util.List.of(1));",
+                              "    new Bridge(java.util.List.of(1));",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
     void physicsAndLibraryTypesAreAllowedAndTextIsIgnored() {
         helper.addSourceLines("Gson.java", "package com.google.gson;", "public class Gson {}")
               .addSourceLines("Nullable.java", "package org.jetbrains.annotations;", "public @interface Nullable {}")
