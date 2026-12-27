@@ -31,36 +31,20 @@ public final class StageClimber {
     private static final int SECONDS = 900;
     // Capture retains two poses per tick. A short line can request hours of frames before reaching the goal.
     private static final int MAX_ROUTE_TICKS = 60 * 60 * 20;
-    static final int MAX_ROUTE_SUBSTEPS = MAX_ROUTE_TICKS * HammerPhysics.STEPS;
-    // An hour of a player's mouse, a line for each substep, takes about 20 MiB.
-    private static final int MAX_ROUTE_BYTES = 32 * 1024 * 1024;
-    // A player turns anywhere on a pad and so comes up beside the goal's column, this far from it at most while
-    // on the summit's gold.
-    private static final int SUMMIT_REACH = 3;
+    private static final int MAX_ROUTE_BYTES = 4 * 1024 * 1024;
     private static final Stroke TURN_TICK = new Stroke(0, 0, 0, 1);
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
 
     sealed interface Move {
         default void play(PotPhysicsState s, CollisionWorld terrain) {
-            play(s, terrain, stepped -> {
-            });
+            play(s, terrain, null);
         }
 
-        void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> everySubstep);
+        void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample);
 
         static @Nullable Move parse(String line) {
-            String[] word = line.split(" ", 6);
+            String[] word = line.split(" ", 5);
             try {
-                if (word[0].equals("mouse")) {
-                    return word.length == 5 ? new Mouse(Double.parseDouble(word[1]),
-                                                        Double.parseDouble(word[2]),
-                                                        Integer.parseInt(word[3]),
-                                                        Integer.parseInt(word[4]))
-                            : null;
-                }
-                if (word[0].equals("yaw")) {
-                    return word.length == 2 ? new Yaw(Double.parseDouble(word[1])) : null;
-                }
                 if (word[0].equals("turn")) {
                     return word.length == 2 ? new Turn(Integer.parseInt(word[1])) : null;
                 }
@@ -96,7 +80,7 @@ public final class StageClimber {
         }
 
         @Override
-        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> everySubstep) {
+        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
             double from = s.plane.yawDeg();
             double delta = IEEEremainder(yaw - from, 360);
             int ticks = ticks(from);
@@ -106,43 +90,7 @@ public final class StageClimber {
                 if (delta != 0) {
                     PotDrive.turnTo(s, from + delta * tick / ticks, terrain);
                 }
-                TURN_TICK.play(s, terrain, everySubstep);
-            }
-        }
-    }
-
-    // A player's own turn, which takes no time.
-    record Yaw(double degrees) implements Move {
-        Yaw {
-            if (!Double.isFinite(degrees)) {
-                throw new IllegalArgumentException("Yaw must be finite: " + degrees);
-            }
-        }
-
-        @Override
-        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> everySubstep) {
-            PotDrive.turnTo(s, degrees, terrain);
-        }
-    }
-
-    // A player's own mouse: substeps that each take one of the equal shares of a frame's counts.
-    record Mouse(double u, double v, int shares, int substeps) implements Move {
-        Mouse {
-            if (!Double.isFinite(u) || !Double.isFinite(v) || shares < 1 || substeps < 1) {
-                throw new IllegalArgumentException("Invalid mouse input: " + u + " " + v + " " + shares + " "
-                        + substeps);
-            }
-        }
-
-        boolean sameRate(Mouse other) {
-            return u / shares == other.u / other.shares && v / shares == other.v / other.shares;
-        }
-
-        @Override
-        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> everySubstep) {
-            for (int i = 0; i < substeps; i++) {
-                HammerPhysics.substep(s, terrain.slice(s), u / shares, v / shares, PhysicsParams.DEFAULT);
-                everySubstep.accept(s);
+                TURN_TICK.play(s, terrain, sample);
             }
         }
     }
@@ -161,22 +109,18 @@ public final class StageClimber {
         }
 
         @Override
-        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> everySubstep) {
-            for (var part : parts()) {
-                part.play(s, terrain, everySubstep);
+        public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
+            int steps = moving * HammerPhysics.STEPS;
+            for (int i = 0; i < steps + hold * HammerPhysics.STEPS; i++) {
+                HammerPhysics.substep(s,
+                                      terrain.slice(s),
+                                      i < steps ? (double) u / steps : 0,
+                                      i < steps ? (double) v / steps : 0,
+                                      PhysicsParams.DEFAULT);
+                if (sample != null && (i + 1) % (HammerPhysics.STEPS / 2) == 0) {
+                    sample.accept(s);
+                }
             }
-        }
-
-        List<Mouse> parts() {
-            int steps = moving * HammerPhysics.STEPS, still = hold * HammerPhysics.STEPS;
-            var parts = new ArrayList<Mouse>();
-            if (steps > 0) {
-                parts.add(new Mouse(u, v, steps, steps));
-            }
-            if (still > 0) {
-                parts.add(new Mouse(0, 0, 1, still));
-            }
-            return parts;
         }
     }
 
@@ -186,7 +130,6 @@ public final class StageClimber {
     private final long seed;
     // Where the leg being searched ends: {x, y, z}.
     private int[] goal;
-    private final int reach;
 
     // start makes the pot's first state in the numbers its terrain is given in: the game measures u from where
     // the pot starts and v as the world's height, and a route found in other numbers drifts away from the game's
@@ -194,17 +137,6 @@ public final class StageClimber {
     // turns, and one more to goal. A column is {x, y, z} by the state's x() and z() and a height above ground,
     // which is the v of the course's lowest floor.
     StageClimber(Supplier<PotPhysicsState> start, List<Stage.Turn> turns, int[] goal, int ground, long seed) {
-        this(start, turns, goal, ground, seed, 0);
-    }
-
-    private StageClimber(Supplier<PotPhysicsState> start,
-                         List<Stage.Turn> turns,
-                         int[] goal,
-                         int ground,
-                         long seed,
-                         int reach) {
-        this.goal = goal;
-        this.reach = reach;
         this.start = start;
         this.turns = new ArrayList<>(turns);
         // The last leg's end is no turn: its yaw is never read.
@@ -213,23 +145,12 @@ public final class StageClimber {
         this.seed = seed;
     }
 
-    boolean atGoal(PotPhysicsState s) {
-        return abs(floor(s.x()) - goal[0]) <= reach && abs(floor(s.z()) - goal[2]) <= reach
-                && abs(s.v - ground - goal[1]) < .001 && s.load > 0 && hypot(s.vu, s.vv) < .05;
+    private boolean atGoal(PotPhysicsState s) {
+        return floor(s.x()) == goal[0] && floor(s.z()) == goal[2] && abs(s.v - ground - goal[1]) < .001 && s.load > 0
+                && hypot(s.vu, s.vv) < .05;
     }
 
-    // The same course, with goal checks that look for a player on its summit.
-    StageClimber forPlayer() {
-        var end = turns.getLast();
-        return new StageClimber(start,
-                                turns.subList(0, turns.size() - 1),
-                                new int[]{end.x(), end.y(), end.z()},
-                                ground,
-                                seed,
-                                SUMMIT_REACH);
-    }
-
-    boolean staysAtGoal(PotPhysicsState s, CollisionWorld terrain) {
+    private boolean staysAtGoal(PotPhysicsState s, CollisionWorld terrain) {
         if (!atGoal(s)) {
             return false;
         }
@@ -493,10 +414,11 @@ public final class StageClimber {
 
     void prove(List<Move> route, Path file, CollisionWorld terrain) throws IOException {
         var lines = new ArrayList<String>();
-        lines.add(recorded(route)
-                ? "# A player's climb: mouse <countsRight> <countsUp> <shares> <substeps> (320 substeps/s, a share each), or yaw <the plane's yaw>"
-                : "# countsRight countsUp movingTicks idleTicks (20 ticks/s, counts spread evenly), or turn <the plane's yaw>");
-        route.forEach(move -> lines.add(line(move)));
+        lines.add("# countsRight countsUp movingTicks idleTicks (20 ticks/s, counts spread evenly), or turn <the plane's yaw>");
+        for (var move : route) {
+            lines.add(move instanceof Stroke m ? m.u + " " + m.v + " " + m.moving + " " + m.hold
+                    : "turn " + ((Turn) move).yaw);
+        }
         Files.write(file, lines);
         if (!replay(file, terrain, null)) {
             throw new IllegalStateException("Replay missed a turn or the goal: " + file);
@@ -504,27 +426,9 @@ public final class StageClimber {
         System.out.println("Replay passed: " + file);
     }
 
-    static String line(Move move) {
-        return switch (move) {
-            case Stroke m -> m.u + " " + m.v + " " + m.moving + " " + m.hold;
-            case Turn turn -> "turn " + turn.yaw;
-            case Mouse m -> "mouse " + number(m.u) + " " + number(m.v) + " " + m.shares + " " + m.substeps;
-            case Yaw yaw -> "yaw " + number(yaw.degrees);
-        };
-    }
-
-    private static String number(double value) {
-        return value == (int) value ? Integer.toString((int) value) : Double.toString(value);
-    }
-
-    static boolean recorded(List<Move> route) {
-        return route.stream()
-                    .anyMatch(move -> move instanceof Mouse || move instanceof Yaw);
-    }
-
     private static final class RouteDuration {
         private double yaw;
-        private long substeps;
+        private long ticks;
 
         RouteDuration(double yaw) {
             this.yaw = yaw;
@@ -533,12 +437,10 @@ public final class StageClimber {
         void add(Move move) {
             switch (move) {
                 case Turn turn -> {
-                    substeps += (long) turn.ticks(yaw) * HammerPhysics.STEPS;
+                    ticks += turn.ticks(yaw);
                     yaw = turn.yaw();
                 }
-                case Stroke stroke -> substeps += ((long) stroke.moving() + stroke.hold()) * HammerPhysics.STEPS;
-                case Mouse mouse -> substeps += mouse.substeps();
-                case Yaw turned -> yaw = turned.degrees();
+                case Stroke stroke -> ticks += stroke.moving() + stroke.hold();
             }
         }
     }
@@ -563,7 +465,7 @@ public final class StageClimber {
                     return null;
                 }
                 duration.add(move);
-                if (duration.substeps > MAX_ROUTE_SUBSTEPS) {
+                if (duration.ticks > MAX_ROUTE_TICKS) {
                     return null;
                 }
                 moves.add(move);
@@ -574,24 +476,11 @@ public final class StageClimber {
         return moves.isEmpty() ? null : moves;
     }
 
-    // A player's climb may turn anywhere and any number of times: only where it ends is checked.
     boolean replay(Path file, CollisionWorld terrain, Consumer<PotPhysicsState> sample) throws IOException {
         var s = start.get();
         var moves = loadRoute(file, s.plane.yawDeg());
         if (moves == null) {
             return false;
-        }
-        int[] substeps = {0};
-        Consumer<PotPhysicsState> everySubstep = stepped -> {
-            if (++substeps[0] % (HammerPhysics.STEPS / 2) == 0 && sample != null) {
-                sample.accept(stepped);
-            }
-        };
-        if (recorded(moves)) {
-            for (var move : moves) {
-                move.play(s, terrain, everySubstep);
-            }
-            return forPlayer().staysAtGoal(s, terrain);
         }
         var ends = turns.iterator();
         var end = ends.next();
@@ -603,7 +492,7 @@ public final class StageClimber {
                 }
                 end = ends.next();
             }
-            move.play(s, terrain, everySubstep);
+            move.play(s, terrain, sample);
         }
         goal = new int[]{end.x(), end.y(), end.z()};
         return !ends.hasNext() && staysAtGoal(s, terrain);
@@ -650,7 +539,7 @@ public final class StageClimber {
         System.out.printf(Locale.ROOT,
                           "Search %.2f s, play %.2f s, %d strokes%n",
                           (System.nanoTime() - begin) * 1e-9,
-                          duration.substeps * HammerPhysics.STEP_DT,
+                          duration.ticks * .05,
                           result.route.stream()
                                       .filter(m -> m instanceof Stroke stroke && stroke.moving > 0)
                                       .count());

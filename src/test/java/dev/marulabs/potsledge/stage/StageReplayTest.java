@@ -30,59 +30,33 @@ class StageReplayTest {
     }
 
     @Test
-    void recordedRouteSettlesWithinTheSolverBudget(@TempDir Path dir) throws IOException {
-        settlesWithinTheSolverBudget(Stage.parse(Files.readAllLines(Path.of("demo/stage.txt"))),
-                                     Path.of("demo/climb.txt"));
-        settlesWithinTheSolverBudget(RouteRecorderTest.PAD,
-                                     RouteRecorderTest.record(RouteRecorderTest.PAD, dir.resolve("climb.txt")));
-    }
-
-    private static void settlesWithinTheSolverBudget(Stage stage, Path route) throws IOException {
+    void recordedRouteSettlesWithinTheSolverBudget() throws IOException {
+        var stage = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
         var terrain = StageTerrain.of(stage);
-        var moves = StageClimber.loadRoute(route);
+        var moves = StageClimber.loadRoute(Path.of("demo/climb.txt"));
         assertNotNull(moves, "Recorded climb contains malformed lines");
         var s = terrain.start();
-        int spare = Integer.MAX_VALUE, played = 0;
-        State sampled = null;
+        int spare = Integer.MAX_VALUE;
         for (var move : moves) {
-            var parts = mouse(move);
-            if (parts.isEmpty()) {
-                move.play(s, terrain);
-            }
-            for (var part : parts) {
-                for (int i = 0; i < part.substeps(); i++) {
+            if (move instanceof StageClimber.Stroke stroke) {
+                int moving = stroke.moving() * HammerPhysics.STEPS;
+                for (int i = 0; i < moving + stroke.hold() * HammerPhysics.STEPS; i++) {
                     spare = Math.min(spare,
                                      SolverBudget.substep(s,
                                                           terrain.slice(s),
-                                                          part.u() / part.shares(),
-                                                          part.v() / part.shares(),
+                                                          i < moving ? (double) stroke.u() / moving : 0,
+                                                          i < moving ? (double) stroke.v() / moving : 0,
                                                           PhysicsParams.DEFAULT));
-                    if (++played % (HammerPhysics.STEPS / 2) == 0) {
-                        sampled = new PotDrive(s).pose();
-                    }
                 }
+            } else {
+                move.play(s, terrain, null);
             }
         }
-        // The loop above repeats Mouse.play, so it has to pass through the last frame of the recording.
-        assertEquals(DemoReplay.frames(stage, terrain, route)
+        // The loop above repeats Stroke.play, so it has to end where the recording does.
+        assertEquals(DemoReplay.frames(stage, terrain, Path.of("demo/climb.txt"))
                                .getLast(),
-                     sampled);
+                     new PotDrive(s).pose());
         assertTrue(spare >= 2, "A substep of the recorded climb left only " + spare + " solves");
-    }
-
-    private static List<StageClimber.Mouse> mouse(StageClimber.Move move) {
-        return switch (move) {
-            case StageClimber.Stroke stroke -> stroke.parts();
-            case StageClimber.Mouse mouse -> List.of(mouse);
-            case StageClimber.Turn turn -> List.of();
-            case StageClimber.Yaw yaw -> List.of();
-        };
-    }
-
-    @Test
-    void replaysAPlayersClimbThroughPotDriveAndServerValidation(@TempDir Path dir) throws IOException {
-        var stage = RouteRecorderTest.PAD;
-        replayWithDriver(stage, RouteRecorderTest.record(stage, dir.resolve("climb.txt")), 1);
     }
 
     @ParameterizedTest
@@ -147,8 +121,7 @@ class StageReplayTest {
                 syncTicks[0]++;
             }
         };
-        int expectedSubsteps = 0;
-        double smoothTurn = 0;
+        int expectedTicks = 0;
         double frameDt = 0.05 / framesPerTick;
         for (int i = 0; i < moves.size(); i++) {
             var move = moves.get(i);
@@ -162,14 +135,14 @@ class StageReplayTest {
                     }
                     // Wait one full tick after each snap so PacketValidation checks each 90° turn separately.
                     // A repeated heading marks a waypoint without sending another snap.
-                    expectedSubsteps += HammerPhysics.STEPS;
+                    expectedTicks++;
                     for (int f = 0; f < framesPerTick; f++) {
                         drive.advance(frameDt, true, 0, terrain, PhysicsParams.DEFAULT, events);
                     }
                 } while (Math.abs(Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360)) > .5);
             } else if (move instanceof StageClimber.Stroke stroke) {
                 int totalTicks = stroke.moving() + stroke.hold();
-                expectedSubsteps += totalTicks * HammerPhysics.STEPS;
+                expectedTicks += totalTicks;
                 for (int t = 0; t < totalTicks; t++) {
                     double du = t < stroke.moving() ? (double) stroke.u() / stroke.moving() : 0;
                     double dv = t < stroke.moving() ? (double) stroke.v() / stroke.moving() : 0;
@@ -178,36 +151,17 @@ class StageReplayTest {
                         drive.advance(frameDt, true, 0, terrain, PhysicsParams.DEFAULT, events);
                     }
                 }
-            } else if (move instanceof StageClimber.Yaw yaw) {
-                double delta = Math.IEEEremainder(yaw.degrees() - drive.state().plane.yawDeg(), 360);
-                // A held key turns the plane by less than half a degree a substep, and a quarter-turn key by more.
-                if (Math.abs(delta) < .5) {
-                    smoothTurn = Math.copySign(PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC, delta);
-                } else {
-                    drive.snapCardinal(delta > 0 ? 1 : -1, terrain);
-                }
-            } else if (move instanceof StageClimber.Mouse mouse) {
-                expectedSubsteps += mouse.substeps();
-                for (int substep = 0; substep < mouse.substeps(); substep++) {
-                    drive.addMouse(mouse.u() / mouse.shares(), mouse.v() / mouse.shares());
-                    drive.advance(HammerPhysics.STEP_DT, true, smoothTurn, terrain, PhysicsParams.DEFAULT, events);
-                    smoothTurn = 0;
-                }
             }
-            assertEquals(expectedSubsteps / HammerPhysics.STEPS, syncTicks[0], "move=" + i);
+            assertEquals(expectedTicks, syncTicks[0], "move=" + i);
         }
-        assertEquals(expectedSubsteps / (HammerPhysics.STEPS / 2), recorded.size());
+        assertEquals(2 * expectedTicks, recorded.size());
         var s = drive.state();
         assertTrue(Double.isFinite(s.x()) && Double.isFinite(s.v) && Double.isFinite(s.z()));
         int goalZ = Stage.LANE / 2;
-        boolean atSummit = StageClimber.recorded(moves) ? StageClimber.forStage(stage, terrain, 1, 0)
-                                                                      .forPlayer()
-                                                                      .atGoal(s)
-                : Math.floor(s.x()) == stage.goal()
-                                            .x()
-                        && Math.floor(s.z()) == goalZ;
-        assertTrue(atSummit && Math.abs(s.v - Stage.GROUND - stage.goal()
-                                                                  .y()) < .05,
+        assertTrue(Math.floor(s.x()) == stage.goal()
+                                             .x()
+                && Math.floor(s.z()) == goalZ && Math.abs(s.v - Stage.GROUND - stage.goal()
+                                                                                    .y()) < .05,
                    "PotDrive replay missed summit: got (" + s.x() + "," + (s.v - Stage.GROUND) + "," + s.z()
                            + ") expected (" + stage.goal()
                                                    .x()

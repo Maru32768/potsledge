@@ -26,7 +26,6 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 ./gradlew runClient                  # Launch development client
 ./gradlew buildStage                 # Export demo course datapack to build/stage
 ./gradlew climbStage                 # Search for a valid climb route (up to 900s, excluded from check)
-./gradlew runRecordClimb             # Play the demo course and save the climb to demo/climb.txt
 ./gradlew demoMedia                  # Record the climb and pot decorations locally (requires FFmpeg and a display)
 ./gradlew updateReadmeMedia          # Refresh the pot decorations PNG used by both READMEs
 ```
@@ -55,7 +54,6 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 | Preserve physics symmetry, tile-split invariance, box-order invariance, translation, 90° rotation, extreme-parameter finiteness, `Solver` pass caps, and parser/codec fuzz safety | `PhysicsMetamorphicTest`, `SolverTest`, `FuzzInvariantsTest`, `AdversarialPhysicsTest`, `RobustnessTest` |
 | Preserve sync session and queue safety (server rejects stale generations, client rejects older-generation corrections, no duplicate correction after high-RTT reject, queue capped at 8) and liveness (recover in finite ticks) | `PacketValidationTest`, `SyncProtocolStateMachineTest` |
 | `demo/climb.txt` parses cleanly via `StageClimber.loadRoute` and reaches the summit both in `StageClimber.replay` and through `PotDrive` + `PacketValidation` | `StageReplayTest`, `DemoReplayTest` |
-| A recorded climb repeats bit for bit at any frame rate, and recording stops as soon as the pot parts from the replay | `RouteRecorderTest`, `runRecordClimb` (live twin) |
 | Every `PotDecoration.Material` has a display slot and full level/crafting/NBT coverage | `DemoMedia.displaySlot` (exhaustive `switch` in `compileClientSmokeJava`), `PotDecorationTest` |
 | Lever collisions separate base and handle shapes explicitly, and only handle strikes from the lean side flip any of the 24 lever states | `LeverCollision.Shape`, `HammerStrikeTest` (24-state × 6-face × part matrix) |
 | Recipe replacement, pot placement/mounting/breaking/NBT, hammer strike gimmicks, thin-wall tunneling rejection, `PotDrive` integration, and legacy layout compatibility pass on a live server | `runGameTest`, `verifyProductionServer` |

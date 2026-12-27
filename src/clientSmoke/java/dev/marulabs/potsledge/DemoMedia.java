@@ -300,9 +300,7 @@ public final class DemoMedia implements ClientModInitializer {
             }
             double preview = Math.clamp((double) turn / DemoReplay.FPS - 3,
                                         0,
-                                        Math.max(0,
-                                                 (double) frame / DemoReplay.FPS
-                                                         - Integer.getInteger("potsledge.previewSeconds")));
+                                        Math.max(0, (double) frame / DemoReplay.FPS - 8));
             Files.writeString(Path.of("preview-start.txt"), Double.toString(preview));
             System.out.println("Captured the summit in " + frame + " frames");
             camera = null;

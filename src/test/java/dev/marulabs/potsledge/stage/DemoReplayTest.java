@@ -89,7 +89,7 @@ class DemoReplayTest {
     void rejectsOversizedFilesEvenWhenTheMovesFitTheTickBudget(@TempDir Path dir) throws IOException {
         var route = dir.resolve("climb.txt");
         var suffix = "\n0 0 0 20\n";
-        var comment = "#".repeat(32 * 1024 * 1024 - suffix.length());
+        var comment = "#".repeat(4 * 1024 * 1024 - suffix.length());
         Files.writeString(route, comment + suffix);
         assertNotNull(StageClimber.loadRoute(route));
         Files.writeString(route, comment + "#" + suffix);

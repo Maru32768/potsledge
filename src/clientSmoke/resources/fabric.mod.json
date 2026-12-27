@@ -6,8 +6,7 @@
   "entrypoints": {
     "client": [
       "dev.marulabs.potsledge.smoke.ClientSmokeMod",
-      "dev.marulabs.potsledge.DemoMedia",
-      "dev.marulabs.potsledge.ClimbRecording"
+      "dev.marulabs.potsledge.DemoMedia"
     ]
   },
   "depends": {
