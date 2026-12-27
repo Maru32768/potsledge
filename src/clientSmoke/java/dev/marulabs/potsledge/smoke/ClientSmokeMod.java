@@ -61,6 +61,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private float initialClientTargetU;
     private volatile Throwable serverError;
     private int tick;
+    private int mountWaitTicks;
     private boolean creatingWorld;
 
     @Override
@@ -105,6 +106,10 @@ public final class ClientSmokeMod implements ClientModInitializer {
             }
             if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null
                     || mc.getOverlay() != null) {
+                return;
+            }
+            // Catch-up ticks while joining can run back to back before the server has even placed the pot.
+            if (tick == 14 && (!setupDone || mc.player.getVehicle() == null) && ++mountWaitTicks <= 100) {
                 return;
             }
             tick++;
