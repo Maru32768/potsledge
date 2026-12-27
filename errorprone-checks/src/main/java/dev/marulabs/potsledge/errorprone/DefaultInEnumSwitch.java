@@ -24,18 +24,20 @@ import java.util.List;
 public final class DefaultInEnumSwitch extends BugChecker implements BugChecker.SwitchTreeMatcher, BugChecker.SwitchExpressionTreeMatcher {
     @Override
     public Description matchSwitch(SwitchTree tree, VisitorState state) {
-        return match(tree.getExpression(), tree.getCases());
+        return match(tree.getExpression(), tree.getCases(), state);
     }
 
     @Override
     public Description matchSwitchExpression(SwitchExpressionTree tree, VisitorState state) {
-        return match(tree.getExpression(), tree.getCases());
+        return match(tree.getExpression(), tree.getCases(), state);
     }
 
-    private Description match(ExpressionTree selector, List<? extends CaseTree> cases) {
+    private Description match(ExpressionTree selector, List<? extends CaseTree> cases, VisitorState state) {
         Type type = ASTHelpers.getType(selector);
-        if (type == null || type.asElement()
-                                .getKind() != ElementKind.ENUM) {
+        if (type == null || state.getTypes()
+                                 .erasure(type)
+                                 .asElement()
+                                 .getKind() != ElementKind.ENUM) {
             return Description.NO_MATCH;
         }
         for (CaseTree caseTree : cases) {

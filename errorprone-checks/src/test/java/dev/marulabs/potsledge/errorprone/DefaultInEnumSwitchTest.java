@@ -107,6 +107,22 @@ class DefaultInEnumSwitchTest {
     }
 
     @Test
+    void aTypeParameterBoundedByAnEnumCannotHideItsDefault() {
+        helper.addSourceLines("Test.java",
+                              "enum Kind { A, B }",
+                              "class Test {",
+                              "  <T extends Kind> int choose(T kind) {",
+                              "    return switch (kind) {",
+                              "      case null -> 0;",
+                              "      // BUG: Diagnostic contains: DefaultInEnumSwitch",
+                              "      default -> 1;",
+                              "    };",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
     void guardedPatternsAndNullStillRequireEveryConstant() {
         helper.addSourceLines("Test.java",
                               "enum Kind { A, B }",
