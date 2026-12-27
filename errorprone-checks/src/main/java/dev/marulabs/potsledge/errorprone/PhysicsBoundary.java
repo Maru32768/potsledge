@@ -90,7 +90,9 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
             return null;
         }
         // A call can link a forbidden descriptor or insert a cast to an inferred type.
-        Symbol inferred = forbiddenType(ASTHelpers.getType(node));
+        Type expression = ASTHelpers.getType(node);
+        Symbol inferred = expression == null ? null : forbiddenType(state.getTypes()
+                                                                         .erasure(expression));
         if (inferred != null) {
             return inferred;
         }

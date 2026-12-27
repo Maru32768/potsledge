@@ -173,6 +173,32 @@ class PhysicsBoundaryTest {
     }
 
     @Test
+    void inferredWildcardCastsCanLinkAGameClass() {
+        helper.addSourceLines("Level.java",
+                              "package net.minecraft.world;",
+                              "public abstract class Level implements AutoCloseable {}")
+              .addSourceLines("Bridge.java",
+                              "package library;",
+                              "import java.util.List;",
+                              "import net.minecraft.world.Level;",
+                              "public class Bridge {",
+                              "  public static List<? extends Level> worlds() { return null; }",
+                              "  public static List<? super Level> others() { return null; }",
+                              "}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "import library.Bridge;",
+                              "class Test {",
+                              "  void call() throws Exception {",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.worlds().get(0).close();",
+                              "    Object o = Bridge.others().get(0);",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
     void physicsAndLibraryTypesAreAllowedAndTextIsIgnored() {
         helper.addSourceLines("Gson.java", "package com.google.gson;", "public class Gson {}")
               .addSourceLines("Nullable.java", "package org.jetbrains.annotations;", "public @interface Nullable {}")
