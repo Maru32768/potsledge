@@ -53,13 +53,15 @@ public final class HammerPhysics {
                                     double mouseCountsV,
                                     PhysicsParams params) {
         double dt = STEP_DT;
-        // One bad report from the mouse would otherwise turn the whole state into NaN for good.
-        if (!Double.isFinite(mouseCountsU + mouseCountsV)) {
-            mouseCountsU = mouseCountsV = 0;
+        double rateU = mouseCountsU * params.mouseSensitivity() / dt;
+        double rateV = mouseCountsV * params.mouseSensitivity() / dt;
+        // Even finite counts can overflow the squared motion used to split a wall push and poison later frames.
+        if (!Double.isFinite(rateU * rateU + rateV * rateV)) {
+            rateU = rateV = 0;
         }
         double spread = -expm1(-dt / MOUSE_LAG);
-        state.mouseU += (mouseCountsU * params.mouseSensitivity() / dt - state.mouseU) * spread;
-        state.mouseV += (mouseCountsV * params.mouseSensitivity() / dt - state.mouseV) * spread;
+        state.mouseU += (rateU - state.mouseU) * spread;
+        state.mouseV += (rateV - state.mouseV) * spread;
         double moveU = state.mouseU * dt, moveV = state.mouseV * dt;
         state.mouseSpeed += (hypot(moveU, moveV) / dt - state.mouseSpeed) * -expm1(-dt / MOUSE_SMOOTHING);
         // The steep power leaves slow strokes proportional to their counts and lets only a flick fling the

@@ -344,6 +344,37 @@ class HammerPhysicsTest {
     }
 
     @Test
+    void unrepresentableMouseRatesAreDiscardedBeforeTheyReachTheMotors() {
+        var terrain = List.of(FLOOR, new Box(1.5, 0, 2.5, 3, P.stoneFriction(), P.gripSpeed(), 2));
+        var params = P.with("mouseSensitivity", PhysicsParams.max("mouseSensitivity"));
+        var start = new PotPhysicsState(0, 0, 0, 0);
+        start.setHeadOffset(1.5 - HEAD, 0);
+        start.aim(start.headRelU(), 0);
+        HammerPhysics.substep(start, terrain, 2, -1, params);
+        double large = 1e154 * STEP_DT / params.mouseSensitivity();
+        for (double[] input : new double[][]{{Double.MAX_VALUE, 0}, {1e155, -1e155}, {1e155, 1}, {-4, 1e155}, {large, -large}, {0, -Double.MAX_VALUE}, {Double.NaN, 20}, {30, Double.POSITIVE_INFINITY}}) {
+            var expected = start.copy();
+            var actual = start.copy();
+            for (int step = 0; step < 4; step++) {
+                var impact = HammerPhysics.substep(expected, terrain, step, -step, params);
+                var hit = HammerPhysics.substep(actual,
+                                                terrain,
+                                                step == 0 ? input[0] : step,
+                                                step == 0 ? input[1] : -step,
+                                                params);
+                assertEquals(impact, hit);
+                assertEquals(expected.mouseU, actual.mouseU);
+                assertEquals(expected.mouseV, actual.mouseV);
+                assertEquals(expected.mouseSpeed, actual.mouseSpeed);
+                assertEquals(expected.targetU, actual.targetU);
+                assertEquals(expected.targetV, actual.targetV);
+                assertEquals(expected.u, actual.u);
+                assertEquals(expected.v, actual.v);
+            }
+        }
+    }
+
+    @Test
     void aRestingPotStaysPut() {
         var s = pose(0, 0, 1.5);
         for (int i = 0; i < 3200; i++) {
