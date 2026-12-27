@@ -335,6 +335,34 @@ class SolverTest {
     }
 
     @Test
+    void releasingTwoFacesCannotRenewTheTotalPassBudget() {
+        var params = P.with("swingForce", 700);
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.length = MAX;
+        s.angle = Math.toRadians(-30);
+        s.vu = -1;
+        s.vv = -2.4;
+        s.omega = 7;
+        s.extensionSpeed = 7;
+        s.aim(-1, -3);
+        double x = s.headU(), y = s.headV();
+        var floor = new Box(-2, -1, -WIDTH / 2 + .01, -.007, 2, 40, 1);
+        var wall = new Box(x + HEAD + .009, y - 2, x + 1, y - HEAD + .01, 2, 40, 2);
+        var ceiling = new Box(x - 1, y + HEAD + .01, x - HEAD + .005, y + 1, 0, 40, 3);
+        var solver = HammerPhysics.substepWithSolver(s, List.of(floor, wall, ceiling), 0, 0, params);
+
+        assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000, "totalPasses=" + solver.totalPasses);
+        assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, "outerLoops=" + solver.outerLoops);
+        assertTrue(solver.passing[Solver.slot(Solver.HAMMER, Solver.RIGHT)]);
+        assertTrue(solver.passing[Solver.slot(Solver.HAMMER, Solver.CEILING)]);
+        assertTrue(s.headV() - HEAD >= wall.top());
+        assertTrue(s.headU() - HEAD >= ceiling.right());
+        assertEquals(floor.top(), s.v, 1e-12);
+        assertTrue(Math.abs(solver.tangentImpulse[Solver.slot(Solver.BODY, Solver.FLOOR)]) > 1);
+        assertFrictionWithinCoulombCone(solver, "double release");
+    }
+
+    @Test
     void aDiagonalCornerImpactStopsOnlyThePointThatHitAndTransfersTheImpulse() {
         var p = P.with("airDrag", 0);
         double c = p.hammerBalance(), mass = p.bodyMass();
