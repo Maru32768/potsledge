@@ -55,9 +55,9 @@ public final class RouteRecorder implements PotDrive.Recorder {
     }
 
     // Has the climb go on from the last foothold, or from the one before if the pot is still at the last, once
-    // the pot is reset. Returns where that is, or null with nowhere to go back to.
+    // the pot is reset there. Returns where that is, or null with nowhere to go back to or a return on its way.
     public @Nullable PotPhysicsState goBack() {
-        if (footholds.isEmpty()) {
+        if (footholds.isEmpty() || returning != null) {
             return null;
         }
         if (footholds.size() > 1 && twin != null && footholds.getLast()
@@ -70,7 +70,11 @@ public final class RouteRecorder implements PotDrive.Recorder {
 
     @Override
     public PotPhysicsState onReset(PotPhysicsState state) {
-        rested = still = 0;
+        substeps = rested = still = 0;
+        // Something else may reset the pot first, or in place of the return if the player got off.
+        if (returning != null && !returning.near(state)) {
+            returning = null;
+        }
         if (returning != null) {
             while (footholds.getLast() != returning) {
                 footholds.removeLast();
@@ -89,7 +93,6 @@ public final class RouteRecorder implements PotDrive.Recorder {
         if (twin != null) {
             moves.clear();
             footholds.clear();
-            substeps = 0;
         }
         return state;
     }

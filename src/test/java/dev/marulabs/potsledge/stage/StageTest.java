@@ -168,6 +168,11 @@ class StageTest {
                 }
             }
         }
+        for (int across = 0; across < Stage.LANE; across++) {
+            assertNotNull(blocks.get(List.of(21 + across, 48, 18)), "no wall past the way south");
+            assertNotNull(blocks.get(List.of(17, 48, 12 + across)), "no wall behind the way east");
+            assertNotNull(blocks.get(List.of(47, 52, 12 + across)), "no wall past the way east");
+        }
         assertNull(blocks.get(List.of(41, 44, 9)));
     }
 

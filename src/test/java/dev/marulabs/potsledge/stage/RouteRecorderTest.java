@@ -206,6 +206,22 @@ class RouteRecorderTest {
     }
 
     @Test
+    void aReturnWaitsForItsOwnReset() {
+        var player = new Player(PAD);
+        player.idle(1);
+        assertNotNull(player.recorder.goBack());
+        assertNull(player.recorder.goBack(), "a second press before the pot is back");
+        player.drive.reset(player.start(4), player.terrain);
+        assertFalse(player.recorder.recording(), "a reset elsewhere is not the return");
+        assertEquals(4.5,
+                     player.drive.state()
+                                 .x());
+        assertNotNull(player.recorder.goBack());
+        player.drive.reset(player.start(0), player.terrain);
+        assertTrue(player.recorder.recording());
+    }
+
+    @Test
     void savesNothingAwayFromTheSummit(@TempDir Path dir) throws IOException {
         var player = new Player(Stage.parse(List.of("start 0 0", "goal 4 0")));
         player.idle(2);
