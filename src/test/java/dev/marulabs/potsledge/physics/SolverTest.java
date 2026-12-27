@@ -410,6 +410,77 @@ class SolverTest {
     }
 
     @Test
+    void aWedgedSubstepRestoresThePoseAndStopsBothMasses() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(MAX, 0);
+        s.aim(MAX, 0);
+        s.vu = 40;
+        s.vv = -80;
+        var wall = new Box(WIDTH / 2, .625, .875, .875, 0, P.gripSpeed(), 1);
+        var shelf = new Box(2.25, .125, 2.375, .875, 0, P.gripSpeed(), 2);
+        assertTrue(s.headV() - HEAD > shelf.top());
+
+        // The falling pot cannot follow the head through the wall or pull it back through the shelf.
+        var solver = HammerPhysics.substepWithSolver(s, List.of(wall, shelf), 0, 0, P);
+        assertTrue(solver.impact.potSpeed() > 0);
+        assertTrue(solver.normalImpulse[Solver.slot(Solver.HAMMER, Solver.FLOOR)] > 0);
+        assertEquals(0, s.u, 1e-10);
+        assertEquals(0, s.v, 1e-10);
+        assertEquals(MAX, s.headU(), 1e-10);
+        assertEquals(SHOULDER, s.headV(), 1e-10);
+        assertEquals(0, s.vu, 1e-10);
+        assertEquals(0, s.vv, 1e-10);
+        assertEquals(0, s.omega, 1e-10);
+        assertEquals(0, s.extensionSpeed, 1e-10);
+    }
+
+    @Test
+    void restoringFullReachUnderAHeldHeadPaysForTheLiftFromKineticEnergy() {
+        var p = P.with("airDrag", 0)
+                 .with("hammerBalance", .5)
+                 .with("bodyMass", 4);
+        double fall = p.gravity() * STEP_DT;
+
+        double top = SHOULDER + MAX;
+        var shelf = new Box(-.25, top - HEAD - .25, .25, top - HEAD, 0, p.gripSpeed(), 1);
+        var vertical = new Solver(List.of(shelf), p.bodyMass(), p.hammerBalance(), 0, STEP_DT);
+        vertical.place(Solver.BODY, 0, 0, 4, fall);
+        vertical.place(Solver.HAMMER, 0, top, -6, -1 + fall);
+        vertical.step(0, 1, MAX, 0, 0, 0, 0, 0, 0, p);
+        // The shelf and a taut vertical shaft stop both vertical speeds without a horizontal impulse.
+        assertLiftEnergy(vertical, p, 0, top, midpointKinetic(4, 0, -6, 0));
+
+        double x = .6 * MAX, y = SHOULDER + .8 * MAX;
+        var wall = new Box(x + HEAD, 2, x + HEAD + .25, 4, 0, p.gripSpeed(), 1);
+        var diagonal = new Solver(List.of(wall), p.bodyMass(), p.hammerBalance(), 0, STEP_DT);
+        diagonal.place(Solver.BODY, 0, 0, 3, 5 + fall);
+        diagonal.place(Solver.HAMMER, x, y, 17, 8 + fall);
+        diagonal.step(.6, .8, MAX, 0, 0, 0, 0, 0, 0, p);
+        // A four-unit wall impulse leaves the relative velocity (-4, 3) tangent to the arc.
+        assertLiftEnergy(diagonal, p, 5 * STEP_DT, y + 8 * STEP_DT, midpointKinetic(4, 5, 0, 8));
+    }
+
+    private static void assertLiftEnergy(Solver solver, PhysicsParams p, double bodyY, double headY, double before) {
+        double lift = solver.py[Solver.BODY] - bodyY;
+        assertTrue(lift > 1e-6);
+        assertEquals(headY, solver.py[Solver.HAMMER], 1e-9);
+        assertEquals(MAX,
+                     Math.hypot(solver.px[Solver.HAMMER] - solver.px[Solver.BODY],
+                                solver.py[Solver.HAMMER] - solver.py[Solver.BODY] - SHOULDER),
+                     1e-9);
+        double after = midpointKinetic(solver.vx[Solver.BODY],
+                                       solver.vy[Solver.BODY],
+                                       solver.vx[Solver.HAMMER],
+                                       solver.vy[Solver.HAMMER]);
+        assertEquals(before, after + (p.bodyMass() + .5) * p.gravity() * lift, 1e-7);
+    }
+
+    private static double midpointKinetic(double vx, double vy, double hx, double hy) {
+        double midpointSpeed = Math.hypot(vx + hx, vy + hy) / 2;
+        return .5 * (4 * (vx * vx + vy * vy) + midpointSpeed * midpointSpeed);
+    }
+
+    @Test
     void aDiagonalCornerImpactStopsOnlyThePointThatHitAndTransfersTheImpulse() {
         var p = P.with("airDrag", 0);
         double c = p.hammerBalance(), mass = p.bodyMass();
