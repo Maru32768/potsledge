@@ -7,7 +7,9 @@ import dev.marulabs.potsledge.stage.Stage;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.FileUtil;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -27,21 +29,29 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelSummary;
 import net.minecraft.world.level.storage.LevelVersion;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 // The demo course as a row of the world list. The world exists only once somebody has played it, and deleting it
 // brings the row back.
 public final class DemoWorld {
+    private static final Logger LOGGER = LoggerFactory.getLogger("potsledge");
+    // The name of the save, and of the file in it that tells the demo from a player's own world of that name.
     public static final String ID = "potsledge-demo";
-    private static final float FACING_COURSE = 180;
+    private static final UUID POT = UUID.nameUUIDFromBytes(ID.getBytes(StandardCharsets.UTF_8));
+    // Towards the pot, within reach of it.
+    private static final float SPAWN_YAW = 180, SPAWN_PITCH = 17;
 
     private DemoWorld() {
     }
@@ -89,8 +99,8 @@ public final class DemoWorld {
 
     public static List<LevelSummary> offer(List<LevelSummary> worlds) {
         if (worlds.stream()
-                  .anyMatch(world -> world.getLevelId()
-                                          .equals(ID))) {
+                  .anyMatch(world -> Files.exists(world.getIcon()
+                                                       .resolveSibling(ID)))) {
             return worlds;
         }
         var offered = new ArrayList<>(worlds);
@@ -119,8 +129,21 @@ public final class DemoWorld {
     }
 
     public static void create(Minecraft mc) {
+        var saves = mc.getLevelSource()
+                      .getBaseDir();
+        String name;
+        try {
+            // The game would create the world over whatever the folder holds, so it has to be a new one.
+            name = FileUtil.findAvailableName(saves, ID, "");
+            Files.createFile(Files.createDirectory(saves.resolve(name))
+                                  .resolve(ID));
+        } catch (IOException e) {
+            LOGGER.error("Could not create the demo world", e);
+            SystemToast.onWorldAccessFailure(mc, ID);
+            return;
+        }
         mc.createWorldOpenFlows()
-          .createFreshLevel(ID,
+          .createFreshLevel(name,
                             settings(),
                             new WorldOptions(0, false, false),
                             registries -> registries.registryOrThrow(Registries.WORLD_PRESET)
@@ -145,7 +168,7 @@ public final class DemoWorld {
                 return;
             }
             // A first spawn ignores the angle of the world's spawn point.
-            handler.teleport(player.getX(), player.getY(), player.getZ(), FACING_COURSE, 0);
+            handler.teleport(player.getX(), player.getY(), player.getZ(), SPAWN_YAW, SPAWN_PITCH);
             player.sendSystemMessage(Component.translatable("message.potsledge.demo",
                                                             Component.keybind("key.use"),
                                                             Component.keybind("key.potsledge.rotate_plane_left"),
@@ -154,9 +177,8 @@ public final class DemoWorld {
     }
 
     private static boolean isDemo(MinecraftServer server) {
-        return server.getWorldPath(LevelResource.ROOT)
-                     .normalize()
-                     .endsWith(ID);
+        return Files.exists(server.getWorldPath(LevelResource.ROOT)
+                                  .resolve(ID));
     }
 
     public static Stage stage() {
@@ -178,11 +200,12 @@ public final class DemoWorld {
                                                     Stage.state(block),
                                                     Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
         var pot = new PotEntity(PotSledge.POT, level);
+        // Building again after a crash would otherwise add a second pot to one already saved.
+        pot.setUUID(POT);
         pot.setPos(start.x() + .5, Stage.GROUND + start.y(), Stage.LANE * .5);
         pot.setPlane(0);
         level.addFreshEntity(pot);
         level.setDayTime(4000);
-        // On the flat ground south of the lane, where the camera stands.
-        level.setDefaultSpawnPos(new BlockPos(start.x(), Stage.GROUND, Stage.LANE + 5), FACING_COURSE);
+        level.setDefaultSpawnPos(new BlockPos(start.x(), Stage.GROUND, Stage.LANE + 2), SPAWN_YAW);
     }
 }

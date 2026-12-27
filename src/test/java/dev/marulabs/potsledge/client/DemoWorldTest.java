@@ -6,6 +6,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,26 +16,36 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DemoWorldTest {
+    @TempDir
+    Path saves;
+
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
 
-    private static LevelSummary world(String id) {
-        return new LevelSummary.CorruptedLevelSummary(id, Path.of("icon.png"), 0);
+    private LevelSummary world(String id) throws IOException {
+        var folder = Files.createDirectory(saves.resolve(id));
+        return new LevelSummary.CorruptedLevelSummary(id, folder.resolve("icon.png"), 0);
     }
 
     @Test
-    void theDemoComesLastUntilItsWorldExists() {
+    void theDemoComesLastUntilItsWorldExists() throws IOException {
         var own = world("New World");
         var offered = DemoWorld.offer(List.of(own));
         assertEquals(2, offered.size());
         assertSame(own, offered.getFirst());
         assertInstanceOf(DemoWorld.Summary.class, offered.getLast());
 
-        var played = List.of(world(DemoWorld.ID), own);
-        assertSame(played, DemoWorld.offer(played));
+        var namesake = List.of(world(DemoWorld.ID), own);
+        assertEquals(3,
+                     DemoWorld.offer(namesake)
+                              .size(),
+                     "a player's own world of the demo's name is not the demo");
+        Files.createFile(saves.resolve(DemoWorld.ID)
+                              .resolve(DemoWorld.ID));
+        assertSame(namesake, DemoWorld.offer(namesake));
         assertInstanceOf(DemoWorld.Summary.class,
                          DemoWorld.offer(List.of())
                                   .getFirst());

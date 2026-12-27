@@ -46,6 +46,8 @@ final class DemoWorldSmoke {
                 var entry = onlyWorld(mc);
                 if (entry != null) {
                     require(!Files.exists(folder(mc)), "the demo world must not exist before it is played");
+                    // The game does not list this folder, and the demo must not move into it.
+                    Files.createDirectories(taken(mc));
                     ClientSmokeMod.saveScreenshot(mc, "world-list.png");
                     // Opening a world runs client ticks of its own.
                     next(Step.BUILT);
@@ -54,8 +56,8 @@ final class DemoWorldSmoke {
             }
             case BUILT -> {
                 if (playedFor(mc, 60)) {
-                    float yaw = mc.player.getYRot();
-                    require(Math.abs(yaw) == 180, "the player must face the course, not " + yaw);
+                    require(mc.crosshairPickEntity instanceof PotEntity,
+                            "the player must start with the pot in reach, not looking at " + mc.hitResult);
                     ClientSmokeMod.saveScreenshot(mc, "demo.png");
                     onServer(mc, server -> {
                         requireCourse(server);
@@ -90,6 +92,11 @@ final class DemoWorldSmoke {
                         mc.setScreen(new SelectWorldScreen(new TitleScreen()));
                         ticks = 0;
                     } else {
+                        try (var files = Files.list(taken(mc))) {
+                            require(files.findAny()
+                                         .isEmpty(),
+                                    "the demo used a folder that was already there");
+                        }
                         next(Step.DONE);
                         mc.setScreen(new TitleScreen());
                     }
@@ -138,10 +145,14 @@ final class DemoWorldSmoke {
                 && ++ticks >= least;
     }
 
-    private static Path folder(Minecraft mc) {
+    private static Path taken(Minecraft mc) {
         return mc.getLevelSource()
                  .getBaseDir()
                  .resolve(DemoWorld.ID);
+    }
+
+    private static Path folder(Minecraft mc) {
+        return taken(mc).resolveSibling(DemoWorld.ID + " (1)");
     }
 
     private static void onServer(Minecraft mc, Consumer<MinecraftServer> check) {
