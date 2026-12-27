@@ -28,7 +28,7 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 ./gradlew climbStage                 # Search for a valid climb route (up to 900s, excluded from check)
 ./gradlew runRecordClimb             # Play the demo course and save the climb to demo/climb.txt
 ./gradlew demoMedia                  # Record the climb and pot decorations locally (requires FFmpeg and a display)
-./gradlew updateReadmeMedia          # Record and refresh the WebP and PNG used by both READMEs
+./gradlew updateReadmeMedia          # Refresh the pot decorations PNG used by both READMEs
 ```
 
 ## Change guidelines
@@ -37,7 +37,7 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 - Preserve cross-version network compatibility by adding a new enum constant to `PotStateSyncC2SPayload.Layout` whenever synchronized state grows. Never alter existing layouts or `PotEntity` `SynchedEntityData` fields.
 - Keep `PhysicsRules` serializable as plain JSON over plugin messages (`rules_patch` and `rules`) so non-Fabric servers and proxies can distribute world rules.
 - A failed `climbStage` run may only mean the search budget expired before finding a route.
-- After changing the course or pot decorations, follow [Record the demo course](docs/development.md#record-the-demo-course) to refresh the README images and verify any new route.
+- After changing the course or pot decorations, follow [Record the demo course](docs/development.md#record-the-demo-course) to refresh the README images and verify any new route. The gameplay clip in the READMEs is a screen capture; ask the maintainer for a new one instead of generating it.
 - `/function stage:build` overwrites hand-placed blocks inside the course bounds; copy in-world edits back into `demo/stage.txt` before rebuilding. `/function stage:check` inspects only the middle column of each `3`-block-deep lane; verify outer lane columns and background rock separately.
 
 ## Rules and mechanical checks

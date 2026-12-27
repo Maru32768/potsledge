@@ -8,7 +8,7 @@ Pot & Sledgeは[Getting Over It with Bennett Foddy](https://store.steampowered.c
 
 **Pot & SledgeはMaru32768が開発･配布する非公式のMinecraft Modです。Getting Over It with Bennett Foddyの公式移植ではなく、MojangおよびMicrosoftの承認も受けておらず、両社と提携もしていません。**
 
-![壺に乗ってハンマーでデモステージを登る様子の自動リプレイ](docs/media/climb.webp)
+![壺に乗ったプレイヤーが、ハンマーで方向を変えながらデモステージを登る様子](docs/media/climb.webp)
 
 ## 導入方法
 

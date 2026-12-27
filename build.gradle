@@ -361,6 +361,7 @@ tasks.register('demoMedia', Exec) {
 tasks.register('updateReadmeMedia', Copy) {
     dependsOn 'demoMedia'
     from demoMediaDir
-    include 'climb.webp', 'decorations.png'
+    // climb.webp in docs/media is a screen capture of a player, not this replay.
+    include 'decorations.png'
     into 'docs/media'
 }

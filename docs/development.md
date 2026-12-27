@@ -22,7 +22,7 @@ Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_H
 ./gradlew runClient                  # Launch the development Minecraft client
 ./gradlew runRecordClimb             # Play the demo course and save your climb as the demo route
 ./gradlew demoMedia                  # Record the full demo, a short loop, and the pot decorations
-./gradlew updateReadmeMedia          # Record and replace both README images
+./gradlew updateReadmeMedia          # Record and replace the pot decorations image in the READMEs
 ```
 
 The distributable mod JAR is written to `build/libs/potsledge-0.1.0.jar`.
@@ -51,7 +51,7 @@ The demo video replays the mouse input in `demo/climb.txt`. To use your own clim
 - The square disappears once the climb can no longer be replayed, for example after you leave the pot, change a physics setting, change a block near the pot, or play for more than an hour. If `R` does not bring it back, close the client and run the task again.
 - Rest on the gold at the summit for a second. The client replays the climb to check it, overwrites `demo/climb.txt`, and closes.
 
-Then run `./gradlew :test --tests '*StageReplayTest'` to check the route through the client driver and server validation, and refresh the README images as described below.
+Then run `./gradlew :test --tests '*StageReplayTest'` to check the route through the client driver and server validation, and record the video as described below.
 
 Run `./gradlew demoMedia` with a graphical display and FFmpeg (with `libx264` and `libwebp_anim`) on `PATH`. On Windows with mise, use `mise exec ffmpeg@8.1.2 -- .\gradlew.bat demoMedia`. Leave the 1280×720 client window at its original size. The client creates a fresh Superflat world and closes after recording. It captures the world before drawing menus and the HUD.
 
@@ -63,7 +63,14 @@ The task rebuilds `build/run/demoMedia/` on every run. Copy any recordings you w
 | `climb.webp` | A 20-second loop starting three seconds before the first turn, or the final 20 seconds if the climb has no turn or ends sooner |
 | `decorations.png` | All 23 pots, including the undecorated pot, shot from the same angle |
 
-Run `./gradlew updateReadmeMedia` to record and replace the two images in `docs/media/` for both READMEs. Only the WebP and PNG belong in Git. Neither recording task runs during `check` or `build`.
+Run `./gradlew updateReadmeMedia` to record and replace `docs/media/decorations.png` for both READMEs. Only the WebP and PNG in `docs/media/` belong in Git. Neither recording task runs during `check` or `build`.
+
+The gameplay clip in the READMEs, `docs/media/climb.webp`, is a screen capture of a player and not one of these recordings. To replace it, capture about 20 seconds of play and convert it:
+
+```sh
+ffmpeg -i capture.mp4 -an -vf "fps=20,scale=800:-2:flags=lanczos" -c:v libwebp_anim -q:v 45 -compression_level 5 -loop 0 -map_metadata -1 docs/media/climb.webp
+```
+
 
 After editing [the course](../demo/stage.txt), run the same command. It checks `demo/climb.txt`, `build/climb.txt`, then `build/demo-replay/climb.txt` against the new terrain. It skips malformed routes, including invalid UTF-8. A route may use up to `32` MiB and `72,000` ticks (one hour at `20` ticks per second). Turn targets must be multiples of `90°`. Each quarter-turn takes one tick, so a half-turn takes two and checks the terrain on the intermediate heading. A waypoint that repeats the current heading waits one tick. Each stroke must take at least one tick. An idle-only stroke must have zero mouse counts. A recorded climb may turn anywhere and come to rest anywhere on the summit's gold. If none reaches every turn and the summit at rest, it runs the [course search](#demo-course-demostagetxt) with its usual trial and time limits. Before placing any blocks, the recorder checks that the player's eight-chunk view covers all course blocks, the display platform and every replay position, including stretches over flat ground. It waits for the client to receive those chunks. If the search or recording fails, the README images stay unchanged.
 

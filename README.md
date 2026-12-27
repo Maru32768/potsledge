@@ -8,7 +8,7 @@ Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing 
 
 **Pot & Sledge is an unofficial Minecraft mod developed and distributed by Maru32768. It is not an official port of Getting Over It with Bennett Foddy, and it is neither approved by nor affiliated with Mojang or Microsoft.**
 
-![An automated replay of a rider climbing the demo course with a sledgehammer.](docs/media/climb.webp)
+![A player in a pot climbing the demo course with a sledgehammer and turning at the corners.](docs/media/climb.webp)
 
 ## Installation
 
