@@ -31,8 +31,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.List;
-
 public final class ClientPotController implements ClientModInitializer {
     private static final double SMOOTH_ZOOM_RATE = 1.3;
     private static final double MIN_DISTANCE = 2.0, MAX_DISTANCE = 20.0;
@@ -67,9 +65,6 @@ public final class ClientPotController implements ClientModInitializer {
     private static double lastFrameTime;
     // Substeps since the driver's own client last played each kind of blow.
     private static int sinceStrike, sinceScrape, sinceLanding;
-    private static List<CollisionWorld.Box> cachedSlice = List.of();
-    private static boolean sliceValid;
-    private static double sliceU, sliceV;
 
     @Override
     public void onInitializeClient() {
@@ -140,24 +135,11 @@ public final class ClientPotController implements ClientModInitializer {
         return mounted() != null && Minecraft.getInstance().screen == null;
     }
 
-    private static List<CollisionWorld.Box> frameSlice(Minecraft mc, PotEntity pot, PotPhysicsState target) {
-        // The slice spans LevelCollisionAdapter.REACH blocks around the shoulder; within a block of travel it
-        // still holds the full reach, but a fast fall in one slow frame would leave it.
-        if (!sliceValid || Math.abs(target.u - sliceU) > 1 || Math.abs(target.v - sliceV) > 1) {
-            cachedSlice = collision(mc.level, pot).slice(target);
-            sliceU = target.u;
-            sliceV = target.v;
-            sliceValid = true;
-        }
-        return cachedSlice;
-    }
-
     private static LevelCollisionAdapter collision(Level level, PotEntity pot) {
         return new LevelCollisionAdapter(level, pot, PhysicsConfigStore.current(), PhysicsConfigStore.surfaces());
     }
 
     private static State reset(PotEntity pot, State data) {
-        sliceValid = false;
         State pose = drive.reset(data, collision(pot.level(), pot));
         viewYaw = (float) drive.state().plane.yawDeg();
         lastFrameTime = Blaze3D.getTime();
@@ -268,8 +250,6 @@ public final class ClientPotController implements ClientModInitializer {
         }
         driven = null;
         syncSession.detach();
-        cachedSlice = List.of();
-        sliceValid = false;
         indicator = 0;
         turn = 0;
         leftHeld = rightHeld = false;
@@ -324,7 +304,6 @@ public final class ClientPotController implements ClientModInitializer {
             return;
         }
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-        sliceValid = false;
 
         int cardinal = turn;
         turn = 0;
@@ -342,9 +321,8 @@ public final class ClientPotController implements ClientModInitializer {
                 smoothTurn += PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC;
             }
         }
-        CollisionWorld world = s -> frameSlice(mc, pot, s);
+        CollisionWorld world = collision(mc.level, pot).forFrame();
         if (active() && cardinal != 0) {
-            sliceValid = false;
             drive.snapCardinal(cardinal, world);
             indicator = 20;
         }
@@ -357,7 +335,6 @@ public final class ClientPotController implements ClientModInitializer {
         drive.advance(dt, active(), smoothTurn, world, params, new PotDrive.Events() {
             @Override
             public void onTurn(PotPhysicsState turned) {
-                sliceValid = false;
                 indicator = 20;
             }
 

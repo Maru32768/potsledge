@@ -3,6 +3,7 @@ package dev.marulabs.potsledge.gametest;
 import dev.marulabs.potsledge.LevelCollisionAdapter;
 import dev.marulabs.potsledge.PotEntity;
 import dev.marulabs.potsledge.PotSledge;
+import dev.marulabs.potsledge.physics.CollisionWorld;
 import dev.marulabs.potsledge.physics.PacketValidation;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PhysicsParams;
@@ -219,6 +220,42 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void aLeaningPotCannotSwingThroughBarsBetweenFrameSlices(GameTestHelper helper) {
+        var bars = new BlockPos(5, 3, 3);
+        helper.setBlock(bars, Blocks.IRON_BARS);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(1.5, 2.5, 3.5));
+        var params = PhysicsParams.DEFAULT.with("tiltRighting", 1)
+                                          .with("extendSpeed", 200);
+        var adapter = new LevelCollisionAdapter(helper.getLevel(), pot, params, Surface.DEFAULTS);
+        var state = new PotPhysicsState(pot.getX(), pot.getY(), pot.getZ(), 0);
+        state.tilt = -.6;
+        state.tiltSpeed = 12;
+        state.vu = 11;
+        state.setHeadOffset(PotPhysicsState.MAX, 0);
+        state.aim(2.75, 0);
+        var fresh = state.copy();
+        swingForOneFrame(fresh, adapter, params);
+        swingForOneFrame(state, adapter.forFrame(), params);
+
+        double face = helper.absolutePos(bars)
+                            .getX()
+                + 7.0 / 16 - pot.getX();
+        helper.assertTrue(Math.abs(fresh.headU() + PotPhysicsState.HEAD - face) < 1e-6,
+                          "The uncached swing should hit the near face of the bars");
+        helper.assertTrue(Math.abs(state.headU() - fresh.headU()) < 1e-7,
+                          "Reusing terrain during a lean moved the head from " + fresh.headU() + " to "
+                                  + state.headU());
+        helper.succeed();
+    }
+
+    private static void swingForOneFrame(PotPhysicsState state, CollisionWorld world, PhysicsParams params) {
+        var drive = new PotDrive(state);
+        drive.addMouse(2000, 0);
+        drive.advance(.1, true, 0, world, params, new PotDrive.Events() {
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void levelCollisionAdapterResolvesConnectedShapesAndIceSurfaces(GameTestHelper helper) {
         var level = helper.getLevel();
         var fencePos = new BlockPos(3, 1, 3);
@@ -237,7 +274,8 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
                                            && b.top() >= armY),
                            "Isolated fence should not span the gap between posts");
         helper.setBlock(neighborPos, Blocks.OAK_FENCE);
-        var connected = adapter.slice(state);
+        var frame = adapter.forFrame();
+        var connected = frame.slice(state);
         helper.assertTrue(connected.size() > isolated.size(),
                           "Connected fence should add collision boxes: " + isolated.size() + " -> " + connected.size());
         helper.assertTrue(connected.stream()
@@ -247,6 +285,10 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
                             .anyMatch(b -> b.left() <= .65 && b.right() >= .65 && b.bottom() <= armY
                                     && b.top() >= armY),
                           "Connected fence should add connecting arm boxes across x=3.625..4.375");
+        state.rotateDegrees(90);
+        var turned = frame.slice(state);
+        helper.assertTrue(!turned.equals(connected) && turned.equals(adapter.slice(state)),
+                          "A turn in place must reslice the fence along the new movement plane");
 
         var slippery = Surface.slipperyFallback(PhysicsParams.DEFAULT, Surface.DEFAULTS);
         double ice = LevelCollisionAdapter.surfaceOf(Blocks.ICE, PhysicsParams.DEFAULT, slippery, Surface.DEFAULTS)
