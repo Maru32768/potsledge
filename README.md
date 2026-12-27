@@ -38,7 +38,7 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 | `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
 | `G` | Open **Pot & Sledge Settings** (also in **Options...**, then **Pot & Sledge Settings...**) |
 
-When you reverse a smooth turn, hold the new direction through the next game tick. You can snap once per tick. If you press again early, the most recent press waits for the next tick. Opening a menu cancels the pending snap. If a turn leaves the pot or hammer partly inside a block, moving clear of it adds no extra push.
+When you reverse a smooth turn, hold the new direction through the next game tick. You can snap once per tick. If you press again early, the most recent press waits for the next tick. Opening a menu or receiving a position correction from the server cancels the pending snap. If a turn leaves the pot or hammer partly inside a block, moving clear of it adds no extra push.
 
 You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
 

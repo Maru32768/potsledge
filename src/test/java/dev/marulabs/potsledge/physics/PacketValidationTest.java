@@ -198,6 +198,35 @@ class PacketValidationTest {
     }
 
     @Test
+    void aNonfiniteCorrectionCannotAdvanceTheSessionPastAValidOne() {
+        var session = new PotSyncSession();
+        session.attach(7, Integer.MAX_VALUE);
+        for (float n : new float[]{Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY}) {
+            for (var invalid : List.of(new State(n, 0, 0, 0, 0, 1, 0, 0, 0, 0),
+                                       new State(0, n, 0, 0, 0, 1, 0, 0, 0, 0),
+                                       new State(0, 0, n, 0, 0, 1, 0, 0, 0, 0),
+                                       new State(0, 0, 0, n, 0, 1, 0, 0, 0, 0),
+                                       new State(0, 0, 0, 0, n, 1, 0, 0, 0, 0),
+                                       new State(0, 0, 0, 0, 0, n, 0, 0, 0, 0),
+                                       new State(0, 0, 0, 0, 0, 1, n, 0, 0, 0),
+                                       new State(0, 0, 0, 0, 0, 1, 0, n, 0, 0),
+                                       new State(0, 0, 0, 0, 0, 1, 0, 0, n, 0),
+                                       new State(0, 0, 0, 0, 0, 1, 0, 0, 0, n),
+                                       new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, n),
+                                       new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, n))) {
+                assertFalse(session.acceptCorrection(7, Integer.MIN_VALUE + 1, invalid), invalid::toString);
+                assertEquals(Integer.MAX_VALUE, session.generation());
+                assertFalse(valid(invalid));
+            }
+        }
+        var correction = new State(80, -70, 15, 0, 0, 1, 0, 0, 0, 0);
+        assertFalse(session.acceptCorrection(8, Integer.MIN_VALUE, correction));
+        assertTrue(session.acceptCorrection(7, Integer.MIN_VALUE, correction));
+        assertFalse(session.acceptCorrection(7, Integer.MAX_VALUE, correction));
+        assertEquals(Integer.MIN_VALUE, session.generation());
+    }
+
+    @Test
     void resetClearsPendingPacketsAndReportsPendingSize() {
         var queue = new PotSyncQueue();
         var state = new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0);

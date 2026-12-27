@@ -84,13 +84,17 @@ public final class PacketValidation {
                      float scrape) {
             this(x, y, z, yaw, angle, length, targetU, targetV, impact, scrape, 0, 0);
         }
+
+        boolean finite() {
+            return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) && Float.isFinite(yaw)
+                    && Float.isFinite(angle) && Float.isFinite(length) && Float.isFinite(targetU)
+                    && Float.isFinite(targetV) && Float.isFinite(impact) && Float.isFinite(scrape)
+                    && Float.isFinite(potSpeed) && Float.isFinite(tilt);
+        }
     }
 
     public static boolean valid(State s, boolean driver, double x, double y, double z, float yaw) {
-        if (!driver || !Double.isFinite(s.x) || !Double.isFinite(s.y) || !Double.isFinite(s.z) || !Float.isFinite(s.yaw)
-                || !Float.isFinite(s.angle) || !Float.isFinite(s.length) || !Float.isFinite(s.targetU)
-                || !Float.isFinite(s.targetV) || !Float.isFinite(s.impact) || !Float.isFinite(s.scrape)
-                || !Float.isFinite(s.potSpeed) || !Float.isFinite(s.tilt)) {
+        if (!driver || !s.finite()) {
             return false;
         }
         double dx = s.x - x, dy = s.y - y, dz = s.z - z;

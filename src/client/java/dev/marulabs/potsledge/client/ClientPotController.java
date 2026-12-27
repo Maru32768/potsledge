@@ -111,7 +111,7 @@ public final class ClientPotController implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(PotCorrection.TYPE, (packet, context) -> {
             var update = packet.snapshot();
             if (driven != null && driven == mounted()
-                    && syncSession.acceptCorrection(update.entityId(), update.generation())) {
+                    && syncSession.acceptCorrection(update.entityId(), update.generation(), update.state())) {
                 var pose = reset(driven, update.state());
                 driven.applyClientFramePose(pose, Minecraft.getInstance().player);
                 var shoulder = driven.shoulder(driven.position(), driven.tilt());
@@ -140,6 +140,7 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static State reset(PotEntity pot, State data) {
+        turn = 0;
         State pose = drive.reset(data, collision(pot.level(), pot));
         viewYaw = (float) drive.state().plane.yawDeg();
         lastFrameTime = Blaze3D.getTime();
@@ -225,7 +226,6 @@ public final class ClientPotController implements ClientModInitializer {
         driven = pot;
         syncSession.attach(pot.getId(), pot.generation());
         indicator = 0;
-        turn = 0;
         leftHeld = rightHeld = false;
         hold.update(false);
         previousCamera = mc.options.getCameraType();
