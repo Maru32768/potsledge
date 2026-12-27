@@ -6,6 +6,7 @@ import net.jqwik.api.Property;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
@@ -72,6 +73,11 @@ class SyncProtocolStateMachineTest {
 
     @Property(tries = 100)
     void safetyAndLivenessHoldUnderRacesDropsReorderingAndBursts(@ForAll long seed) {
+        exerciseNetwork(seed, 14, 45);
+        exerciseNetwork(seed, 120, 160);
+    }
+
+    private static void exerciseNetwork(long seed, int maxDelay, int recoveryTicks) {
         var random = new Random(seed);
         var server = new PotSyncQueue();
         var client = new PotSyncSession();
@@ -89,7 +95,7 @@ class SyncProtocolStateMachineTest {
         }
         client.attach(entityId, offset + server.generation() - random.nextInt(2));
 
-        // Phase 1: chaotic network for 40 ticks (drops, reordering, bursts, high RTT up to 14 ticks).
+        // With a long round trip, a whole burst can still be in transit when regular traffic resumes.
         int nextSeq = 1;
         for (int tick = 0; tick < 40; tick++) {
             int now = tick;
@@ -100,7 +106,7 @@ class SyncProtocolStateMachineTest {
                 }
                 boolean invalid = random.nextInt(12) == 0;
                 int seq = invalid ? -1 : nextSeq++;
-                int delay = random.nextInt(0, 15);
+                int delay = random.nextInt(maxDelay + 1);
                 int sendGen = client.generation() - offset - (random.nextInt(10) == 0 ? 1 : 0);
                 if (seq > 0) {
                     seqGen.put(seq, sendGen);
@@ -116,7 +122,7 @@ class SyncProtocolStateMachineTest {
                 client.attach(entityId, offset + server.generation() - 1);
             }
 
-            deliverC2S(tick, c2s, s2c, server, entityId, random);
+            deliverC2S(tick, c2s, s2c, server, entityId, random, maxDelay);
             server.drainTick(state -> {
                 if (state.x() < 0) {
                     return false;
@@ -126,15 +132,15 @@ class SyncProtocolStateMachineTest {
                              seqGen.get(id),
                              "seed=" + seed + " applied stale seq=" + id + " during chaotic phase");
                 return true;
-            }, gen -> s2c.add(new Correction(entityId, gen, now + random.nextInt(0, 15))));
+            }, gen -> s2c.add(new Correction(entityId, gen, now + random.nextInt(maxDelay + 1))));
             deliverS2C(tick, s2c, client, entityId, offset);
             assertTrue(server.pendingSize() <= 8, "seed=" + seed + " queue overflow: " + server.pendingSize());
         }
 
-        // Phase 2: clean steady network; client must recover and apply a newly issued recovery sequence.
+        // A successful delivery from the burst does not prove that fresh inputs are getting through.
         int firstRecoverySeq = nextSeq;
         boolean[] recoveryApplied = {false};
-        for (int tick = 40; tick < 85; tick++) {
+        for (int tick = 40; tick < 40 + recoveryTicks; tick++) {
             int now = tick;
             int seq = nextSeq++;
             int sendGen = client.generation() - offset;
@@ -161,8 +167,8 @@ class SyncProtocolStateMachineTest {
             assertTrue(server.pendingSize() <= 8, "seed=" + seed + " queue overflow: " + server.pendingSize());
         }
         assertTrue(recoveryApplied[0],
-                   "seed=" + seed + " client failed to recover within 45 ticks (clientGen=" + client.generation()
-                           + ", serverGen=" + server.generation() + ")");
+                   "seed=" + seed + " client failed to recover within " + recoveryTicks + " ticks (clientGen="
+                           + client.generation() + ", serverGen=" + server.generation() + ")");
         assertEquals(server.generation(), client.generation() - offset, "seed=" + seed + " client/server gen diverged");
     }
 
@@ -171,7 +177,8 @@ class SyncProtocolStateMachineTest {
                                    List<Correction> s2c,
                                    PotSyncQueue server,
                                    int entityId,
-                                   Random random) {
+                                   Random random,
+                                   int maxDelay) {
         var ready = new ArrayList<Envelope>();
         var iter = c2s.iterator();
         while (iter.hasNext()) {
@@ -181,10 +188,11 @@ class SyncProtocolStateMachineTest {
                 iter.remove();
             }
         }
+        Collections.shuffle(ready, random);
         for (var env : ready) {
             server.accept(env.generation(),
                           env.state(),
-                          gen -> s2c.add(new Correction(entityId, gen, tick + random.nextInt(0, 15))));
+                          gen -> s2c.add(new Correction(entityId, gen, tick + random.nextInt(maxDelay + 1))));
         }
     }
 
