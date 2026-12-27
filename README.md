@@ -38,8 +38,6 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 | `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
 | `G` | Open **Pot & Sledge Settings** (also in **Options...**, then **Pot & Sledge Settings...**) |
 
-When you reverse a smooth turn, hold the new direction through the next game tick. You can snap once per tick. If you press again early, the most recent press waits for the next tick. Opening a menu or receiving a position correction from the server cancels the pending snap.
-
 You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
 
 While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use.
@@ -88,7 +86,7 @@ These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5`
 
 Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
 
-When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact. On a diagonal, the center can lie over both blocks. If grip and distance tie, you hear the block with the lower numeric block state ID. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
+When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
 
 ## Interactive blocks
 
@@ -105,7 +103,7 @@ Strike a block briskly with the hammer head while riding to trigger it. No mouse
 
 Both the hammer head and the pot collide with buttons and with lever bases and handles, so you can hook them or perch the pot on top of them. Pressing a button shrinks its thickness from `2` pixels to `1` pixel. Resting the pot on a floor button does not press it.
 
-A lever's collision shape moves with its handle angle. To flip an upward-pointing wall lever down to `ON`, launch straight up from its handle. The pot must rise by at least `0.25` blocks in a single tick during the first `4` ticks of the launch. With a rise of exactly `0.25` blocks, the pot can also move up to `0.135` blocks horizontally, including diagonally. Resting on the handle or lifting yourself slowly leaves it in place.
+A lever's collision shape moves with its handle angle. To flip an upward-pointing wall lever down to `ON`, launch straight up from its handle. The pot must rise by at least `0.25` blocks in a single tick during the first `4` ticks of the launch. Resting on the handle or lifting yourself slowly leaves it in place.
 
 You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it. In multiplayer, hammer block interactions require support on both the server and the rider's client.
 
