@@ -75,6 +75,9 @@ v minecraft:oak_trapdoor[facing=east,half=top,open=true]
 O minecraft:waxed_chiseled_copper
 s minecraft:waxed_copper_trapdoor[facing=south,half=top,open=true]
 a minecraft:waxed_copper_trapdoor[facing=north,half=top,open=true]
+7 minecraft:waxed_copper_trapdoor[facing=south,half=bottom,open=true]
+= minecraft:waxed_copper_trapdoor[facing=east,half=bottom,open=true]
++ minecraft:waxed_copper_trapdoor[facing=east,half=top,open=true]
 < minecraft:lightning_rod[facing=west]
 o minecraft:air
 
@@ -570,19 +573,23 @@ goal 41 55
 |......................................|
 |....w.................................|
 
-; Out from the rock: south over the drop from the top calcite step. A pot that falls here or on the way east
-; lands on the glass between its walls, and the copper steps lead it back up to the pad it left.
-@z 3 44 21 23
-|................|
-|................|
-|................|
-|................|
-|................|
-|.........OOO...g|
-|...s..s..uuu...g|
-|.........uuu.uug|
-|u...........uuug|
-|uggggggggggggggu|
+; Out from the rock: south over the drop from the top calcite step. Glass catches a pot that falls here or on
+; the way east, and the trapdoors are the holds back up.
+@z 3 40 21 23
+|............|
+|............|
+|............|
+|............|
+|............|
+|.........OOO|
+|...s..s..uuu|
+|.........uuu|
+|.........uuu|
+|.........ggg|
+|7........g..|
+|.........g..|
+|.........g..|
+|gggggggggg..|
 
 ; East, in front of the rock.
 @ 24 44 12 14
@@ -593,19 +600,17 @@ goal 41 55
 |................|
 |......QQ....Y...|
 |.....<QQ........|
-|......QQ........|
+|......QQ+.......|
 |......QQ........|
 |...UUUQQ........|
-|................|
-|u...............|
-|u...............|
-|uggggggggggggggg|
-@ 17 44 12 14
-|g...|
-|g...|
-|g..u|
-|g..u|
-|uggg|
+|......gg=.......|
+|......gg........|
+|......gg........|
+|gggggggggggggggg|
+@ 20 44 12 14
+|u|
+|u|
+|g|
 @ 43 44 12 14
 |....g|
 |....g|

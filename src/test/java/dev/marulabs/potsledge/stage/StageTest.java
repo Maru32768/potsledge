@@ -156,21 +156,17 @@ class StageTest {
     }
 
     @Test
-    void onlyTheLastLegOfTheDemoDropsAPotToTheGround() throws IOException {
+    void theDemoCatchesFallsBetweenItsPadsBeforeTheLastLeg() throws IOException {
         var blocks = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")))
                           .blocks();
-        for (int along = 17; along <= 47; along++) {
-            for (int across = 0; across < Stage.LANE; across++) {
-                assertNotNull(blocks.get(List.of(along, 44, 12 + across)), "a hole under the way east at x " + along);
-                if (along <= 32) {
-                    int z = along - 14;
-                    assertNotNull(blocks.get(List.of(21 + across, 44, z)), "a hole under the way south at z " + z);
-                }
-            }
-        }
         for (int across = 0; across < Stage.LANE; across++) {
-            assertNotNull(blocks.get(List.of(21 + across, 48, 18)), "no wall past the way south");
-            assertNotNull(blocks.get(List.of(17, 48, 12 + across)), "no wall behind the way east");
+            for (int z = 3; z <= 12; z++) {
+                assertNotNull(blocks.get(List.of(21 + across, 40, z)), "a hole under the way south at z " + z);
+            }
+            assertNotNull(blocks.get(List.of(21 + across, 44, 12)), "no wall at the end of the way south");
+            for (int x = 24; x <= 47; x++) {
+                assertNotNull(blocks.get(List.of(x, 44, 12 + across)), "a hole under the way east at x " + x);
+            }
             assertNotNull(blocks.get(List.of(47, 52, 12 + across)), "no wall past the way east");
         }
         assertNull(blocks.get(List.of(41, 44, 9)));
