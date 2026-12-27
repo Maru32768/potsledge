@@ -3,6 +3,6 @@
   "package": "dev.marulabs.potsledge.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["EntityMixin", "PlayerMixin", "RecipeHolderMixin"],
-  "client": ["MouseMixin", "KeyboardMixin", "KeyMappingMixin", "CameraMixin", "ActionMixin", "ArmsMixin", "HeldItemMixin", "RenderMixin", "LevelCullMixin", "WorldProjectionMixin", "OptionsScreenMixin"],
+  "client": ["MouseMixin", "KeyboardMixin", "KeyMappingMixin", "CameraMixin", "ActionMixin", "ArmsMixin", "HeldItemMixin", "RenderMixin", "LevelCullMixin", "WorldProjectionMixin", "OptionsScreenMixin", "WorldSelectionListMixin", "WorldListEntryMixin"],
   "injectors": { "defaultRequire": 1 }
 }

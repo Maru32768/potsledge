@@ -15,10 +15,10 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 ./gradlew spotlessApply              # Format Java sources
 ./gradlew :buildSrc:test             # JavaBraces formatter tests (also runs on jar build)
 ./gradlew :errorprone-checks:test    # Custom Error Prone BugChecker tests
-./gradlew knotTest                   # Audit all 14 Mixins under Fabric Loader Knot
+./gradlew knotTest                   # Audit all 16 Mixins under Fabric Loader Knot
 ./gradlew runGameTest                # Server-side GameTests (world integration and compatibility)
 ./gradlew verifyProductionServer     # Run GameTests on the production launcher with the remapped JAR
-./gradlew runClientSmoke             # Automated client smoke test (UI, rendering, integrated server)
+./gradlew runClientSmoke             # Automated client smoke test (demo world, UI, rendering, integrated server)
 ./gradlew physicsMetrics             # Write physics-spec.md measurement tables and p50/p95/p99 latency to build/metrics.txt
 ./gradlew pitestPhysics              # PITest mutation coverage for the physics package (build/reports/pitest)
 ./gradlew jmhPhysics -PjmhQuick=true # JMH benchmarks for physics and terrain slicing
@@ -60,4 +60,5 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 | `PotPhysicsState.copy()` copies every field; `fitToPlane` zeroes hammer angular and extension speeds when relocating the head while preserving pot tilt and tilt speed | `PotPhysicsStateTest` |
 | `en_us.json` and `ja_jp.json` match keys and `%s` counts, cover every key referenced in `main` and `client`, and every `AcceptanceTest` / `HammerPhysicsTest` method named in `docs/physics-spec.md` exists | `LangTest` |
 | `README.md`, `README.ja.md`, `docs/development.md`, `docs/physics-spec.md`, and `AGENTS.md` match `gradle.properties` versions, translated UI names, `Surface.DEFAULTS` / `PotDecoration.MAX_LEVEL` / `PhysicsParams.DEFAULT` values, and resolve all local links and heading anchors | `DocsConsistencyTest`, `build.gradle` `test.inputs` |
-| `demo/stage.txt` keeps start, goal, and turn waypoints unobstructed with solid footing under goal and turns, and every view satisfies `view.y() >= 0` (required by `Stage.functions()`) | `StageTest` |
+| The mod JAR carries `demo/stage.txt`; the world list offers the demo last until its save exists, building it once and offering it again after deletion | `DemoWorldTest`, `runClientSmoke` |
+| `demo/stage.txt` keeps start, goal, and turn waypoints unobstructed with solid footing under goal and turns, and every view satisfies `view.y() >= 0` (required by `StageDatapack.functions()`) | `StageTest` |

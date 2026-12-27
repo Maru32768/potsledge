@@ -28,7 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class DocsConsistencyTest {
     private static final List<String> READMES = List.of("README.md", "README.ja.md");
     private static final List<String> ITEM_KEYS = List.of("item.potsledge.pot", "item.potsledge.sledgehammer");
-    private static final List<String> QUOTED_UI_KEYS = List.of("screen.potsledge.tuning",
+    private static final List<String> QUOTED_UI_KEYS = List.of("screen.potsledge.demo",
+                                                               "screen.potsledge.tuning",
                                                                "screen.potsledge.options_button",
                                                                "screen.potsledge.tuning.block_surfaces",
                                                                "key.potsledge.open_block_surfaces",

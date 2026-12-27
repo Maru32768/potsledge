@@ -1,5 +1,8 @@
 {
   "message.potsledge.dismount": "%s長押し(0.75秒)で降車 · %sで設定",
+  "message.potsledge.demo": "壺に照準を合わせて%sを押すと乗り込めます。マウスでハンマーを動かし、ビーコンのある山頂を目指しましょう。銅の足場では%sか%sで向きを変えられます。",
+  "screen.potsledge.demo": "Pot & Sledgeデモコース",
+  "screen.potsledge.demo.info": "初めて遊ぶときにワールドを作成します",
   "entity.potsledge.pot": "壺",
   "item.potsledge.pot": "壺",
   "item.potsledge.pot.decoration_hint": "染料･インゴット･宝石とクラフトして装飾できます。",

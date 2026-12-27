@@ -1,6 +1,5 @@
 package dev.marulabs.potsledge.stage;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.marulabs.potsledge.LevelCollisionAdapter;
 import dev.marulabs.potsledge.physics.CollisionWorld;
 import dev.marulabs.potsledge.physics.PhysicsParams;
@@ -10,7 +9,6 @@ import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -65,7 +63,7 @@ public final class StageTerrain implements CollisionWorld {
         var states = new HashMap<String, BlockState>();
         for (String block : stage.legend()
                                  .values()) {
-            states.put(block, state(block));
+            states.put(block, Stage.state(block));
         }
         var blocks = new HashMap<Long, BlockState>();
         stage.blocks()
@@ -73,7 +71,7 @@ public final class StageTerrain implements CollisionWorld {
                                                 states.get(block)));
         var ground = new BlockState[FLAT_WORLD.length];
         for (int i = 0; i < ground.length; i++) {
-            ground[i] = state(FLAT_WORLD[i]);
+            ground[i] = Stage.state(FLAT_WORLD[i]);
         }
         return new StageTerrain(blocks, ground, stage.start(), states);
     }
@@ -92,19 +90,10 @@ public final class StageTerrain implements CollisionWorld {
         return new PotPhysicsState(start.x() + .5, Stage.GROUND + start.y(), Stage.LANE * .5, 0);
     }
 
-    private static BlockState state(String block) {
-        try {
-            return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), block, false)
-                                   .blockState();
-        } catch (CommandSyntaxException e) {
-            throw new IllegalArgumentException(block + ": " + e.getMessage(), e);
-        }
-    }
-
     // A block with every property spelled out, so that a comparison in the game leaves none open.
     public String spelled(String block) {
         var known = states.get(block);
-        return BlockStateParser.serialize(known != null ? known : state(block));
+        return BlockStateParser.serialize(known != null ? known : Stage.state(block));
     }
 
     // Every box the adapter would give for a shoulder anywhere in the block of the plane that the state's is in.

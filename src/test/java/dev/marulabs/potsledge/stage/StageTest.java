@@ -45,8 +45,8 @@ class StageTest {
                                         "|.S|",
                                         "|SS|"));
         assertEquals(List.of("fill 4 -59 4 6 -59 4 minecraft:stone", "fill 4 -60 3 6 -60 4 minecraft:stone"),
-                     stage.fills()
-                          .reversed());
+                     StageDatapack.fills(stage)
+                                  .reversed());
         assertEquals("minecraft:stone",
                      stage.blocks()
                           .get(List.of(5, 1, 4)));
@@ -56,7 +56,7 @@ class StageTest {
         assertEquals(new Stage.Turn(5, 1, 7, 90),
                      stage.turns()
                           .getFirst());
-        String check = stage.check(block -> block);
+        String check = StageDatapack.check(stage, block -> block);
         assertTrue(check.contains("execute unless block 5 -59 3 minecraft:air run say the course differs from its drawing at 5 1 3\n"),
                    check);
         assertTrue(check.contains("execute unless block 5 -59 4 minecraft:stone run say"), check);
@@ -69,18 +69,16 @@ class StageTest {
                              "fill 2 -60 0 2 -60 2 minecraft:air",
                              "fill 1 -59 -4 1 -59 -2 minecraft:stone",
                              "fill 3 -60 0 3 -60 0 minecraft:air"),
-                     Stage.parse(COURSE)
-                          .fills());
+                     StageDatapack.fills(Stage.parse(COURSE)));
     }
 
     @Test
     void clearsOnlyTheCourseAndNeverTheGround() {
         var course = new java.util.ArrayList<>(COURSE);
         course.addAll(List.of("@ 0 -1", "|S|"));
-        assertTrue(Stage.parse(course)
-                        .functions()
-                        .get("place")
-                        .startsWith("fill 0 -60 -4 3 -59 2 air\n"));
+        assertTrue(StageDatapack.functions(Stage.parse(course))
+                                .get("place")
+                                .startsWith("fill 0 -60 -4 3 -59 2 air\n"));
     }
 
     @Test
@@ -91,30 +89,28 @@ class StageTest {
                                        "@ 0 0 191 0",
                                        "|" + "S".repeat(192) + "|"));
         assertEquals(List.of("fill 0 -60 0 95 -60 191 minecraft:stone", "fill 96 -60 0 191 -60 191 minecraft:stone"),
-                     wide.fills());
+                     StageDatapack.fills(wide));
     }
 
     @Test
     void aCourseWhollyBelowTheGroundClearsNothing() {
         var pit = Stage.parse(List.of("o minecraft:air", "start 0 0", "goal 0 0", "@ 0 -1", "|o|"));
-        assertTrue(pit.functions()
-                      .get("place")
-                      .startsWith("fill 0 -61 0 0 -61 2 minecraft:air\n"));
+        assertTrue(StageDatapack.functions(pit)
+                                .get("place")
+                                .startsWith("fill 0 -61 0 0 -61 2 minecraft:air\n"));
     }
 
     @Test
     void removesOnlyThePotsAndItemsInsideTheCourse() {
-        String place = Stage.parse(COURSE)
-                            .functions()
-                            .get("place");
+        String place = StageDatapack.functions(Stage.parse(COURSE))
+                                    .get("place");
         assertTrue(place.contains("kill @e[type=potsledge:pot,x=1,y=-60,z=-4,dx=2,dy=1,dz=6]\n"), place);
         assertTrue(place.contains("kill @e[type=item,x=1,y=-60,z=-4,dx=2,dy=1,dz=6]\n"), place);
     }
 
     @Test
     void checksEveryPlaceOfTheLaneEvenAnEmptyOne() {
-        String check = Stage.parse(COURSE)
-                            .check(block -> block + "[spelled]");
+        String check = StageDatapack.check(Stage.parse(COURSE), block -> block + "[spelled]");
         assertTrue(check.contains("execute unless block 3 -59 1 minecraft:stone[spelled] run say"), check);
         assertTrue(check.contains("execute unless block 2 -60 1 minecraft:air[spelled] run say"),
                    "a hole a view carved");
@@ -147,7 +143,8 @@ class StageTest {
                       "the goal has no floor");
         for (var view : course.views()) {
             assertTrue(view.y() >= 0,
-                       "a view below the ground triggers Stage.functions()'s ground-clearing shortcut: " + view);
+                       "a view below the ground triggers StageDatapack.functions()'s ground-clearing shortcut: "
+                               + view);
         }
         for (var turn : course.turns()) {
             assertNull(blocks.get(List.of(turn.x(), turn.y(), turn.z())), "a turn is in a block: " + turn);

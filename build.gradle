@@ -147,6 +147,9 @@ processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand(version: project.version) }
 }
+processClientResources {
+    from('demo/stage.txt') { into 'dev/marulabs/potsledge/stage' }
+}
 test {
     useJUnitPlatform()
     maxHeapSize = '384m'
@@ -217,7 +220,7 @@ tasks.register('verifyProductionServer', net.fabricmc.loom.task.prod.ServerProdu
 // and resolve their inputs relative to the project.
 tasks.register('buildStage', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'dev.marulabs.potsledge.stage.Stage'
+    mainClass = 'dev.marulabs.potsledge.stage.StageDatapack'
     workingDir layout.buildDirectory
     systemProperty 'stage.root', projectDir
     args 'demo/stage.txt', 'build/stage'

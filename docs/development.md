@@ -15,7 +15,7 @@ Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_H
 ./gradlew check                      # Formatting, static analysis, unit tests, knotTest, runGameTest
 ./gradlew build --no-daemon          # Full build and verification (used by jigu gate)
 ./gradlew verifyProductionServer --no-daemon # Run GameTests on the production launcher with the remapped JAR
-./gradlew runClientSmoke --no-daemon # Launch headless/windowed client smoke test (prediction, UI, rendering, dismount)
+./gradlew runClientSmoke --no-daemon # Launch headless/windowed client smoke test (demo world, prediction, UI, rendering, dismount)
 ./gradlew physicsMetrics             # Write spec measurement tables and substep latency (p50/p95/p99) to build/metrics.txt
 ./gradlew pitestPhysics              # Run PITest mutation coverage on dev.marulabs.potsledge.physics
 ./gradlew jmhPhysics -PjmhQuick=true # Run JMH benchmarks for physics substeps and terrain slicing
@@ -36,10 +36,10 @@ Error Prone runs on both mod and test compilation with `-Werror`. A custom BugCh
 
 - Formatting and Error Prone / NullAway static checks
 - Unit tests with randomized JUnit 5 class and method order, jqwik metamorphic, fuzz, and sync protocol state-machine properties, and golden climb replay against `demo/climb.txt`
-- `knotTest`, which boots Fabric Loader Knot to audit that all 14 `@Mixin` classes apply cleanly
+- `knotTest`, which boots Fabric Loader Knot to audit that all 16 `@Mixin` classes apply cleanly
 - `runGameTest`, which verifies recipe replacement, entity lifecycle and NBT persistence, hammer strike gimmicks, thin-wall tunneling rejection, `PotDrive` integration, and legacy packet layout compatibility on a real server
 
-`verifyProductionServer` runs the GameTest suite against the remapped production JAR on the production server launcher. `runClientSmoke` creates a temporary flat world and verifies client prediction, the settings and block friction screens, pot decoration rendering, and hold-to-dismount.
+`verifyProductionServer` runs the GameTest suite against the remapped production JAR on the production server launcher. `runClientSmoke` plays, reopens, and deletes the demo world from the world list, then creates a temporary flat world and verifies client prediction, the settings and block friction screens, pot decoration rendering, and hold-to-dismount.
 
 ## Record the demo course
 
@@ -70,6 +70,8 @@ The client sends state synchronization packets at `20` Hz (every `16` substeps),
 ## Demo course (`demo/stage.txt`)
 
 `demo/stage.txt` defines a vanilla-block climbing course built on a Superflat world. The route climbs the south face of a rock peak across grass, quarry ledges, ice, and an amethyst-and-copper geode, then leaves the cliff face and rotates the movement plane three times (south, east, and north) across suspended platforms before returning to the summit beacon. Plane-rotation pads are `3x3` chiseled copper platforms. Each character in `demo/stage.txt` represents one block in a side-view cross-section, and the file header documents the syntax. Only vanilla blocks are used.
+
+The mod JAR carries this file. `DemoWorld` adds a row for the course to the bottom of the world list, creates the `potsledge-demo` save when a player opens the row, and builds the course before the world's first tick. The row is hidden while that save exists. An edited course therefore reaches only demo worlds created afterwards. The datapack below is for editing the course.
 
 ```sh
 ./gradlew buildStage --args="demo/stage.txt <world-folder>/datapacks/stage"

@@ -105,6 +105,7 @@ public final class ClientPotController implements ClientModInitializer {
                                                                                                           z,
                                                                                                           false));
         EntityRendererRegistry.register(PotSledge.POT, PotEntityRenderer::new);
+        DemoWorld.register();
         PotEntityRenderer.registerItemRenderer();
         ClientTickEvents.END_CLIENT_TICK.register(ClientPotController::syncMountedState);
         HudRenderCallback.EVENT.register((g, time) -> draw(g, time.getGameTimeDeltaPartialTick(false)));

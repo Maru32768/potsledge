@@ -19,6 +19,15 @@ Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing 
 
 Install Fabric Loader, Fabric API, and the Pot & Sledge mod JAR on both the client and the server.
 
+## Try the demo course
+
+You can climb the course in the clip above as soon as the mod is installed.
+
+1. Choose **Singleplayer** and double-click **Pot & Sledge Demo Course** at the bottom of the world list. The mod creates the world, which has cheats enabled and uses Creative mode, and puts you in front of a pot.
+2. Follow the instructions in chat and climb to the beacon at the summit.
+
+Your progress is saved like in any other world. To start over, delete the demo world and choose **Pot & Sledge Demo Course** again.
+
 ## How to play
 
 Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any arrangement. In Creative mode, you can find the **Pot** in the **Tools & Utilities** tab.

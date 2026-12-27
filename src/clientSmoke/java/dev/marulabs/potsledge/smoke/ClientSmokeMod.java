@@ -49,6 +49,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private static final boolean ENABLED = Boolean.getBoolean("potsledge.clientSmokeTest");
     private static final Path OUT_DIR = Path.of(System.getProperty("potsledge.smokeOut", "build/client-smoke"));
 
+    private final DemoWorldSmoke demo = new DemoWorldSmoke();
     private final AtomicBoolean finished = new AtomicBoolean();
     private volatile boolean setupDone;
     private volatile boolean serverVerified;
@@ -71,12 +72,12 @@ public final class ClientSmokeMod implements ClientModInitializer {
         }
         var watchdog = new Thread(() -> {
             try {
-                Thread.sleep(90_000L);
+                Thread.sleep(180_000L);
             } catch (InterruptedException ignored) {
                 return;
             }
             if (!finished.get()) {
-                System.err.println("CLIENT SMOKE TIMEOUT after 90s");
+                System.err.println("CLIENT SMOKE TIMEOUT after 180s");
                 Runtime.getRuntime()
                        .halt(1);
             }
@@ -94,6 +95,11 @@ public final class ClientSmokeMod implements ClientModInitializer {
         try {
             if (serverError != null) {
                 throw new AssertionError("Integrated server failure", serverError);
+            }
+            if (!demo.done()) {
+                mc.options.pauseOnLostFocus = false;
+                demo.tick(mc);
+                return;
             }
             if (!creatingWorld
                     && (mc.screen instanceof TitleScreen || mc.screen instanceof AccessibilityOnboardingScreen)
@@ -262,7 +268,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
         setupDone = true;
     }
 
-    private static void saveScreenshot(Minecraft mc, String fileName) throws IOException {
+    static void saveScreenshot(Minecraft mc, String fileName) throws IOException {
         Files.createDirectories(OUT_DIR);
         try (var image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
             image.writeToFile(OUT_DIR.resolve(fileName)
@@ -270,7 +276,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
         }
     }
 
-    private static void require(boolean condition, String message) {
+    static void require(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError(message);
         }

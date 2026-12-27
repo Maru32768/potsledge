@@ -41,7 +41,7 @@ class MixinAuditTest {
                 mixins.add(pkg + "." + entry.getAsString());
             }
         }
-        assertTrue(mixins.size() >= 14, "Expected at least 14 mixins, found " + mixins.size());
+        assertTrue(mixins.size() >= 16, "Expected at least 16 mixins, found " + mixins.size());
 
         var targets = new LinkedHashSet<String>();
         for (String mixinName : mixins) {
