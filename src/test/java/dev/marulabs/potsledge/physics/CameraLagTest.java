@@ -66,6 +66,59 @@ class CameraLagTest {
     }
 
     @Test
+    void aSnapClearsMotionAndAZeroLengthFrameDoesNotMoveTheTarget() {
+        var lag = new CameraLag();
+        lag.follow(4, 2, -8, OMEGA, .1, 1);
+        lag.snap(5, -7, 3);
+        lag.follow(64, -50, 41, CameraLag.FIXED, 0, 1);
+        assertEquals(5, lag.x());
+        assertEquals(-7, lag.y());
+        assertEquals(3, lag.z());
+        lag.follow(5, -7, 3, OMEGA, .05, 1);
+        assertEquals(5, lag.x());
+        assertEquals(-7, lag.y());
+        assertEquals(3, lag.z());
+    }
+
+    @Test
+    void leavingFixedFollowRetainsTheSameVelocityAcrossFrameRates() {
+        var once = afterFixedFollow(1);
+        var split = afterFixedFollow(5);
+        assertEquals(once.x(), split.x(), 1e-12);
+        assertEquals(once.y(), split.y(), 1e-12);
+        assertEquals(once.z(), split.z(), 1e-12);
+    }
+
+    private static CameraLag afterFixedFollow(int frames) {
+        var lag = new CameraLag();
+        for (int frame = 1; frame <= frames; frame++) {
+            double t = (double) frame / frames;
+            lag.follow(2 * t, -t, 3 * t, CameraLag.FIXED, .1 / frames, 10);
+        }
+        lag.follow(3, -1.5, 4.5, OMEGA, .05, 10);
+        assertTrue(lag.x() > 2 && lag.x() < 3);
+        return lag;
+    }
+
+    @Test
+    void theNearestZoomLimitsTheDistanceAlongTheWholeDiagonal() {
+        var lag = new CameraLag();
+        lag.follow(.576, -.768, 0, OMEGA, .005, .9);
+        assertEquals(.576 - .9 * .6, lag.x(), 1e-12);
+        assertEquals(-.768 + .9 * .8, lag.y(), 1e-12);
+        assertEquals(0, lag.z());
+    }
+
+    @Test
+    void zeroAllowedLagTracksTheShoulderAtRestAndInMotion() {
+        var lag = new CameraLag();
+        for (double height : new double[]{0, 2, -1}) {
+            lag.follow(0, height, 0, OMEGA, .05, 0);
+            assertEquals(height, lag.y());
+        }
+    }
+
+    @Test
     void neverTrailsFurtherThanAllowed() {
         var lag = new CameraLag();
         lag.snap(0, 0, 0);
