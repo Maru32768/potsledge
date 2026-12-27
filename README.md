@@ -17,7 +17,7 @@ Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing 
 - Fabric Loader `0.20.1` or newer
 - Fabric API `0.116.19+1.21.1`
 
-Install Fabric Loader, Fabric API, and the Pot & Sledge mod JAR on both the client and the server.
+Download the Pot & Sledge mod JAR from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/potsledge) or [GitHub Releases](https://github.com/Maru32768/potsledge/releases), and install it together with Fabric Loader and Fabric API on both the client and the server.
 
 ## Try the demo course
 

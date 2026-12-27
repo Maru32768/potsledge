@@ -17,7 +17,7 @@ Pot & Sledgeは[Getting Over It with Bennett Foddy](https://store.steampowered.c
 - Fabric Loader `0.20.1`以上
 - Fabric API `0.116.19+1.21.1`
 
-クライアントとサーバーの両方にFabric Loader･Fabric API･Pot & SledgeのMod JARを導入してください。
+[CurseForge](https://www.curseforge.com/minecraft/mc-mods/potsledge)または[GitHub Releases](https://github.com/Maru32768/potsledge/releases)からPot & SledgeのMod JARをダウンロードし、Fabric Loader･Fabric APIとともにクライアントとサーバーの両方に導入してください。
 
 ## まず遊んでみる
 
