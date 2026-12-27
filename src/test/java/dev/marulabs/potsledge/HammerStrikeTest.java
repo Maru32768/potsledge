@@ -564,6 +564,33 @@ class HammerStrikeTest {
     }
 
     @Test
+    void aCornerHitUsesTheVerticalFaceOnAnExactTie() {
+        var corner = new Vec3(-.14, -.14, .5);
+        assertEquals(Direction.DOWN, HammerStrike.contact(EAST, corner, BLOCK));
+        assertEquals(Direction.DOWN, HammerStrike.contact(EAST, corner.add(.001, 0, 0), BLOCK));
+        assertEquals(Direction.WEST, HammerStrike.contact(EAST, corner.add(0, .001, 0), BLOCK));
+    }
+
+    @Test
+    void aSharedEdgeKeepsTheReportedBlockWhenNeitherNeighbourIsCloser() {
+        var note = Blocks.NOTE_BLOCK.defaultBlockState();
+        var target = Blocks.TARGET.defaultBlockState();
+        var first = BlockPos.ZERO;
+        var second = first.south();
+        var head = new Vec3(-.14, .5, 1);
+        var context = CollisionContext.empty();
+        var wall = blocks(Map.of(first, note, second, target));
+        var onNote = HammerStrike.find(wall, p -> true, context, EAST, head, Block.getId(note));
+        var onTarget = HammerStrike.find(wall, p -> true, context, EAST, head, Block.getId(target));
+        assertEquals(first, onNote.pos());
+        assertEquals(second, onTarget.pos());
+
+        var pair = blocks(Map.of(first, target, second, target));
+        var onSeam = HammerStrike.find(pair, p -> true, context, EAST, head, Block.getId(target));
+        assertEquals(first, onSeam.pos());
+    }
+
+    @Test
     void picksTheNoteUnderTheHeadOnASharedFace() {
         var first = Blocks.NOTE_BLOCK.defaultBlockState();
         var second = first.setValue(NoteBlock.NOTE, 7);
