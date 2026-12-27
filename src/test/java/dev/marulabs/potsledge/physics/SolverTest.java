@@ -25,6 +25,12 @@ class SolverTest {
         return new double[]{p.bodyMass() * s.vu + hammerVu, p.bodyMass() * s.vv + hammerVv};
     }
 
+    static void assertWithinBudget(Solver solver, String context) {
+        assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, context + " outerLoops=" + solver.outerLoops);
+        assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000,
+                   context + " totalPasses=" + solver.totalPasses);
+    }
+
     private static void assertFrictionWithinCoulombCone(Solver solver, String context) {
         for (int slot = 0; slot < 8; slot++) {
             double normal = solver.normalImpulse[slot];
@@ -352,8 +358,7 @@ class SolverTest {
             var floor = new Box(-4, -1, 4, 0, 2, P.gripSpeed(), 1);
             var wall = new Box(left - 1, 0, left, top, 2, P.gripSpeed(), 2);
             var solver = HammerPhysics.substepWithSolver(s, List.of(floor, wall), 0, 0, P);
-            assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, "outerLoops=" + solver.outerLoops);
-            assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000, "totalPasses=" + solver.totalPasses);
+            assertWithinBudget(solver, "slidesOff=" + slidesOff);
             int base = Solver.slot(Solver.BODY, Solver.FLOOR);
             int brace = Solver.slot(Solver.HAMMER, Solver.LEFT);
             assertTrue(solver.normalImpulse[base] > .1);
@@ -385,8 +390,7 @@ class SolverTest {
         var ceiling = new Box(x - 1, y + HEAD + .01, x - HEAD + .005, y + 1, 0, 40, 3);
         var solver = HammerPhysics.substepWithSolver(s, List.of(floor, wall, ceiling), 0, 0, params);
 
-        assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000, "totalPasses=" + solver.totalPasses);
-        assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, "outerLoops=" + solver.outerLoops);
+        assertWithinBudget(solver, "two released faces");
         assertTrue(solver.passing[Solver.slot(Solver.HAMMER, Solver.RIGHT)]);
         assertTrue(solver.passing[Solver.slot(Solver.HAMMER, Solver.CEILING)]);
         assertTrue(s.headV() - HEAD >= wall.top());
@@ -487,11 +491,9 @@ class SolverTest {
                 s.aim(random.nextDouble(-CONTROL, CONTROL), random.nextDouble(-CONTROL, CONTROL));
             }
             Solver solver = HammerPhysics.substepWithSolver(s, boxes, 0, 0, params);
-            assertFrictionWithinCoulombCone(solver, "seed=" + seed + " step=" + step);
-            assertTrue(solver.outerLoops >= 1 && solver.outerLoops <= 25,
-                       "seed=" + seed + " step=" + step + " outerLoops=" + solver.outerLoops);
-            assertTrue(solver.totalPasses >= 1 && solver.totalPasses <= 10_000,
-                       "seed=" + seed + " step=" + step + " totalPasses=" + solver.totalPasses);
+            String context = "seed=" + seed + " step=" + step;
+            assertFrictionWithinCoulombCone(solver, context);
+            assertWithinBudget(solver, context);
         }
     }
 

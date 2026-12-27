@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -85,6 +86,14 @@ class SyncProtocolStateMachineTest {
         var c2s = new ArrayList<Envelope>();
         var s2c = new ArrayList<Correction>();
         var seqGen = new HashMap<Integer, Integer>();
+        Predicate<State> acceptCurrent = state -> {
+            if (state.x() < 0) {
+                return false;
+            }
+            int id = (int) state.x();
+            assertEquals(server.generation(), seqGen.get(id), "seed=" + seed + " applied stale seq=" + id);
+            return true;
+        };
         // Keep the model's generations in increasing order while the client's wire counter wraps.
         int offset = random.nextBoolean() ? Integer.MAX_VALUE - random.nextInt(4) : 0;
 
@@ -123,16 +132,8 @@ class SyncProtocolStateMachineTest {
             }
 
             deliverC2S(tick, c2s, s2c, server, entityId, random, maxDelay);
-            server.drainTick(state -> {
-                if (state.x() < 0) {
-                    return false;
-                }
-                int id = (int) state.x();
-                assertEquals(server.generation(),
-                             seqGen.get(id),
-                             "seed=" + seed + " applied stale seq=" + id + " during chaotic phase");
-                return true;
-            }, gen -> s2c.add(new Correction(entityId, gen, now + random.nextInt(maxDelay + 1))));
+            server.drainTick(acceptCurrent,
+                             gen -> s2c.add(new Correction(entityId, gen, now + random.nextInt(maxDelay + 1))));
             deliverS2C(tick, s2c, client, entityId, offset);
             assertTrue(server.pendingSize() <= 8, "seed=" + seed + " queue overflow: " + server.pendingSize());
         }
@@ -153,12 +154,10 @@ class SyncProtocolStateMachineTest {
                 }
             }
             server.drainTick(state -> {
-                if (state.x() < 0) {
+                if (!acceptCurrent.test(state)) {
                     return false;
                 }
-                int id = (int) state.x();
-                assertEquals(server.generation(), seqGen.get(id), "seed=" + seed + " applied stale seq=" + id);
-                if (id >= firstRecoverySeq) {
+                if ((int) state.x() >= firstRecoverySeq) {
                     recoveryApplied[0] = true;
                 }
                 return true;

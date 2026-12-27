@@ -521,8 +521,7 @@ class PhysicsMetamorphicTest {
                        ctx + " body");
             assertTrue(Math.abs(b.headU()) + HEAD <= HALF_WIDTH + 1e-6 && b.headV() >= HEAD - 1e-6
                     && b.headV() + HEAD <= ROOF + 1e-6, ctx + " head");
-            assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 25, ctx + " loops");
-            assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 10_000, ctx + " passes");
+            SolverTest.assertWithinBudget(solver, ctx);
             assertStatesClose(a, b, 1e-9, ctx);
             assertEquals(impact, solver.impact, ctx);
         }
