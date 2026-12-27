@@ -165,17 +165,37 @@ class PhysicsMetamorphicTest {
     @Test
     void aMatchingMaterialAcrossADifferentTileDoesNotExtendTheOriginalFace() {
         // The head moves 0.3125 blocks, leaving a 0.0325 gap between its initial and final footprints.
-        var start = floorBlow(0, 100);
-        var first = face(false, 1.75, 2.125, 1, -1, 14);
-        assertSlideMaterial(start,
-                            List.of(first,
-                                    face(false, 2.125, 2.15625, 1, -1, 14),
-                                    face(false, 2.15625, 2.25, 1, -1, 14),
-                                    face(false, 2.25, 3, 1, -1, 12)),
-                            14);
-        assertSlideMaterial(start,
-                            List.of(first, face(false, 2.125, 2.4, 1, -1, 12), face(false, 2.4, 3, 1, -1, 14)),
-                            12);
+        for (double y : new double[]{1, 8}) {
+            var start = floorBlow(0, 100);
+            start.v += y - 1;
+            var first = face(false, 1.75, 2.125, y, -1, 14);
+            assertSlideMaterial(start,
+                                List.of(first,
+                                        face(false, 2.125, 2.15625, y, -1, 14),
+                                        face(false, 2.15625, 2.25, y, -1, 14),
+                                        face(false, 2.25, 3, y, -1, 12)),
+                                14);
+            assertSlideMaterial(start,
+                                List.of(first, face(false, 2.125, 2.4, y, -1, 12), face(false, 2.4, 3, y, -1, 14)),
+                                12);
+        }
+    }
+
+    @Test
+    void aFastSlideKeepsGripThroughTheLastCoveredGap() {
+        var start = floorBlow(-2, 100);
+        assertEquals(0, start.headU());
+        double limit = HEAD + 1e-7;
+        var first = face(false, -1, HEAD, 1, -1, 14);
+        var touching = face(false, limit, 1, 1, -1, 12);
+        assertSlideMaterial(start, List.of(first, touching), 12);
+        var split = List.of(first, face(false, Math.nextUp(limit), 1, 1, -1, 12));
+        for (var tiles : List.of(split, split.reversed())) {
+            var hit = HammerPhysics.substep(start.copy(), tiles, 0, 0, FREE_SLIDE);
+            assertEquals(0, hit.scrape(), tiles.toString());
+            assertTrue(hit.speed() >= 5, hit.toString());
+            assertEquals(12, hit.strikeBlock());
+        }
     }
 
     @Test
