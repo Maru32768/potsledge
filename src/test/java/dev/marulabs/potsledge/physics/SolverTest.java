@@ -197,13 +197,23 @@ class SolverTest {
                  .with("extendReach", 1)
                  .with("extendSpeed", 20);
         double drag = Math.exp(-p.airDrag() * STEP_DT);
+        // Each motor must reserve enough force to support the hammer before pushing sideways.
+        double horizontal = 1.5 - HEAD, vertical = .8;
+        double length = Math.hypot(horizontal, vertical);
+        double weight = p.hammerBalance() * p.gravity() * drag;
+        double extensionLimit = (p.extendForce() * length - vertical * weight) / horizontal;
+        var weakSwing = p.with("swingForce", 120);
+        double swingLimit = (weakSwing.swingForce() * length - horizontal * weight) / vertical;
         for (double side : new double[]{-1, 1}) {
             for (double friction : new double[]{.005, p.stoneFriction()}) {
                 assertBrace(p, side, friction, 0, 1, p.extendForce());
                 // Half the reach requests a quarter of the extension speed, below both force limits.
                 double force = p.bodyMass() * (5 - 2 * drag) / .075;
-                assertBrace(p, side, friction, -.8, .5, force);
-                assertBrace(p, side, friction, .8, .5, force);
+                for (double height : new double[]{-vertical, vertical}) {
+                    assertBrace(p, side, friction, height, .5, force);
+                    assertBrace(p, side, friction, height, 1, extensionLimit);
+                    assertBrace(weakSwing, side, friction, height, 1, swingLimit);
+                }
             }
         }
     }
@@ -463,14 +473,24 @@ class SolverTest {
 
     @Test
     void freeFlightNeedsNoFrictionRetries() {
-        var s = new PotPhysicsState(0, 0, 0, 0);
-        s.setHeadOffset(1.4, .2);
-        s.aim(1.2, .2);
-        var solver = HammerPhysics.substepWithSolver(s, List.of(), 0, 0, P);
-        assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 2, "outerLoops=" + solver.outerLoops);
-        for (int slot = 0; slot < 8; slot++) {
-            assertEquals(0, solver.normalImpulse[slot]);
-            assertEquals(0, solver.tangentImpulse[slot]);
+        for (var params : List.of(P,
+                                  P.with("bodyMass", 2)
+                                   .with("hammerBalance", .5),
+                                  P.with("bodyMass", 20)
+                                   .with("hammerBalance", 1))) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.setHeadOffset(1.4, .2);
+            s.aim(1.2, .2);
+            var solver = HammerPhysics.substepWithSolver(s, List.of(), 0, 0, params);
+            assertTrue(solver.outerLoops > 0 && solver.outerLoops <= 2, "outerLoops=" + solver.outerLoops);
+            // With no contact or travel limit, the two orthogonal motors settle in a single update.
+            // Each solve needs at most one more pass to see that the impulses have stopped changing.
+            assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 1 + solver.outerLoops,
+                       "passes=" + solver.totalPasses);
+            for (int slot = 0; slot < 8; slot++) {
+                assertEquals(0, solver.normalImpulse[slot]);
+                assertEquals(0, solver.tangentImpulse[slot]);
+            }
         }
     }
 
