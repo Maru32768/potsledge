@@ -50,7 +50,7 @@ Craft a **Pot** together with one of the materials below in any arrangement to a
 | --- | --- |
 | Dyes (all 16 colors) | Matte dyed color with subdued sheen |
 | Iron, Copper, or Gold Ingots | Metallic gloss that reflects along the pot's curve |
-| Diamonds, Emeralds, or Amethyst Shards | Gem-colored finish with the same smooth gloss as metal |
+| Diamonds, Emeralds, or Amethyst Shards | Gem color with the same smooth gloss as metal |
 
 <details>
 <summary>Decoration rules</summary>
@@ -89,13 +89,13 @@ Strike a block briskly with the hammer head while riding to trigger it. No mouse
 **Shared limits**
 
 - You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it.
-- In multiplayer, blocks trigger only when both the rider's client and the server support hammer interactions.
+- In multiplayer, triggering blocks by striking them with the hammer requires support on both the rider's client and the server.
 
 </details>
 
 ## Block friction and customization
 
-Ground material determines how easily the pot slides: on stone, a gentle sideways push holds firm while a strong push slides you away from the wall; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
+Ground material determines how easily the pot slides: on stone, a gentle sideways push against a wall holds firm while a strong push slides you away from it; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
 
 To customize individual blocks, open **Block Friction** from **Pot & Sledge Settings** (or press the key bound to **Open Block Friction** in **Key Binds**). You can search and filter every vanilla and modded block with icons, and changes take effect immediately.
 
@@ -112,7 +112,7 @@ Custom `friction` and `gripSpeed` overrides save under `blockSurfaces` in the wo
 | `minecraft:packed_ice` | `0.003` | `1.0` |
 | `minecraft:blue_ice` | `0.00` | `0.5` |
 
-Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` values. All other unlisted blocks use defaults based on their material:
+Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` values (if `minecraft:ice` has been removed from the table, it uses `0` for `friction` and the current **Grip Speed** slider value). All other unlisted blocks use defaults based on their material:
 
 | Material | `friction` | `gripSpeed` |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 | Soul sand, cactus | `0.3` | `10` |
 | Slime blocks, honey blocks | `0.4` | `12` |
 
-These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material; unrecognized blocks use the slider values directly.
+These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally within each setting's bounds when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material; unrecognized blocks use the slider values directly.
 
 Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Hammer head friction is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
 
