@@ -554,6 +554,28 @@ class PotDriveTest {
     }
 
     @Test
+    void leavingAnOverlappingFloorOrCeilingCountsBothThePotAndHeadSweeps() {
+        for (int side : new int[]{-1, 1}) {
+            double overlap = .018;
+            double bodyFace = side > 0 ? overlap : TORSO_TOP - overlap;
+            double headFace = SHOULDER - side * (HEAD - overlap);
+            var body = new Box(-.2, side > 0 ? -1 : bodyFace, .2, side > 0 ? bodyFace : 2, 0, 4, 1);
+            var head = new Box(1.3, side > 0 ? 0 : headFace, 1.7, side > 0 ? headFace : 2, 0, 4, 2);
+            for (double speed : new double[]{0, 1, 20}) {
+                var state = new PotPhysicsState(0, 0, 0, 0);
+                state.setHeadOffset(1.5, 0);
+                state.aim(1.5, 0);
+                state.vv = side * speed + COAST.gravity() * STEP_DT;
+                HammerPhysics.substep(state, List.of(body, head), 0, 0, COAST);
+                double travel = side * Math.max(speed * STEP_DT, overlap);
+                assertEquals(travel, state.v, 1e-12);
+                assertEquals(SHOULDER + travel, state.headV(), 1e-12);
+                assertEquals(side * speed, state.vv, 1e-12);
+            }
+        }
+    }
+
+    @Test
     void reversingWhileMovingWaitsForTheNextSyncInterval() {
         var state = new PotPhysicsState(0, 80, 0, 0);
         state.vu = 10;

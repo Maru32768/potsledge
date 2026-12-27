@@ -378,7 +378,17 @@ class PhysicsMetamorphicTest {
         assertEquals(a.vu, b.vu, tol, ctx + " vu");
         assertEquals(a.vv, b.vv, tol, ctx + " vv");
         assertEquals(a.length, b.length, tol, ctx + " length");
+        assertEquals(a.omega, b.omega, tol, ctx + " omega");
+        assertEquals(a.extensionSpeed, b.extensionSpeed, tol, ctx + " extensionSpeed");
         assertEquals(a.tilt, b.tilt, tol, ctx + " tilt");
+        assertEquals(a.tiltSpeed, b.tiltSpeed, tol, ctx + " tiltSpeed");
+        assertEquals(a.overhang, b.overhang, tol, ctx + " overhang");
+        assertEquals(a.load * HammerPhysics.STEP_DT, b.load * HammerPhysics.STEP_DT, tol, ctx + " support impulse");
+        assertEquals(a.targetU, b.targetU, tol, ctx + " targetU");
+        assertEquals(a.targetV, b.targetV, tol, ctx + " targetV");
+        assertEquals(a.mouseU, b.mouseU, tol, ctx + " mouseU");
+        assertEquals(a.mouseV, b.mouseV, tol, ctx + " mouseV");
+        assertEquals(a.mouseSpeed, b.mouseSpeed, tol, ctx + " mouseSpeed");
         double dAngle = Math.abs(Math.IEEEremainder(a.angle - b.angle, Math.PI * 2));
         assertTrue(dAngle <= tol, ctx + " angle diff=" + dAngle);
     }
@@ -432,8 +442,8 @@ class PhysicsMetamorphicTest {
         var a = initialGroundState(random);
         var b = a.copy();
         for (double[] in : strokes(random, 96)) {
-            HammerPhysics.substep(a, wide, in[0], in[1], P);
-            HammerPhysics.substep(b, tiled, in[0], in[1], P);
+            var impact = HammerPhysics.substep(a, wide, in[0], in[1], P);
+            assertEquals(impact, HammerPhysics.substep(b, tiled, in[0], in[1], P), "subdivision seed=" + seed);
             assertStatesClose(a, b, 1e-12, "subdivision seed=" + seed);
         }
     }
@@ -464,6 +474,25 @@ class PhysicsMetamorphicTest {
             HammerPhysics.substep(a, boxes, in[0], in[1], P);
             HammerPhysics.substep(b, mirrored, -in[0], in[1], P);
             assertStatesClose(mirrorState(a), b, 1e-7, "mirror seed=" + seed);
+        }
+    }
+
+    @Test
+    void supportAcrossAGapAndOverhangOnEitherSideAreIndependentOfElevation() {
+        var p = P.with("airDrag", 0);
+        for (double y : new double[]{-48, 0, 96}) {
+            var left = new Box(-1, y - 1, -.125, y, p.stoneFriction(), p.gripSpeed(), 1);
+            var right = new Box(.125, y - 1, 1, y, p.stoneFriction(), p.gripSpeed(), 2);
+            for (int side : new int[]{-1, 0, 1}) {
+                var supports = side == 0 ? List.of(left, right) : List.of(side > 0 ? left : right);
+                var s = new PotPhysicsState(0, y, 0, 0);
+                HammerPhysics.substep(s, supports, 0, 0, p);
+                assertEquals(side * .125, s.overhang, 1e-10);
+                assertEquals((p.bodyMass() + 1) * p.gravity(), s.load, 1e-7);
+                HammerPhysics.substep(s, supports, 0, 0, p);
+                assertEquals(side, Math.signum(s.tilt));
+                assertEquals(y, s.v, 1e-10);
+            }
         }
     }
 
