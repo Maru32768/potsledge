@@ -32,7 +32,7 @@ Your progress is saved like in any other world. To start over, delete the demo w
 
 Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any arrangement. In Creative mode, you can find the **Pot** in the **Tools & Utilities** tab.
 
-1. Hold the pot and right-click a block to place it. The cardinal direction closest to the way you are facing becomes the right side of your screen.
+1. Hold the pot and right-click a block to place the pot. The cardinal direction closest to the way you are facing when you place it becomes the right side of your screen while riding.
 2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
 3. Move the mouse to control the hammer's angle and length. Only the pot, your torso, and the hammer head collide with blocks; the shaft passes through blocks, so you can hook the head over a thin railing.
 4. Hold **Sneak** for 0.75 seconds to dismount. Attack an empty pot repeatedly to break and pick it up.
@@ -75,36 +75,31 @@ The top two rows above show all 16 dye colors. The bottom row shows the undecora
 
 ## Interactive blocks
 
-Strike a block briskly with the hammer head while riding to trigger it. No mouse click is required. Holding the head against a surface, scraping along a face, or landing on a block with the pot does not trigger it.
+Strike a block briskly with the hammer head while riding to trigger it. No mouse click is required. Holding the head against a surface, scraping along a face, or landing on a block with the pot does not trigger the block.
 
 | Block | Effect |
 | --- | --- |
 | Buttons | A direct hit to the front face presses the button |
-| Levers | Striking the handle from the side it leans toward flips it |
-| Target blocks | Emits a redstone signal whose strength scales with strike speed |
-| Bells | Rings the bell |
-| Note blocks | Plays the current note without changing its pitch |
-| Sculk sensors | Detects vibrations from striking nearby blocks (wool occlusion applies) |
+| Levers | Striking the handle from the side it leans toward flips the lever |
+| Target blocks | The block emits a redstone signal whose strength scales with strike speed |
+| Bells | A strike rings the bell |
+| Note blocks | A strike plays the current note without changing its pitch |
+| Sculk sensors | Vibrations from striking nearby blocks trigger the sensor (wool occlusion applies) |
 
 <details>
 <summary>Detailed trigger rules and behavior</summary>
 
-**Per-block behavior**
+You cannot trigger blocks on the far side of a wall even if the hammer shaft passes through it.
 
 - **Buttons**: Wooden buttons emit redstone for `30` ticks; stone and polished blackstone buttons emit for `20` ticks. Side hits do not press them. Both the head and the pot collide with buttons so you can hook or perch on them, though resting the pot on a floor button does not press it. Pressing a button shrinks its thickness from `2` pixels to `1` pixel.
 - **Levers**: Wall levers flip up or down; floor and ceiling levers flip east-west or north-south. Hitting the base or striking the handle from other angles does nothing, and a `5`-tick (`0.25` s) cooldown prevents rebound double-flips. Both the head and the pot collide with the base and handle, and the handle's collision shape moves with its angle. To flip an upward-pointing wall lever down to `ON`, launch straight up from its handle: the pot must rise by at least `0.25` blocks in a single tick during the first `4` ticks of the launch (resting on the handle or lifting yourself slowly leaves it in place).
-- **Target blocks**: Emits an `8`-tick redstone signal from `1` to `15` based on strike speed. Further hits are ignored until the signal turns off.
-
-**Shared limits**
-
-- You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it.
-- In multiplayer, triggering blocks by striking them with the hammer requires support on both the rider's client and the server.
+- **Target blocks**: Target blocks emit an `8`-tick redstone signal from `1` to `15` based on strike speed. Further hits are ignored until the signal turns off.
 
 </details>
 
 ## Block friction and customization
 
-Ground material determines how easily the pot slides: on stone, a gentle sideways push against a wall holds firm while a strong push slides you away from it; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
+Ground material determines how easily the pot slides: on stone, the pot holds firm under a gentle sideways push against a wall and slides away under a strong push; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
 
 To customize individual blocks, open **Block Friction** from **Pot & Sledge Settings** (or press the key bound to **Open Block Friction** in **Key Binds**). You can search and filter every vanilla and modded block with icons, and changes take effect immediately.
 
@@ -121,7 +116,7 @@ Custom `friction` and `gripSpeed` overrides save under `blockSurfaces` in the wo
 | `minecraft:packed_ice` | `0.003` | `1.0` |
 | `minecraft:blue_ice` | `0.00` | `0.5` |
 
-Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` values (if `minecraft:ice` has been removed from the table, it uses `0` for `friction` and the current **Grip Speed** slider value). All other unlisted blocks use defaults based on their material:
+Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` values (if `minecraft:ice` has been removed from the table, the block uses `0` for `friction` and the current **Grip Speed** slider value). All other unlisted blocks use defaults based on their material:
 
 | Material | `friction` | `gripSpeed` |
 | --- | --- | --- |
@@ -151,7 +146,7 @@ Friction under the pot equals the block's `friction` multiplied by **Pot Grip** 
 
 **Seams and corners**
 
-- The head stays in contact while sliding quickly across flush block seams, though it can slip off at a gap or step. If a blow slides from one material onto another, the head can trigger a hit on the second block even when it barely catches the far edge.
+- The head stays in contact while sliding quickly across flush block seams, though it can slip off at a gap or step. If the head slides from one material onto another during a strike, it can trigger a hit on the second block even by barely catching the far edge.
 - When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies; blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact.
 - Pushing at an angle that reduces pressure on the floor or wall makes the pot or head more likely to slip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
 
@@ -169,10 +164,9 @@ Friction under the pot equals the block's `friction` multiplied by **Pot Grip** 
 | **Mouse Sensitivity**, **Sound Volume** | Every player (affects only yourself) | Client `config/potsledge.json` |
 | All other physics settings and **Block Friction** overrides | World owner and players with permission level `2` or higher | World folder `potsledge.json` |
 
-- Changes broadcast to all players when you release a slider, apply an edit, or close the settings screen.
-- Because `potsledge.json` lives inside the world folder, copying or distributing a world carries its settings along automatically.
-- Opening a world without `potsledge.json` initializes it from the server's `config/potsledge.json`, or from built-in defaults if neither file exists.
-- When connected to an older server that does not synchronize settings, the client runs with its local `config/potsledge.json` values and allows editing only **Mouse Sensitivity** and **Sound Volume**.
+- Changes to world settings broadcast to all players when you release a slider, apply an edit, or close the settings screen.
+- Because world settings are saved in the world folder's `potsledge.json`, copying or distributing a world carries its settings along automatically.
+- Opening a world that has no `potsledge.json` creates that file from the server's `config/potsledge.json`, or from built-in defaults if `config/potsledge.json` does not exist.
 
 </details>
 
