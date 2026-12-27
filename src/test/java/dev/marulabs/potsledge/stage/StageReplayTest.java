@@ -6,6 +6,7 @@ import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PotDrive;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
+import dev.marulabs.potsledge.physics.SolverBudget;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,6 +27,36 @@ class StageReplayTest {
         assertTrue(StageClimber.forStage(stage, terrain, 1, 0)
                                .replay(Path.of("demo/climb.txt"), terrain, null),
                    "Recorded climb missed a turn or the summit");
+    }
+
+    @Test
+    void recordedRouteSettlesWithinTheSolverBudget() throws IOException {
+        var stage = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
+        var terrain = StageTerrain.of(stage);
+        var moves = StageClimber.loadRoute(Path.of("demo/climb.txt"));
+        assertNotNull(moves, "Recorded climb contains malformed lines");
+        var s = terrain.start();
+        int spare = Integer.MAX_VALUE;
+        for (var move : moves) {
+            if (move instanceof StageClimber.Stroke stroke) {
+                int moving = stroke.moving() * HammerPhysics.STEPS;
+                for (int i = 0; i < moving + stroke.hold() * HammerPhysics.STEPS; i++) {
+                    spare = Math.min(spare,
+                                     SolverBudget.substep(s,
+                                                          terrain.slice(s),
+                                                          i < moving ? (double) stroke.u() / moving : 0,
+                                                          i < moving ? (double) stroke.v() / moving : 0,
+                                                          PhysicsParams.DEFAULT));
+                }
+            } else {
+                move.play(s, terrain, null);
+            }
+        }
+        // The loop above repeats Stroke.play, so it has to end where the recording does.
+        assertEquals(DemoReplay.frames(stage, terrain, Path.of("demo/climb.txt"))
+                               .getLast(),
+                     new PotDrive(s).pose());
+        assertTrue(spare >= 2, "A substep of the recorded climb left only " + spare + " solves");
     }
 
     @ParameterizedTest

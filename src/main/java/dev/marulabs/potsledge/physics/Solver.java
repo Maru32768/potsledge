@@ -386,7 +386,7 @@ final class Solver {
         }
     }
 
-    private int remainingSolves() {
+    int remainingSolves() {
         return min(MAX_OUTER_LOOPS - outerLoops, (MAX_TOTAL_PASSES - totalPasses) / MAX_PASSES);
     }
 
