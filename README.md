@@ -32,10 +32,10 @@ Your progress is saved like in any other world. To start over, delete the demo w
 
 Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any arrangement. In Creative mode, you can find the **Pot** in the **Tools & Utilities** tab.
 
-1. Hold the pot and right-click a block to place the pot. The cardinal direction closest to the way you are facing when you place it becomes the right side of your screen while riding.
+1. Hold the pot and right-click a block to place the pot. The cardinal direction closest to the way you are facing when you place it becomes the right side of your screen when you climb in.
 2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
 3. Move the mouse to control the hammer's angle and length. Only the pot, your torso, and the hammer head collide with blocks; the shaft passes through blocks, so you can hook the head over a thin railing.
-4. Hold **Sneak** for 0.75 seconds to dismount. Attack an empty pot repeatedly to break and pick it up.
+4. Hold **Sneak** for 0.75 seconds to dismount. Attack an empty pot repeatedly to break and pick it up (in Creative mode, one hit removes it without dropping an item).
 
 ### Controls
 
@@ -99,7 +99,7 @@ You cannot trigger blocks on the far side of a wall even if the hammer shaft pas
 
 ## Block friction and customization
 
-Ground material determines how easily the pot slides: on stone, the pot holds firm under a gentle sideways push against a wall and slides away under a strong push; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
+Ground material determines how easily the pot slides: on stone, the pot holds firm when you push the hammer gently sideways against a wall and slides away from the wall when you push hard; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
 
 To customize individual blocks, open **Block Friction** from **Pot & Sledge Settings** (or press the key bound to **Open Block Friction** in **Key Binds**). You can search and filter every vanilla and modded block with icons, and changes take effect immediately.
 
