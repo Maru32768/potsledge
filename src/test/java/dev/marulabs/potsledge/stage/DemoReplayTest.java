@@ -62,6 +62,30 @@ class DemoReplayTest {
     }
 
     @Test
+    void chargesEveryQuarterTurnBeforePlayingAnyFrames(@TempDir Path dir) throws IOException {
+        var route = dir.resolve("climb.txt");
+        Files.writeString(route, "0 0 0 71998\nturn 180\n");
+        assertNotNull(StageClimber.loadRoute(route));
+        for (String invalid : List.of("0 0 0 71999\nturn 180\n",
+                                      "0 0 0 71998\nturn 90\nturn -90\n",
+                                      "0 0 0 20\nturn 45\n",
+                                      "0 0 0 20\nturn 2147483647\n")) {
+            Files.writeString(route, invalid);
+            assertNull(StageClimber.loadRoute(route), invalid);
+        }
+    }
+
+    @Test
+    void partialReplayChargesTheFirstTurnFromItsStartingWaypoint(@TempDir Path dir) throws IOException {
+        var stage = Stage.parse(List.of("start 0 0", "turn 0 0 1 90", "turn 0 0 1 -90", "goal 0 0"));
+        var terrain = StageTerrain.of(stage);
+        var route = Files.writeString(dir.resolve("climb.txt"), "0 0 0 71999\nturn -90\n");
+        assertNotNull(StageClimber.loadRoute(route));
+        var rest = StageClimber.forStage(stage, terrain, 1, 1);
+        assertFalse(rest.replay(route, terrain, frame -> fail("A partial replay exceeded its tick budget")));
+    }
+
+    @Test
     void rejectsOversizedFilesEvenWhenTheMovesFitTheTickBudget(@TempDir Path dir) throws IOException {
         var route = dir.resolve("climb.txt");
         var suffix = "\n0 0 0 20\n";

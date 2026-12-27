@@ -32,6 +32,7 @@ public final class StageClimber {
     // Capture retains two poses per tick. A short line can request hours of frames before reaching the goal.
     private static final int MAX_ROUTE_TICKS = 60 * 60 * 20;
     private static final int MAX_ROUTE_BYTES = 4 * 1024 * 1024;
+    private static final Stroke TURN_TICK = new Stroke(0, 0, 0, 1);
     private static final Stroke SETTLE = new Stroke(0, 0, 0, 12);
 
     sealed interface Move {
@@ -59,7 +60,7 @@ public final class StageClimber {
                     return null;
                 }
                 return new Stroke(u, v, moving, hold);
-            } catch (NumberFormatException invalid) {
+            } catch (IllegalArgumentException invalid) {
                 return null;
             }
         }
@@ -68,11 +69,29 @@ public final class StageClimber {
     // What the client does for a turn key: the plane goes to a yaw about the pot, and a head that the new
     // plane has a block for moves out of it.
     record Turn(int yaw) implements Move {
+        Turn {
+            if (yaw % 90 != 0) {
+                throw new IllegalArgumentException("Turn yaw must be a multiple of 90 degrees: " + yaw);
+            }
+        }
+
+        int ticks(double from) {
+            return abs(IEEEremainder(yaw - from, 360)) == 180 ? 2 : 1;
+        }
+
         @Override
         public void play(PotPhysicsState s, CollisionWorld terrain, Consumer<PotPhysicsState> sample) {
-            PotDrive.turnTo(s, yaw, terrain);
-            // The server checks each quarter turn in a sync of its own, so a tick passes before the next stroke.
-            new Stroke(0, 0, 0, 1).play(s, terrain, sample);
+            double from = s.plane.yawDeg();
+            double delta = IEEEremainder(yaw - from, 360);
+            int ticks = ticks(from);
+            // The server checks each quarter turn in a sync of its own. Even an intermediate plane can
+            // move the hammer when it meets a block. A waypoint on the current heading only waits.
+            for (int tick = 1; tick <= ticks; tick++) {
+                if (delta != 0) {
+                    PotDrive.turnTo(s, from + delta * tick / ticks, terrain);
+                }
+                TURN_TICK.play(s, terrain, sample);
+            }
         }
     }
 
@@ -407,12 +426,35 @@ public final class StageClimber {
         System.out.println("Replay passed: " + file);
     }
 
+    private static final class RouteDuration {
+        private double yaw;
+        private long ticks;
+
+        RouteDuration(double yaw) {
+            this.yaw = yaw;
+        }
+
+        void add(Move move) {
+            switch (move) {
+                case Turn turn -> {
+                    ticks += turn.ticks(yaw);
+                    yaw = turn.yaw();
+                }
+                case Stroke stroke -> ticks += stroke.moving() + stroke.hold();
+            }
+        }
+    }
+
     static @Nullable List<Move> loadRoute(Path file) throws IOException {
+        return loadRoute(file, 0);
+    }
+
+    private static @Nullable List<Move> loadRoute(Path file, double yaw) throws IOException {
         if (Files.size(file) > MAX_ROUTE_BYTES) {
             return null;
         }
         var moves = new ArrayList<Move>();
-        int remaining = MAX_ROUTE_TICKS;
+        var duration = new RouteDuration(yaw);
         try (var reader = Files.newBufferedReader(file)) {
             for (String line; (line = reader.readLine()) != null;) {
                 if (line.isBlank() || line.startsWith("#")) {
@@ -422,8 +464,8 @@ public final class StageClimber {
                 if (move == null) {
                     return null;
                 }
-                remaining -= move instanceof Stroke stroke ? stroke.moving() + stroke.hold() : 1;
-                if (remaining < 0) {
+                duration.add(move);
+                if (duration.ticks > MAX_ROUTE_TICKS) {
                     return null;
                 }
                 moves.add(move);
@@ -435,11 +477,11 @@ public final class StageClimber {
     }
 
     boolean replay(Path file, CollisionWorld terrain, Consumer<PotPhysicsState> sample) throws IOException {
-        var moves = loadRoute(file);
+        var s = start.get();
+        var moves = loadRoute(file, s.plane.yawDeg());
         if (moves == null) {
             return false;
         }
-        var s = start.get();
         var ends = turns.iterator();
         var end = ends.next();
         for (var move : moves) {
@@ -492,19 +534,15 @@ public final class StageClimber {
                                         Runtime.getRuntime()
                                                .availableProcessors()),
                                     limit);
-        var strokes = result.route.stream()
-                                  .filter(m -> m instanceof Stroke)
-                                  .map(m -> (Stroke) m)
-                                  .toList();
+        var duration = new RouteDuration(climber.start.get().plane.yawDeg());
+        result.route.forEach(duration::add);
         System.out.printf(Locale.ROOT,
                           "Search %.2f s, play %.2f s, %d strokes%n",
                           (System.nanoTime() - begin) * 1e-9,
-                          strokes.stream()
-                                 .mapToInt(m -> m.moving + m.hold)
-                                 .sum() * .05,
-                          strokes.stream()
-                                 .filter(m -> m.moving > 0)
-                                 .count());
+                          duration.ticks * .05,
+                          result.route.stream()
+                                      .filter(m -> m instanceof Stroke stroke && stroke.moving > 0)
+                                      .count());
         if (!result.reached) {
             Files.deleteIfExists(file);
             throw new IllegalStateException("No route found within the search budget");

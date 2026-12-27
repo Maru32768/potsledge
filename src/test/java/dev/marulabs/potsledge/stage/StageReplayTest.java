@@ -7,12 +7,14 @@ import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PotDrive;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,8 +32,34 @@ class StageReplayTest {
     @ValueSource(ints = {1, 4})
     void replaysRecordedRouteThroughPotDriveAndServerValidation(int framesPerTick) throws IOException {
         var stage = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
+        int ticks = replayWithDriver(stage, Path.of("demo/climb.txt"), framesPerTick);
+        assertTrue(ticks > 100, "Expected substantial sync ticks, got " + ticks);
+    }
+
+    @Test
+    void halfTurnsVisitTheIntermediatePlaneAndRepeatedYawWaitsOneTick(@TempDir Path dir) throws IOException {
+        var stage = Stage.parse(List.of("start 0 0", "turn 0 0 1 180", "turn 0 0 1 0", "turn 0 0 1 0", "goal 0 0"));
+        var route = Files.writeString(dir.resolve("climb.txt"),
+                                      "0 0 0 20\nturn 180\n0 0 0 10\nturn 0\n0 0 0 10\nturn 0\n0 0 0 10\n");
+        var frames = DemoReplay.frames(stage, StageTerrain.of(stage), route);
+        assertEquals(110, frames.size());
+        assertEquals(90,
+                     frames.get(40)
+                           .yaw());
+        assertEquals(180,
+                     frames.get(42)
+                           .yaw());
+        assertEquals(90,
+                     frames.get(64)
+                           .yaw());
+        assertEquals(0,
+                     frames.get(66)
+                           .yaw());
+        assertEquals(55, replayWithDriver(stage, route, 4));
+    }
+
+    private static int replayWithDriver(Stage stage, Path route, int framesPerTick) throws IOException {
         var terrain = StageTerrain.of(stage);
-        var route = Path.of("demo/climb.txt");
         var moves = StageClimber.loadRoute(route);
         assertNotNull(moves, "Recorded climb contains malformed lines");
         var recorded = DemoReplay.frames(stage, terrain, route);
@@ -68,16 +96,19 @@ class StageReplayTest {
             var move = moves.get(i);
             if (move instanceof StageClimber.Turn turn) {
                 int snaps = 0;
-                while (Math.abs(Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360)) > .5) {
-                    assertTrue(++snaps <= 4, "Non-cardinal turn yaw: " + turn.yaw());
+                do {
                     double delta = Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360);
-                    expectedTicks++;
-                    drive.snapCardinal(delta > 0 ? 1 : -1, terrain);
+                    if (Math.abs(delta) > .5) {
+                        assertTrue(++snaps <= 4, "Non-cardinal turn yaw: " + turn.yaw());
+                        drive.snapCardinal(delta > 0 ? 1 : -1, terrain);
+                    }
                     // Wait one full tick after each snap so PacketValidation checks each 90° turn separately.
+                    // A repeated heading marks a waypoint without sending another snap.
+                    expectedTicks++;
                     for (int f = 0; f < framesPerTick; f++) {
                         drive.advance(frameDt, true, 0, terrain, PhysicsParams.DEFAULT, events);
                     }
-                }
+                } while (Math.abs(Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360)) > .5);
             } else if (move instanceof StageClimber.Stroke stroke) {
                 int totalTicks = stroke.moving() + stroke.hold();
                 expectedTicks += totalTicks;
@@ -93,7 +124,6 @@ class StageReplayTest {
             assertEquals(expectedTicks, syncTicks[0], "move=" + i);
         }
         assertEquals(2 * expectedTicks, recorded.size());
-        assertTrue(syncTicks[0] > 100, "Expected substantial sync ticks, got " + syncTicks[0]);
         var s = drive.state();
         assertTrue(Double.isFinite(s.x()) && Double.isFinite(s.v) && Double.isFinite(s.z()));
         int goalZ = Stage.LANE / 2;
@@ -107,5 +137,6 @@ class StageReplayTest {
                            + "," + stage.goal()
                                         .y()
                            + "," + goalZ + ")");
+        return syncTicks[0];
     }
 }
