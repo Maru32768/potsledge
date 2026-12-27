@@ -48,6 +48,7 @@ final class Solver {
     private static final Impact NONE = new Impact(0, 0, 0, 0, 0);
 
     final double[] px = new double[2], py = new double[2], vx = new double[2], vy = new double[2];
+    private final double[] startX = new double[2], startY = new double[2];
     private final List<Box> terrain;
     private final double dt;
     // inverse[a][b] is the speed point b gains from a unit impulse on point a.
@@ -122,7 +123,8 @@ final class Solver {
               double wallWeight,
               PhysicsParams params) {
         double approachX = vx[HAMMER], approachY = vy[HAMMER], bodyX = vx[BODY], bodyY = vy[BODY];
-        double[] startX = px.clone(), startY = py.clone();
+        System.arraycopy(px, 0, startX, 0, 2);
+        System.arraycopy(py, 0, startY, 0, 2);
         double startOutside = outsideTravel();
         // The same decay on both masses leaves the centre of mass on the path it would take without the hammer.
         double keep = exp(-params.airDrag() * dt);
@@ -332,8 +334,10 @@ final class Solver {
                 // already cleared it can drive even a speed-capped pot past the server's tick limit.
                 double away = NORMAL_X[direction] * freeX + NORMAL_Y[direction] * freeY;
                 double extra = max(0, out - max(0, away));
-                px[mass] += NORMAL_X[direction] * extra;
-                py[mass] += NORMAL_Y[direction] * extra;
+                if (extra > 0) {
+                    boolean vertical = NORMAL_X[direction] == 0;
+                    slide(mass, vertical, (vertical ? NORMAL_Y[direction] : NORMAL_X[direction]) * extra);
+                }
             }
         }
         double bodyWas = py[BODY], headWas = py[HAMMER];
@@ -719,6 +723,15 @@ final class Solver {
     }
 
     private void slide(int mass, boolean vertical, double move) {
+        if (mass == BODY) {
+            // Overlap recovery and restoring shaft length can move the pot after the velocity cap.
+            // Keep the total displacement inside the circle the pot can reach in one substep.
+            double dx = px[BODY] - startX[BODY], dy = py[BODY] - startY[BODY];
+            double along = vertical ? dy : dx, across = vertical ? dx : dy;
+            double limit = HammerPhysics.MAX_POT_SPEED * dt;
+            double reach = sqrt(max(0, limit * limit - across * across));
+            move = clamp(move, min(0, -reach - along), max(0, reach - along));
+        }
         if (vertical) {
             py[mass] += sweep(mass, move, true);
         } else {

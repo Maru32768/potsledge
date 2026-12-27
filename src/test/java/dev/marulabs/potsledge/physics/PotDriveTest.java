@@ -426,6 +426,84 @@ class PotDriveTest {
         assertEquals(1, ticks[0]);
     }
 
+    private static final PhysicsParams FAST = PhysicsParams.DEFAULT.with("airDrag", 0)
+                                                                   .with("gravity", 5)
+                                                                   .with("bodyMass", 2)
+                                                                   .with("hammerBalance", 1)
+                                                                   .with("swingSpeed", 3600)
+                                                                   .with("extendSpeed", 200);
+    private static final PhysicsParams FAST_COAST = FAST.with("swingForce", 0)
+                                                        .with("extendForce", 0);
+
+    @Test
+    void swingingBackToFullExtensionRespectsTheSpeedLimitOnEverySubstep() {
+        for (int side : new int[]{-1, 1}) {
+            for (var params : List.of(FAST, FAST_COAST)) {
+                var state = new PotPhysicsState(0, 0, 0, 0);
+                state.vu = side * HammerPhysics.MAX_POT_SPEED;
+                state.angle = Math.toRadians(90 + side * 45);
+                state.length = MAX;
+                state.omega = -side * 62;
+                state.extensionSpeed = -200;
+                state.aim(state.headRelU(), state.headRelV());
+                var drive = new PotDrive(state);
+                var ticks = new ArrayList<State>();
+                var events = new PotDrive.Events() {
+                    @Override
+                    public void onSyncTick(State pose) {
+                        ticks.add(pose);
+                    }
+                };
+                for (int i = 0; i < STEPS; i++) {
+                    double u = state.u, v = state.v;
+                    drive.advance(STEP_DT, true, 0, s -> List.of(), params, events);
+                    double distance = Math.hypot(state.u - u, state.v - v);
+                    assertTrue(distance <= HammerPhysics.MAX_POT_SPEED * STEP_DT + 1e-12,
+                               "step " + i + " moved " + distance);
+                    assertTrue(state.length >= MIN && state.length <= MAX);
+                }
+                assertTrue(side * state.u > 5.7);
+                assertEquals(1, ticks.size());
+                var pose = ticks.getFirst();
+                assertTrue(PacketValidation.valid(pose, true, 0, 0, 0, 0), pose::toString);
+            }
+        }
+    }
+
+    @Test
+    void aHeadSlidingUnderAThinLedgeCannotPullThePotPastItsSpeedLimit() {
+        for (int side : new int[]{-1, 1}) {
+            var state = new PotPhysicsState(0, 0, 0, 0);
+            state.vu = side * HammerPhysics.MAX_POT_SPEED;
+            state.angle = Math.toRadians(side > 0 ? -15 : 195);
+            state.length = MAX;
+            state.omega = side * 30;
+            state.extensionSpeed = 200;
+            state.aim(state.headRelU(), state.headRelV());
+            double x = state.headU(), bottom = state.headV() + HEAD + .05;
+            var ledge = new Box(x - .5, bottom, x + .5, bottom + 1.0 / 16, 0, 4, 1);
+            HammerPhysics.substep(state, List.of(ledge), 0, 0, FAST_COAST);
+            assertEquals(bottom, state.headV() + HEAD, 1e-12);
+            assertTrue(side * (state.headU() - x) > .3);
+            assertTrue(side * state.u > .35);
+            assertTrue(Math.hypot(state.u, state.v) <= HammerPhysics.MAX_POT_SPEED * STEP_DT + 1e-12);
+            assertEquals(MAX, state.length, 1e-12);
+        }
+    }
+
+    @Test
+    void overlapRecoveryUsesOnlyTheDistanceLeftAfterTheVerticalSweep() {
+        var wall = new Box(-1, 1.4, -TORSO_WIDTH / 2 + .018, 2, 0, 4, 1);
+        var state = new PotPhysicsState(0, 0, 0, 0);
+        state.setHeadOffset(1.5, 0);
+        state.aim(1.5, 0);
+        state.vv = HammerPhysics.MAX_POT_SPEED;
+        HammerPhysics.substep(state, List.of(wall), 0, 0, FAST_COAST);
+        assertTrue(state.u > 0 && state.u < .018, "push " + state.u);
+        assertEquals((HammerPhysics.MAX_POT_SPEED - FAST_COAST.gravity() * STEP_DT) * STEP_DT, state.v, 1e-12);
+        assertEquals(HammerPhysics.MAX_POT_SPEED * STEP_DT, Math.hypot(state.u, state.v), 1e-12);
+    }
+
     @Test
     void turningAwayFromAnOverlappingWallDoesNotOutrunFreeFlight() {
         for (int side : new int[]{-1, 1}) {
