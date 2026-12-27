@@ -782,6 +782,41 @@ class HammerPhysicsTest {
     }
 
     @Test
+    void aLeanAtEitherReachLimitStopsOnlyWhenTheHeadMeetsAPlate() {
+        for (int side : new int[]{-1, 1}) {
+            for (double length : new double[]{MIN, MAX}) {
+                var start = new PotPhysicsState(0, 64, 0, 0);
+                start.u = side * 16;
+                start.tiltSpeed = side * 2;
+                start.setHeadOffset(side * (length == MIN ? MIN : -MAX), 0);
+                var free = start.copy();
+                HammerPhysics.lean(free, 0, List.of(), P, STEP_DT);
+                double shift = free.headU() - start.headU();
+                assertTrue(side * shift > 0);
+                assertEquals(free.shoulderU(), shift, 1e-12);
+
+                double edge = start.headU() + side * HEAD, y = start.headV();
+                double plate = edge + shift / 2;
+                var blocked = start.copy();
+                HammerPhysics.lean(blocked, 0, List.of(box(plate, y, plate, y + .0625, .8)), P, STEP_DT);
+                assertEquals(0, blocked.tilt);
+                assertEquals(0, blocked.tiltSpeed);
+                assertEquals(start.headU(), blocked.headU());
+
+                double ahead = edge + 2 * shift;
+                var clear = List.of(box(plate, y + HEAD, plate, y + 1, .8),
+                                    box(plate, y - 1, plate, y - HEAD, .8),
+                                    box(ahead, y - 1, ahead, y + 1, .8));
+                HammerPhysics.lean(start, 0, clear, P, STEP_DT);
+                assertEquals(free.tilt, start.tilt, 1e-12);
+                assertEquals(free.tiltSpeed, start.tiltSpeed, 1e-12);
+                assertEquals(free.headU(), start.headU(), 1e-12);
+                assertEquals(length, start.length, 1e-12);
+            }
+        }
+    }
+
+    @Test
     void aPotHeldAtItsLimitComesBackOnceThePushEnds() {
         var loose = P.with("tiltRock", .1)
                      .with("tiltRighting", 1);
