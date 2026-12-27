@@ -132,6 +132,10 @@ public final class ClientPotController implements ClientModInitializer {
         return player != null && player.getVehicle() instanceof PotEntity pot ? pot : null;
     }
 
+    public static void record(PotDrive.Recorder recorder) {
+        drive.record(recorder);
+    }
+
     public static boolean active() {
         return mounted() != null && Minecraft.getInstance().screen == null;
     }

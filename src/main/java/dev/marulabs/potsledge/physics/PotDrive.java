@@ -24,7 +24,18 @@ public final class PotDrive {
         }
     }
 
+    // Follows, in order, all that moves the pot: enough to move another one exactly the same way.
+    public interface Recorder {
+        void onReset(PotPhysicsState state);
+
+        void onTurn(PotPhysicsState state);
+
+        // The substep took one of the equal shares its frame's mouse counts were split into.
+        void onSubstep(PotPhysicsState state, double frameU, double frameV, int shares);
+    }
+
     private PotPhysicsState state;
+    private @Nullable Recorder recorder;
     private double accumulator;
     private double pendingMouseU, pendingMouseV;
     private int substepsSinceSync;
@@ -44,6 +55,10 @@ public final class PotDrive {
         return state;
     }
 
+    public void record(Recorder recorder) {
+        this.recorder = recorder;
+    }
+
     // Starts again from a pose the server holds, and returns the pose to draw.
     public State reset(State data, CollisionWorld world) {
         state = new PotPhysicsState(data.x(), data.y(), data.z(), data.yaw());
@@ -57,6 +72,9 @@ public final class PotDrive {
         substepsSinceSync = 0;
         clearSync();
         prevPose = currPose = capture(state);
+        if (recorder != null) {
+            recorder.onReset(state);
+        }
         return currPose;
     }
 
@@ -106,6 +124,9 @@ public final class PotDrive {
         }
         HammerPhysics.fitToPlane(state, world);
         prevPose = currPose = capture(state);
+        if (recorder != null) {
+            recorder.onTurn(state);
+        }
     }
 
     // Runs the substeps that dt seconds more make due. While not active the driver's input does not reach the
@@ -120,12 +141,12 @@ public final class PotDrive {
         accumulator += dt;
         int steps = (int) (accumulator / STEP_DT + 1e-12);
         accumulator = Math.max(0, accumulator - steps * STEP_DT);
-        double stepMu = 0, stepMv = 0;
+        double frameU = 0, frameV = 0;
         if (!active) {
             clearInput();
         } else if (steps > 0) {
-            stepMu = pendingMouseU / steps;
-            stepMv = pendingMouseV / steps;
+            frameU = pendingMouseU;
+            frameV = pendingMouseV;
             clearMouse();
         }
         double turn = active ? smoothTurnDegPerSec : 0;
@@ -142,9 +163,15 @@ public final class PotDrive {
                 events.onTurn(state);
                 HammerPhysics.fitToPlane(state, world);
                 currPose = capture(state);
+                if (recorder != null) {
+                    recorder.onTurn(state);
+                }
             }
             prevPose = currPose;
-            var hit = HammerPhysics.substep(state, world.slice(state), stepMu, stepMv, params);
+            var hit = HammerPhysics.substep(state, world.slice(state), frameU / steps, frameV / steps, params);
+            if (recorder != null) {
+                recorder.onSubstep(state, frameU, frameV, steps);
+            }
             int stepOfTick = substepsSinceSync + 1;
             events.onSubstep(state, hit, stepOfTick);
             if (hit.speed() > syncImpact) {
