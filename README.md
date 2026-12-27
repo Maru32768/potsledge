@@ -88,7 +88,7 @@ These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5`
 
 Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
 
-When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
+When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
 
 ## Interactive blocks
 

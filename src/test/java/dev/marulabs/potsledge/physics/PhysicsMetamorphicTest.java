@@ -17,6 +17,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsMetamorphicTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
+    private static final PhysicsParams FREE_SLIDE = P.with("extendForce", 0)
+                                                     .with("swingForce", 0)
+                                                     .with("airDrag", 0)
+                                                     .with("headSlip", 0);
 
     private static Box face(boolean wall, double low, double high, double plane, int side) {
         return face(wall, low, high, plane, side, 11);
@@ -81,6 +85,97 @@ class PhysicsMetamorphicTest {
             var released = HammerPhysics.substep(start.copy(), split, 0, 0, P);
             assertEquals(0, released.scrape(), split.toString());
         }
+    }
+
+    private static PotPhysicsState floorBlow(double offset, double speed) {
+        var start = new PotPhysicsState(0, 1 + HEAD - SHOULDER, 0, 0);
+        start.u = offset;
+        start.setHeadOffset(2, 0);
+        start.aim(2, 0);
+        start.vu = speed;
+        start.vv = -5;
+        return start;
+    }
+
+    private static void assertSlideMaterial(PotPhysicsState start, List<Box> tiles, int expected) {
+        var impact = new HammerPhysics.Impact(5, (float) Math.abs(start.vu), expected, expected, 0);
+        for (var order : List.of(tiles, tiles.reversed())) {
+            assertEquals(impact,
+                         HammerPhysics.substep(start.copy(), order, 0, 0, FREE_SLIDE),
+                         "head=" + start.headU() + " speed=" + start.vu + " " + order);
+        }
+    }
+
+    @Test
+    void equalGripReportsTheSameStrikeAndScrapeInEitherOrder() {
+        var left = new Box(1, 0, 2, 1, 0, 5, 14);
+        var right = new Box(2, 0, 3, 1, 0, 5, 12);
+        var grippy = new Box(1, 0, 2, 1, 1, 5, 14);
+        var mixed = List.of(grippy, right);
+        for (double offset : new double[]{-.08, 0, .08}) {
+            var start = floorBlow(offset, 3);
+            assertSlideMaterial(start, List.of(left, right), offset < 0 ? 14 : 12);
+            for (var order : List.of(mixed, mixed.reversed())) {
+                var hit = HammerPhysics.substep(start.copy(), order, 0, 0, FREE_SLIDE);
+                assertEquals(14, hit.strikeBlock(), "offset=" + offset + " " + order);
+            }
+        }
+    }
+
+    @Test
+    void aDiagonalSweepChoosesTheSameWallTileInEitherOrder() {
+        var start = new PotPhysicsState(0, 1.5 - SHOULDER, 0, 0);
+        start.setHeadOffset(1.85, 0);
+        start.aim(1.85, 0);
+        start.vu = 20;
+        start.vv = -110;
+        var ref = start.copy();
+        var hit = HammerPhysics.substep(ref, List.of(face(true, 0, 1.25, 2, 1)), 0, 0, FREE_SLIDE);
+        assertEquals(20, hit.speed());
+        assertTrue(ref.headV() < 1.25);
+        for (double offset : new double[]{-.04, 0, .04}) {
+            double seam = ref.headV() + offset;
+            var tiles = List.of(face(true, 0, seam, 2, 1, 14), face(true, seam, 1.25, 2, 1, 12));
+            for (var order : List.of(tiles, tiles.reversed())) {
+                var state = start.copy();
+                var blow = HammerPhysics.substep(state, order, 0, 0, FREE_SLIDE);
+                assertEquals(offset > 0 ? 14 : 12, blow.strikeBlock(), "offset=" + offset + " " + order);
+                assertStatesClose(ref, state, 1e-9, order.toString());
+            }
+        }
+    }
+
+    @Test
+    void splittingTheStruckMaterialCannotChangeTheSoundHalfwayAcrossIt() {
+        for (int dir : new int[]{-1, 1}) {
+            var start = floorBlow(0, dir * 100);
+            var block = face(false, 1.75, 2.25, 1, -1, 14);
+            var next = face(false, dir > 0 ? 2.25 : 1, dir > 0 ? 3 : 1.75, 1, -1, 12);
+            assertSlideMaterial(start, List.of(block, next), 14);
+            for (double seam : new double[]{1.9375, 2, 2.0625}) {
+                assertSlideMaterial(start,
+                                    List.of(face(false, 1.75, seam, 1, -1, 14),
+                                            face(false, seam, 2.25, 1, -1, 14),
+                                            next),
+                                    14);
+            }
+        }
+    }
+
+    @Test
+    void aMatchingMaterialAcrossADifferentTileDoesNotExtendTheOriginalFace() {
+        // The head moves 0.3125 blocks, leaving a 0.0325 gap between its initial and final footprints.
+        var start = floorBlow(0, 100);
+        var first = face(false, 1.75, 2.125, 1, -1, 14);
+        assertSlideMaterial(start,
+                            List.of(first,
+                                    face(false, 2.125, 2.15625, 1, -1, 14),
+                                    face(false, 2.15625, 2.25, 1, -1, 14),
+                                    face(false, 2.25, 3, 1, -1, 12)),
+                            14);
+        assertSlideMaterial(start,
+                            List.of(first, face(false, 2.125, 2.4, 1, -1, 12), face(false, 2.4, 3, 1, -1, 14)),
+                            12);
     }
 
     @Test
@@ -332,8 +427,8 @@ class PhysicsMetamorphicTest {
         var a = initialGroundState(random);
         var b = a.copy();
         for (double[] in : strokes(random, 96)) {
-            HammerPhysics.substep(a, tiled, in[0], in[1], P);
-            HammerPhysics.substep(b, shuffled, in[0], in[1], P);
+            var impact = HammerPhysics.substep(a, tiled, in[0], in[1], P);
+            assertEquals(impact, HammerPhysics.substep(b, shuffled, in[0], in[1], P), "permutation seed=" + seed);
             assertStatesClose(a, b, 1e-12, "permutation seed=" + seed);
         }
     }

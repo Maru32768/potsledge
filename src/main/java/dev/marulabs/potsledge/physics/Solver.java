@@ -481,6 +481,12 @@ final class Solver {
         return wall ? max(box.bottom() - centre, centre - box.top()) : max(box.left() - centre, centre - box.right());
     }
 
+    private boolean nearerHead(Box candidate, Box current, boolean vertical) {
+        double centre = vertical ? px[HAMMER] : py[HAMMER];
+        double next = sideGap(candidate, !vertical, centre), previous = sideGap(current, !vertical, centre);
+        return next < previous || (next == previous && candidate.block() < current.block());
+    }
+
     private int impactBlock(@Nullable Box source, int direction) {
         if (source == null) {
             return 0;
@@ -496,14 +502,26 @@ final class Solver {
         }
         double closest = POSITIVE_INFINITY;
         int block = source.block();
+        boolean sameMaterial = false;
         for (var box : terrain) {
             double gap = sideGap(box, wall, centre);
             if (gap > HEAD || abs(surface(box, direction) - face) > TOUCH) {
                 continue;
             }
+            sameMaterial |= box.block() == source.block();
             if (gap < closest || (gap == closest && box.block() < block)) {
                 closest = gap;
                 block = box.block();
+            }
+        }
+        // A split within the struck material is still the same contact. A matching tile on
+        // the far side of a different material cannot extend that contact.
+        if (sameMaterial && block != source.block()) {
+            double low = wall ? source.bottom() : source.left();
+            double high = wall ? source.top() : source.right();
+            double edge = centre < low ? low : high;
+            if (!beyondFace(direction, face, edge, centre - edge, HEAD, source)) {
+                return source.block();
             }
         }
         return block;
@@ -525,11 +543,22 @@ final class Solver {
         int normal = wall ? NORMAL_X[dir] : NORMAL_Y[dir];
         double face = (wall ? px[HAMMER] : py[HAMMER]) - normal * (HEAD + gap[slot]);
         double centre = wall ? py[HAMMER] : px[HAMMER];
+        return beyondFace(dir, face, centre, along, covered, null);
+    }
+
+    private boolean beyondFace(int dir,
+                               double face,
+                               double centre,
+                               double along,
+                               double covered,
+                               @Nullable Box material) {
+        boolean wall = NORMAL_X[dir] != 0;
+        double distance = abs(along);
         record Span(double start, double end) {
         }
         var spans = new ArrayList<Span>();
         for (var box : terrain) {
-            if (abs(surface(box, dir) - face) > TOUCH) {
+            if ((material != null && box.block() != material.block()) || abs(surface(box, dir) - face) > TOUCH) {
                 continue;
             }
             double low = wall ? box.bottom() : box.left();
@@ -639,7 +668,8 @@ final class Solver {
                 } else {
                     narrowed |= distance < gap[slot];
                     // Blocks at the same distance are one face, as long as the longest of them.
-                    if (rub > friction[slot]) {
+                    if (rub > friction[slot] || (mass == HAMMER && rub == friction[slot]
+                            && nearerHead(box, contactBox[slot], vertical))) {
                         contactBox[slot] = box;
                     }
                     friction[slot] = max(friction[slot], rub);
@@ -711,6 +741,7 @@ final class Solver {
     // How far the mass can move along one axis before a shape meets a block it is beside.
     private double sweep(int mass, double move, boolean vertical) {
         swept = null;
+        double free = move;
         for (double[] shape : SHAPES[mass]) {
             double left = px[mass] + shape[0], bottom = py[mass] + shape[1];
             double right = px[mass] + shape[2], top = py[mass] + shape[3];
@@ -724,13 +755,14 @@ final class Solver {
                 }
                 double limit = move > 0 && high <= boxLow + TOUCH ? max(0, boxLow - high)
                         : move < 0 && low >= boxHigh - TOUCH ? min(0, boxHigh - low) : move;
-                if (abs(limit) < abs(move)) {
-                    move = limit;
+                if (abs(limit) < abs(free)
+                        || (mass == HAMMER && swept != null && limit == free && nearerHead(box, swept, vertical))) {
+                    free = limit;
                     swept = box;
                 }
             }
         }
-        return move;
+        return free;
     }
 
     // Straight-line motion carries a swinging head off its arc, and a sweep can stop one mass short. Moving
