@@ -45,6 +45,7 @@ class DocsConsistencyTest {
     private static final Pattern MD_LINK = Pattern.compile("!?\\[[^\\]]*\\]\\(((?:[^()\\s]+|\\([^()\\s]*\\))+)(?:\\s+\"[^\"]*\")?\\)");
     private static final Pattern REF_DEF = Pattern.compile("^\\[[^\\]]+\\]:\\s*<?([^>\\s]+)>?(?:\\s+.*)?$");
     private static final Pattern IMG_SRC = Pattern.compile("<img\\b[^>]*\\bsrc=\"([^\"]+)\"");
+    private static final Pattern LINE_MARKER = Pattern.compile("^(#{1,6} |- )");
     private static final Pattern HEADING = Pattern.compile("^#{1,6}\\s+(.+?)\\s*$");
 
     private static JsonObject lang(String name) throws IOException {
@@ -175,6 +176,8 @@ class DocsConsistencyTest {
         var docs = new ArrayList<Path>();
         docs.add(Path.of("README.md"));
         docs.add(Path.of("README.ja.md"));
+        docs.add(Path.of("CHANGELOG.md"));
+        docs.add(Path.of("CHANGELOG.ja.md"));
         docs.add(Path.of("AGENTS.md"));
         try (var walked = Files.walk(Path.of("docs"))) {
             walked.filter(p -> p.toString()
@@ -204,6 +207,30 @@ class DocsConsistencyTest {
                 checkLinks(source, IMG_SRC, stripped);
             }
         }
+    }
+
+    @Test
+    void changelogsMatchLineForLine() throws IOException {
+        List<String> english = Files.readAllLines(Path.of("CHANGELOG.md"));
+        List<String> japanese = Files.readAllLines(Path.of("CHANGELOG.ja.md"));
+        assertEquals(english.size(),
+                     japanese.size(),
+                     "CHANGELOG.md and CHANGELOG.ja.md must have the same number of lines");
+        for (int i = 0; i < english.size(); i++) {
+            String line = english.get(i);
+            String where = "CHANGELOG.md and CHANGELOG.ja.md line " + (i + 1);
+            if (line.startsWith("## [") || REF_DEF.matcher(line)
+                                                  .matches()) {
+                assertEquals(line, japanese.get(i), where + " must be identical");
+            } else {
+                assertEquals(shape(line), shape(japanese.get(i)), where + " must be the same kind of Markdown line");
+            }
+        }
+    }
+
+    private static String shape(String line) {
+        var marker = LINE_MARKER.matcher(line);
+        return marker.find() ? marker.group() : line.isBlank() ? "blank" : "text";
     }
 
     private static void checkLinks(Path source, Pattern pattern, String line) throws IOException {

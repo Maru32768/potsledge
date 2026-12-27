@@ -3,7 +3,7 @@
 Pot & Sledge is a Fabric mod for Minecraft `1.21.1` built on official Mojang mappings (`ResourceLocation`, `Level`).
 
 - Write source code, comments, commit messages, `AGENTS.md`, and developer documentation (`docs/`) in English. Start commit messages with a prefix such as `feat:`, `fix:`, `docs:`, `refactor:`, or `test:`.
-- Maintain user-facing documentation in both English (`README.md`) and Japanese (`README.ja.md`). When producing or updating Japanese prose, draft translations from the English text via PLaMo (`plamo-3-translate`) when available and edit the output into natural Japanese.
+- Maintain user-facing documentation in both English (`README.md`, `CHANGELOG.md`) and Japanese (`README.ja.md`, `CHANGELOG.ja.md`). When producing or updating Japanese prose, draft translations from the English text via PLaMo (`plamo-3-translate`) when available and edit the output into natural Japanese.
 - Never hardcode in-game UI text in Java; add every translation key to both `en_us.json` and `ja_jp.json`.
 
 ## Commands
@@ -35,6 +35,7 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 - Read `docs/physics-spec.md` before changing physics. If `docs/physics-spec.md` and `AcceptanceTest` disagree, `AcceptanceTest` wins. When changing physics behavior or default parameters, update `docs/physics-spec.md`, `README.md`, and `README.ja.md` in the same change.
 - Preserve cross-version network compatibility by adding a new enum constant to `PotStateSyncC2SPayload.Layout` whenever synchronized state grows. Never alter existing layouts or `PotEntity` `SynchedEntityData` fields.
 - Keep `PhysicsRules` serializable as plain JSON over plugin messages (`rules_patch` and `rules`) so non-Fabric servers and proxies can distribute world rules.
+- Record each user-visible change under `## [Unreleased]` in `CHANGELOG.md` and on the same lines of `CHANGELOG.ja.md`, in the change that makes it.
 - A failed `climbStage` run may only mean the search budget expired before finding a route.
 - After changing the course or pot decorations, follow [Record the demo course](docs/development.md#record-the-demo-course) to refresh the README images and verify any new route. The gameplay clip in the READMEs is a screen capture; ask the maintainer for a new one instead of generating it.
 - `/function stage:build` overwrites hand-placed blocks inside the course bounds; copy in-world edits back into `demo/stage.txt` before rebuilding. `/function stage:check` inspects only the middle column of each `3`-block-deep lane; verify outer lane columns and background rock separately.
@@ -60,5 +61,6 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 | `PotPhysicsState.copy()` copies every field; `fitToPlane` zeroes hammer angular and extension speeds when relocating the head while preserving pot tilt and tilt speed | `PotPhysicsStateTest` |
 | `en_us.json` and `ja_jp.json` match keys and `%s` counts, cover every key referenced in `main` and `client`, and every `AcceptanceTest` / `HammerPhysicsTest` method named in `docs/physics-spec.md` exists | `LangTest` |
 | `README.md`, `README.ja.md`, `docs/development.md`, `docs/physics-spec.md`, and `AGENTS.md` match `gradle.properties` versions, translated UI names, `Surface.DEFAULTS` / `PotDecoration.MAX_LEVEL` / `PhysicsParams.DEFAULT` values, and resolve all local links and heading anchors | `DocsConsistencyTest`, `build.gradle` `test.inputs` |
+| `CHANGELOG.md` and `CHANGELOG.ja.md` match line for line, and each holds a dated section with entries for `version` in `gradle.properties` | `DocsConsistencyTest`, `releaseNotes` (in `check`), `ReleaseNotesTest` |
 | The mod JAR carries `demo/stage.txt`; the world list offers the demo last until its save exists, building it once and offering it again after deletion | `DemoWorldTest`, `runClientSmoke` |
 | `demo/stage.txt` keeps start, goal, and turn waypoints unobstructed with solid footing under goal and turns, and every view satisfies `view.y() >= 0` (required by `StageDatapack.functions()`) | `StageTest` |

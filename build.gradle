@@ -163,6 +163,8 @@ test {
     inputs.dir('.github/workflows')
     inputs.files('README.md',
             'README.ja.md',
+            'CHANGELOG.md',
+            'CHANGELOG.ja.md',
             'AGENTS.md',
             'gradle.properties',
             'config/eclipse-formatter.xml',
@@ -183,8 +185,21 @@ tasks.register('knotTest', Test) {
     inputs.files('src/main/resources/potsledge.mixins.json')
 }
 
+tasks.register('releaseNotes') {
+    def changelogs = ['CHANGELOG.md', 'CHANGELOG.ja.md'].collect { file(it) }
+    def notes = layout.buildDirectory.file('release-notes.md')
+    def version = project.version.toString()
+    inputs.files(changelogs)
+    inputs.property('version', version)
+    outputs.file(notes)
+    doLast {
+        def (english, japanese) = changelogs.collect { it.getText('UTF-8') }
+        notes.get().asFile.setText(dev.marulabs.release.ReleaseNotes.body(english, japanese, version) + '\n', 'UTF-8')
+    }
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('clientSmokeClasses')
+    dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('clientSmokeClasses'), tasks.named('releaseNotes')
 }
 jar { from('LICENSE') }
 

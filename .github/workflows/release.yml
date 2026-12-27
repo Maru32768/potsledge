@@ -87,13 +87,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build and verify production JAR
         run: |
-          ./gradlew build :buildSrc:test --no-daemon
+          ./gradlew build releaseNotes :buildSrc:test --no-daemon
           ./gradlew verifyProductionServer --no-daemon
       - name: Upload distributable JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: potsledge-${{ steps.meta.outputs.version }}
           path: build/libs/potsledge-${{ steps.meta.outputs.version }}.jar
+          if-no-files-found: error
+      - name: Upload release notes artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes-${{ steps.meta.outputs.version }}
+          path: build/release-notes.md
           if-no-files-found: error
 
   github-release:
@@ -105,6 +111,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: potsledge-${{ needs.build.outputs.version }}
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes-${{ needs.build.outputs.version }}
           path: dist
       - name: Create GitHub Release or attach missing JAR
         env:
@@ -138,7 +148,7 @@ jobs:
               gh release upload "$TAG" "$JAR" --repo "$REPO"
             fi
           else
-            ARGS=("$TAG" "$JAR" --repo "$REPO" --verify-tag --title "Pot & Sledge ${VERSION}" --generate-notes)
+            ARGS=("$TAG" "$JAR" --repo "$REPO" --verify-tag --title "Pot & Sledge ${VERSION}" --notes-file dist/release-notes.md)
             if [[ "$VERSION" == *-* ]]; then
               ARGS+=(--prerelease)
             fi

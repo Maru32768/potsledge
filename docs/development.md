@@ -22,6 +22,7 @@ Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_H
 ./gradlew runClient                  # Launch the development Minecraft client
 ./gradlew demoMedia                  # Record the full demo, a short loop, and the pot decorations
 ./gradlew updateReadmeMedia          # Record and replace the pot decorations image in the READMEs
+./gradlew releaseNotes              # Write build/release-notes.md from both changelogs for the current version
 ./gradlew publishCurseforge -PdryRun # Validate CurseForge release metadata without uploading
 ```
 
@@ -29,11 +30,27 @@ The distributable mod JAR is written to `build/libs/potsledge-1.0.0.jar`.
 
 ## Releasing
 
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and `CHANGELOG.ja.md` is its Japanese translation, line for line. Add entries under `## [Unreleased]` in both files as changes land. To release, set `version` in `gradle.properties`, rename `## [Unreleased]` to the new version and date in both files, add an empty `## [Unreleased]` above it, and update the links at the bottom:
+
+```markdown
+## [Unreleased]
+
+## [1.1.0] - 2027-01-15
+
+### Added
+...
+
+[Unreleased]: https://github.com/Maru32768/potsledge/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Maru32768/potsledge/releases/tag/v1.1.0
+```
+
+`check` runs `releaseNotes`, which fails unless both files hold a dated section with entries for `version`. The task writes `build/release-notes.md`: the English section, then the Japanese one under a `## 日本語` heading.
+
 Pushing a version tag matching `version` in `gradle.properties` (for example `v1.0.0` when `version=1.0.0`) triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml):
 
-1. `build` checks out the exact tag commit with read-only permissions, verifies that the remote tag matches `version` in `gradle.properties`, runs `build`, `:buildSrc:test`, and `verifyProductionServer`, and uploads `potsledge-<version>.jar` as a workflow artifact.
-2. `github-release` creates the GitHub Release (or attaches `potsledge-<version>.jar` if missing without overwriting an existing release asset) with generated release notes.
-3. `curseforge` checks out the verified commit, downloads the artifact from `build`, and publishes it to CurseForge (`CURSEFORGE_PROJECT_ID` variable or `curseforge_project_id`, authenticated via the `CURSEFORGE_TOKEN` secret), skipping duplicate uploads if `curseforge` already succeeded for that commit unless `force_curseforge` is enabled via `workflow_dispatch`. If only `curseforge` fails (for example while an initial CurseForge project awaits moderation), use **Re-run failed jobs** or `workflow_dispatch` with the existing `v*` tag.
+1. `build` checks out the exact tag commit with read-only permissions, verifies that the remote tag matches `version` in `gradle.properties`, runs `build`, `:buildSrc:test`, and `verifyProductionServer`, and uploads `potsledge-<version>.jar` and `build/release-notes.md` as workflow artifacts.
+2. `github-release` creates the GitHub Release with `release-notes.md` as its notes. If the release already exists, it only attaches `potsledge-<version>.jar` when missing, and leaves the existing asset and notes as they are.
+3. `curseforge` checks out the verified commit, downloads the artifact from `build`, and publishes it to CurseForge with the GitHub Release notes as its changelog (`CURSEFORGE_PROJECT_ID` variable or `curseforge_project_id`, authenticated via the `CURSEFORGE_TOKEN` secret), skipping duplicate uploads if `curseforge` already succeeded for that commit unless `force_curseforge` is enabled via `workflow_dispatch`. If only `curseforge` fails (for example while an initial CurseForge project awaits moderation), use **Re-run failed jobs** or `workflow_dispatch` with the existing `v*` tag.
 
 ## Formatting, static analysis, and tests
 
