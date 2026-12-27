@@ -442,6 +442,38 @@ class SolverTest {
     }
 
     @Test
+    void aPotSlidingUnderACeilingCanKeepFullReachWithTheHeadInACorner() {
+        var p = P.with("airDrag", 0)
+                 .with("swingForce", 0)
+                 .with("extendForce", 0);
+        for (int side : new int[]{-1, 1}) {
+            var s = new PotPhysicsState(0, 0, 0, 0);
+            s.setHeadOffset(side * .6 * MAX, .8 * MAX);
+            s.aim(s.headRelU(), s.headRelV());
+            // The relative velocity is tangent to the fully extended shaft.
+            // The head drops straight into the corner, leaving only the pot free to slide.
+            s.vu = -side * 8;
+            s.vv = p.gravity() * STEP_DT;
+            s.omega = -side * 10 / MAX;
+            double x = s.headU(), y = s.headV() - 6 * STEP_DT;
+            double top = y - HEAD, edge = x - side * HEAD;
+            var ceiling = new Box(-.5, TORSO_TOP, .5, 2, 0, p.gripSpeed(), 1);
+            var shelf = new Box(x - .5, top - .5, x + .5, top, 0, p.gripSpeed(), 2);
+            var wall = new Box(side > 0 ? edge - .125
+                    : edge, top, side > 0 ? edge : edge + .125, top + .5, 0, p.gripSpeed(), 3);
+
+            HammerPhysics.substep(s, List.of(ceiling, shelf, wall), 0, 0, p);
+            double height = y - SHOULDER;
+            double reach = Math.sqrt(MAX * MAX - height * height);
+            assertEquals(x, s.headU(), 1e-10);
+            assertEquals(y, s.headV(), 1e-10);
+            assertEquals(x - side * reach, s.u, 1e-10);
+            assertEquals(0, s.v, 1e-10);
+            assertEquals(-side * 8, s.vu, 1e-9);
+        }
+    }
+
+    @Test
     void aWedgedSubstepRestoresThePoseAndStopsBothMasses() {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.setHeadOffset(MAX, 0);
