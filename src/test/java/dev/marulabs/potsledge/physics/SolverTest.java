@@ -6,6 +6,7 @@ import net.jqwik.api.Property;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Random;
 
@@ -164,34 +165,42 @@ class SolverTest {
     // solver-tolerance overshoot in the sweep.
     @Test
     void landingAcrossSubstepGapPhasesKeepsConsistentFriction() {
-        double[] gaps = {.002, .006, .010, .013, .014, .015};
+        double speed = 5.4;
+        int base = Solver.slot(Solver.BODY, Solver.FLOOR);
         for (PhysicsParams params : List.of(P, AcceptanceTest.MEASURED)) {
             var floor = new Box(-50, -1, 50, 0, params.stoneFriction(), params.gripSpeed(), 1);
-            double[] coasted = new double[gaps.length];
-            for (int i = 0; i < gaps.length; i++) {
-                var s = new PotPhysicsState(0, gaps[i], 0, 0);
-                s.vu = 5.4;
+            double friction = floor.friction() * params.potGrip();
+            var smooth = new Box(-50, -1, 50, 0, 0, params.gripSpeed(), 1);
+            var coast = new DoubleSummaryStatistics();
+            for (int phase = 2; phase <= 15; phase++) {
+                double gap = phase / 1000.0;
+                String context = (params.equals(P) ? "default" : "measured") + " gap=" + gap;
+                var s = new PotPhysicsState(0, gap, 0, 0);
+                s.vu = speed;
                 s.vv = -4.9;
-                s.setHeadOffset(-1.5, HEAD - (gaps[i] + SHOULDER));
+                s.setHeadOffset(-1.5, HEAD - (gap + SHOULDER));
                 s.aim(s.headRelU(), s.headRelV());
-                HammerPhysics.substep(s, List.of(floor), 0, 0, params);
-                assertEquals(0, s.v, 1e-8);
-                assertEquals(-gaps[i] / STEP_DT, s.vv, 1e-6, "landing gap=" + gaps[i]);
-                HammerPhysics.substep(s, List.of(floor), 0, 0, params);
-                assertTrue(s.vu > .8 && s.vu < 1.7, "speed after landing at gap=" + gaps[i] + ": " + s.vu);
+                var free = HammerPhysics.substepWithSolver(s.copy(), List.of(smooth), 0, 0, params);
+                var landing = HammerPhysics.substepWithSolver(s, List.of(floor), 0, 0, params);
+                assertEquals(0, s.v, 1e-8, context);
+                assertEquals(-gap / STEP_DT, s.vv, 1e-6, context);
+                // Sliding can use the frictionless load at most. Comparing with the final load alone
+                // would overstate the grip when braking shifts weight from the head to the pot.
+                double grip = friction * Math.min(free.normalImpulse[base], landing.normalImpulse[base]);
+                assertTrue(grip > 0 && s.vu > 0, context);
+                assertEquals(grip, landing.tangentImpulse[base], .001 * grip, context);
+                assertFrictionWithinCoulombCone(landing, context);
+                var settled = HammerPhysics.substepWithSolver(s, List.of(floor), 0, 0, params);
+                assertFrictionWithinCoulombCone(settled, context);
+                assertTrue(settled.tangentImpulse[base] > 0, context);
+                assertTrue(s.vu > .8 && s.vu < 1.7, context + " speed after landing=" + s.vu);
                 for (int step = 2; step < 160; step++) {
                     HammerPhysics.substep(s, List.of(floor), 0, 0, params);
                 }
-                assertTrue(s.u > .03 && s.u < .09, "coast at gap=" + gaps[i] + ": " + s.u);
-                coasted[i] = s.u;
+                assertTrue(s.u > .03 && s.u < .09, context + " coast=" + s.u);
+                coast.accept(s.u);
             }
-            double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
-            for (double u : coasted) {
-                min = Math.min(min, u);
-                max = Math.max(max, u);
-            }
-            assertTrue(max - min < .08,
-                       "landing coast diverged across gap phases: " + java.util.Arrays.toString(coasted));
+            assertTrue(coast.getMax() - coast.getMin() < 2 * speed * STEP_DT, coast::toString);
         }
     }
 
