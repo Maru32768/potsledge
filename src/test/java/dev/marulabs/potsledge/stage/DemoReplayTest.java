@@ -40,8 +40,12 @@ class DemoReplayTest {
                              new StageClimber.Turn(90),
                              new StageClimber.Stroke(0, 0, 0, 71980)),
                      StageClimber.loadRoute(route));
+        var stage = Stage.parse(List.of("start 0 0", "goal 0 0"));
+        var terrain = StageTerrain.of(stage);
+        var climber = StageClimber.forStage(stage, terrain, 1, 0);
         for (String invalid : List.of("",
                                       "# no moves\n",
+                                      "0 0 0 20\n# saved pause\n0 0 0 bad",
                                       hour + "turn 0\n",
                                       hour + "0 0 1 0\n",
                                       "0 0 0 72001",
@@ -53,6 +57,7 @@ class DemoReplayTest {
                                       "0 -1 0 20")) {
             Files.writeString(route, invalid);
             assertNull(StageClimber.loadRoute(route), invalid);
+            assertFalse(climber.replay(route, terrain, frame -> fail("Partial replay of " + invalid)), invalid);
         }
     }
 

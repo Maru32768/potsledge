@@ -1,9 +1,11 @@
 package dev.marulabs.potsledge.stage;
 
+import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PacketValidation;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PotDrive;
+import dev.marulabs.potsledge.physics.PotPhysicsState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,12 +31,23 @@ class StageReplayTest {
     void replaysRecordedRouteThroughPotDriveAndServerValidation(int framesPerTick) throws IOException {
         var stage = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
         var terrain = StageTerrain.of(stage);
-        var moves = StageClimber.loadRoute(Path.of("demo/climb.txt"));
+        var route = Path.of("demo/climb.txt");
+        var moves = StageClimber.loadRoute(route);
         assertNotNull(moves, "Recorded climb contains malformed lines");
+        var recorded = DemoReplay.frames(stage, terrain, route);
+        assertFalse(recorded.isEmpty());
         var drive = new PotDrive(terrain.start());
         State[] last = {drive.pose()};
         int[] syncTicks = {0};
         var events = new PotDrive.Events() {
+            @Override
+            public void onSubstep(PotPhysicsState now, HammerPhysics.Impact hit, int stepOfTick) {
+                if (stepOfTick == HammerPhysics.STEPS / 2 || stepOfTick == HammerPhysics.STEPS) {
+                    int frame = syncTicks[0] * 2 + (stepOfTick == HammerPhysics.STEPS ? 1 : 0);
+                    assertEquals(recorded.get(frame), new PotDrive(now).pose(), "frame=" + frame);
+                }
+            }
+
             @Override
             public void onSyncTick(State synced) {
                 String at = "syncTick=" + syncTicks[0] + " " + last[0] + " -> " + synced;
@@ -79,6 +92,7 @@ class StageReplayTest {
             }
             assertEquals(expectedTicks, syncTicks[0], "move=" + i);
         }
+        assertEquals(2 * expectedTicks, recorded.size());
         assertTrue(syncTicks[0] > 100, "Expected substantial sync ticks, got " + syncTicks[0]);
         var s = drive.state();
         assertTrue(Double.isFinite(s.x()) && Double.isFinite(s.v) && Double.isFinite(s.z()));
