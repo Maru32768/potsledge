@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public final class ReleaseNotes {
-    private static final Pattern LINK_DEFINITION = Pattern.compile("^\\[[^\\]]+\\]: ");
+    private static final Pattern LINK_DEFINITION = Pattern.compile("^\\[[^\\]]+\\]:");
 
     private ReleaseNotes() {
     }

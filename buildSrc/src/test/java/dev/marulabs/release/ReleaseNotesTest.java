@@ -29,6 +29,10 @@ class ReleaseNotesTest {
         assertMessage("has no section for 2.0.0", () -> ReleaseNotes.body(ENGLISH, JAPANESE, "2.0.0"));
         assertMessage("Date the CHANGELOG.ja.md section",
                       () -> ReleaseNotes.body(ENGLISH, JAPANESE.replace("[1.1.0] - 2027-01-05", "[1.1.0]"), "1.1.0"));
+        assertMessage("CHANGELOG.md has no release notes",
+                      () -> ReleaseNotes.section("## [1.0.0] - 2026-12-28\n\n[1.0.0]:https://example.com\n",
+                                                 "1.0.0",
+                                                 "CHANGELOG.md"));
         assertMessage("CHANGELOG.ja.md has no release notes",
                       () -> ReleaseNotes.body(ENGLISH, JAPANESE.replace("- 2つ目。\n\n", ""), "1.1.0"));
     }

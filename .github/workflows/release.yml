@@ -87,8 +87,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build and verify production JAR
         run: |
-          ./gradlew build releaseNotes :buildSrc:test --no-daemon
+          ./gradlew build :buildSrc:test --no-daemon
           ./gradlew verifyProductionServer --no-daemon
+          # v1.0.0 predates the releaseNotes task that check runs. Its release exists, so the notes are not read.
+          [[ -f build/release-notes.md ]] || touch build/release-notes.md
       - name: Upload distributable JAR artifact
         uses: actions/upload-artifact@v4
         with:
@@ -148,6 +150,10 @@ jobs:
               gh release upload "$TAG" "$JAR" --repo "$REPO"
             fi
           else
+            if [[ ! -s dist/release-notes.md ]]; then
+              echo "::error::No release notes for ${TAG}: the build wrote no build/release-notes.md."
+              exit 1
+            fi
             ARGS=("$TAG" "$JAR" --repo "$REPO" --verify-tag --title "Pot & Sledge ${VERSION}" --notes-file dist/release-notes.md)
             if [[ "$VERSION" == *-* ]]; then
               ARGS+=(--prerelease)
