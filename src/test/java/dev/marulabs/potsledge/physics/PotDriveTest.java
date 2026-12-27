@@ -129,6 +129,33 @@ class PotDriveTest {
     }
 
     @Test
+    void aFrameSharesAllPendingCountsEvenlyAcrossBothAxesAndEverySubstep() {
+        var s = new PotPhysicsState(0, 10, 0, 0);
+        var expected = s.copy();
+        var drive = new PotDrive(s);
+        drive.addMouse(5, -9);
+        drive.advance(.25 * STEP_DT, true, 0, NO_SUBSTEP, P, QUIET);
+        drive.addMouse(7, -19);
+        int[] steps = {0};
+        drive.advance(3.75 * STEP_DT, true, 0, ignored -> List.of(), P, new PotDrive.Events() {
+            @Override
+            public void onSubstep(PotPhysicsState now, HammerPhysics.Impact hit, int stepOfTick) {
+                HammerPhysics.substep(expected, List.of(), 3, -7, P);
+                assertEquals(++steps[0], stepOfTick);
+                assertEquals(expected.mouseU, now.mouseU);
+                assertEquals(expected.mouseV, now.mouseV);
+                assertEquals(expected.targetU, now.targetU);
+                assertEquals(expected.targetV, now.targetV);
+            }
+        });
+        assertEquals(4, steps[0]);
+        drive.advance(STEP_DT, true, 0, ignored -> List.of(), P, QUIET);
+        HammerPhysics.substep(expected, List.of(), 0, 0, P);
+        assertEquals(expected.mouseU, s.mouseU);
+        assertEquals(expected.mouseV, s.mouseV);
+    }
+
+    @Test
     void anInactiveDriverMovesNothingButTheClock() {
         var state = headOnFloor();
         var twin = state.copy();
@@ -192,6 +219,148 @@ class PotDriveTest {
             assertEquals(fixed.z(), after160[0].z(), fps + " FPS");
             assertEquals(fixed.angle, after160[0].angle, fps + " FPS");
         }
+    }
+
+    private static PotDrive approachLedge(float speed) {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1.36, 0);
+        s.aim(1.36, 0);
+        s.vu = speed;
+        s.vv = -1;
+        return new PotDrive(s);
+    }
+
+    private static final double LEDGE_TOP = SHOULDER - HEAD;
+    private static final CollisionWorld LEDGE_AND_WALL = s -> List.of(new Box(.8, 0, 3, LEDGE_TOP, 0, 4, 7),
+                                                                      new Box(1.52, LEDGE_TOP, 3, 4, 0, 4, 11));
+    private static final PhysicsParams COAST = PhysicsParams.DEFAULT.with("airDrag", 0)
+                                                                    .with("swingForce", 0)
+                                                                    .with("extendForce", 0);
+
+    private static State coastOneTick(PotDrive drive, CollisionWorld world) {
+        var ticks = new ArrayList<State>();
+        drive.advance(.05, true, 0, world, COAST, new PotDrive.Events() {
+            @Override
+            public void onSyncTick(State synced) {
+                ticks.add(synced);
+            }
+        });
+        assertEquals(1, ticks.size());
+        return ticks.getFirst();
+    }
+
+    @Test
+    void theStrikeThresholdChoosesBetweenTheWallAndTheEarlierFloorScrape() {
+        for (float speed : new float[]{4, Math.nextDown(4f)}) {
+            var drive = approachLedge(speed);
+            var tick = coastOneTick(drive, LEDGE_AND_WALL);
+            assertEquals(speed, tick.impact());
+            assertEquals(speed, tick.scrape());
+            if (speed == 4) {
+                assertEquals(11, tick.block());
+                assertNotNull(tick.strike());
+                assertEquals(2,
+                             tick.strike()
+                                 .step());
+                assertEquals(1.52 - HEAD,
+                             tick.strike()
+                                 .x(),
+                             1e-9);
+                assertEquals(SHOULDER,
+                             tick.strike()
+                                 .y(),
+                             1e-9);
+            } else {
+                assertEquals(7, tick.block());
+                assertNull(tick.strike());
+            }
+        }
+    }
+
+    @Test
+    void equallyStrongContactsKeepTheFirstStrikeAndScrapeInATick() {
+        var drive = approachLedge(4);
+        drive.state().vv = -4;
+        var hit = coastOneTick(drive, LEDGE_AND_WALL);
+        assertEquals(4, hit.impact());
+        assertEquals(7, hit.block());
+        assertNotNull(hit.strike());
+        assertEquals(1,
+                     hit.strike()
+                        .step());
+
+        var ledge = List.of(new Box(.8, 0, 1.55, LEDGE_TOP, 0, 4, 7), new Box(1.55, 0, 3, LEDGE_TOP, 0, 4, 11));
+        var slide = approachLedge(8);
+        var scrape = coastOneTick(slide, s -> ledge);
+        assertTrue(slide.state()
+                        .headU()
+                - HEAD > 1.55);
+        assertEquals(8, scrape.scrape());
+        assertEquals(7, scrape.block());
+        assertNull(scrape.strike());
+    }
+
+    @Test
+    void resettingMidTickDiscardsAPendingStrikeAndScrape() {
+        var drive = approachLedge(5);
+        drive.advance(3 * STEP_DT, true, 0, LEDGE_AND_WALL, COAST, QUIET);
+        CollisionWorld empty = s -> List.of();
+        drive.reset(new State(2, 10, -1, 0, 0, 1, .25f, -.5f, 0, 0), empty);
+        assertEquals(.25, drive.state().targetU);
+        assertEquals(-.5, drive.state().targetV);
+        var tick = coastOneTick(drive, empty);
+        assertNull(tick.strike());
+        assertEquals(0, tick.impact());
+        assertEquals(0, tick.scrape());
+        assertEquals(0, tick.block());
+    }
+
+    @Test
+    void correctionsAndBothKindsOfTurnsRefitTheHeadBeforeShowingThePose() {
+        var wall = new Box(1.25, .5, 2, 1.6, 1, 4, 7);
+        CollisionWorld world = s -> s.plane.yawDeg() > 0 ? List.of(wall) : List.of();
+        var s = new PotPhysicsState(5, 0, 3, 0);
+        s.setHeadOffset(1.5, 0);
+        s.aim(1.5, 0);
+        var snap = new PotDrive(s.copy());
+        snap.snapCardinal(1, world);
+        var turn = new PotDrive(s.copy());
+        turn.advance(STEP_DT, true, MAX_SMOOTH_TURN_DEG_PER_SEC, world, P, QUIET);
+        var reset = new PotDrive(s);
+        reset.reset(new State(5, 0, 3, 90, 0, 1.5f, 1.5f, 0, 0, 0), world);
+        for (var drive : List.of(snap, turn, reset)) {
+            var pose = drive.pose();
+            assertTrue(pose.yaw() > 0);
+            assertTrue(pose.length() * Math.cos(pose.angle()) + HEAD <= wall.left() + 1e-6, pose.toString());
+            assertTrue(drive.state()
+                            .headRelU()
+                    + HEAD <= wall.left() + 1e-6);
+        }
+    }
+
+    @Test
+    void drawingAcrossTheAngleWrapUsesTheShortArcAndInterpolatesTheWholePose() {
+        var s = new PotPhysicsState(9, 20, 4, 37);
+        s.angle = Math.PI - .01;
+        s.length = 1.75;
+        s.omega = 8;
+        s.extensionSpeed = -2;
+        s.vu = 5;
+        s.vv = -3;
+        s.tilt = .3;
+        s.tiltSpeed = -.5;
+        s.aim(s.headRelU(), s.headRelV());
+        var drive = new PotDrive(s);
+        var before = s.copy();
+        drive.advance(1.25 * STEP_DT, true, 0, state -> List.of(), COAST, QUIET);
+        assertTrue(s.angle < -3);
+        var pose = drive.pose();
+        assertEquals(.75 * before.x() + .25 * s.x(), pose.x(), 1e-9);
+        assertEquals(.75 * before.v + .25 * s.v, pose.y(), 1e-9);
+        assertEquals(.75 * before.z() + .25 * s.z(), pose.z(), 1e-9);
+        assertEquals(.75 * before.angle + .25 * (s.angle + 2 * Math.PI), pose.angle(), 1e-6);
+        assertEquals(.75 * before.length + .25 * s.length, pose.length(), 1e-6);
+        assertEquals(.75 * before.tilt + .25 * s.tilt, pose.tilt(), 1e-6);
     }
 
     @Test
