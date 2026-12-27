@@ -281,18 +281,42 @@ class SolverTest {
         assertSlidingGrip(1.7, .8, .2, .02);
     }
 
+    @Test
+    void aSlidingHeadRetainsGripThroughTheLastFrictionRetries() {
+        var falling = new PotPhysicsState(0, 0, 0, 0);
+        falling.setHeadOffset(1.4, -1.4);
+        falling.omega = -2;
+        falling.aim(-.4, -1.1);
+        assertSlidingGrip(falling, P, 2, 2, 1);
+
+        var reversing = new PotPhysicsState(0, 0, 0, 0);
+        reversing.setHeadOffset(1.6, .4);
+        reversing.vu = 2;
+        reversing.omega = 1;
+        reversing.aim(.3, .1);
+        assertSlidingGrip(reversing, P.with("bodyMass", 2), 1, .8, 2);
+    }
+
     private static void assertSlidingGrip(double x, double aimX, double aimY, double minCap) {
         var s = new PotPhysicsState(0, 0, 0, 0);
         s.setHeadOffset(x, .3);
         s.aim(aimX, aimY);
-        double top = s.headV() - HEAD;
-        var ledge = new Box(x - .32, top - 1, x + .32, top, P.stoneFriction(), P.gripSpeed(), 1);
-        var solver = HammerPhysics.substepWithSolver(s, List.of(ledge), 0, 0, P);
+        assertSlidingGrip(s, P, P.stoneFriction(), minCap, 4);
+    }
+
+    private static void assertSlidingGrip(PotPhysicsState s,
+                                          PhysicsParams params,
+                                          double friction,
+                                          double minCap,
+                                          double minSpeed) {
+        double x = s.headU(), top = s.headV() - HEAD;
+        var ledge = new Box(x - .32, top - 1, x + .32, top, friction, params.gripSpeed(), 1);
+        var solver = HammerPhysics.substepWithSolver(s, List.of(ledge), 0, 0, params);
         int floor = Solver.slot(Solver.HAMMER, Solver.FLOOR);
-        double cap = P.stoneFriction() * P.headGrip() * solver.normalImpulse[floor];
+        double cap = friction * params.headGrip() * solver.normalImpulse[floor];
         assertTrue(cap > minCap, "cap=" + cap);
-        assertTrue(solver.vx[Solver.HAMMER] < -4);
-        assertEquals(cap, Math.abs(solver.tangentImpulse[floor]), .001 * cap);
+        assertTrue(solver.vx[Solver.HAMMER] < -minSpeed);
+        assertEquals(-cap, solver.tangentImpulse[floor], .001 * cap);
         assertTrue(solver.totalPasses > 0 && solver.totalPasses <= 1200, "totalPasses=" + solver.totalPasses);
     }
 
