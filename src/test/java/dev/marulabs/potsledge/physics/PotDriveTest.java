@@ -238,8 +238,12 @@ class PotDriveTest {
                                                                     .with("extendForce", 0);
 
     private static State coastOneTick(PotDrive drive, CollisionWorld world) {
+        return coastOneTick(drive, world, 0);
+    }
+
+    private static State coastOneTick(PotDrive drive, CollisionWorld world, double turn) {
         var ticks = new ArrayList<State>();
-        drive.advance(.05, true, 0, world, COAST, new PotDrive.Events() {
+        drive.advance(.05, true, turn, world, COAST, new PotDrive.Events() {
             @Override
             public void onSyncTick(State synced) {
                 ticks.add(synced);
@@ -420,6 +424,45 @@ class PotDriveTest {
         assertEquals(0, state.mouseU);
         drive.advance(.6 * STEP_DT, true, 0, s -> List.of(), P, events);
         assertEquals(1, ticks[0]);
+    }
+
+    @Test
+    void turningAwayFromAnOverlappingWallDoesNotOutrunFreeFlight() {
+        for (int side : new int[]{-1, 1}) {
+            double edge = TORSO_WIDTH / 2 - .018;
+            var wall = new Box(side > 0 ? -1 : edge, 1.4, side > 0 ? -edge : 1, 2, 1, 4, 1);
+            var free = turningAtFullSpeed(side, s -> List.of());
+            var escaping = turningAtFullSpeed(side, s -> List.of(wall));
+            assertTrue(PacketValidation.valid(escaping, true, 0, 0, 0, 0), escaping::toString);
+            assertEquals(free, escaping);
+        }
+    }
+
+    private static State turningAtFullSpeed(int side, CollisionWorld world) {
+        var state = new PotPhysicsState(0, 0, 0, 0);
+        state.setHeadOffset(side * 1.5, 0);
+        state.aim(state.headRelU(), 0);
+        state.vu = side * HammerPhysics.MAX_POT_SPEED;
+        return coastOneTick(new PotDrive(state), world, MAX_SMOOTH_TURN_DEG_PER_SEC);
+    }
+
+    @Test
+    void theSweepCountsTowardsThePushOutOfAnInitialOverlap() {
+        for (double overlap : new double[]{.018, .045}) {
+            var wall = new Box(-1, 1.4, -TORSO_WIDTH / 2 + overlap, 2, 1, 4, 1);
+            var ledge = new Box(1, .9, 1.5 - HEAD + overlap, 1.2, 1, 4, 2);
+            for (double speed : new double[]{0, 1, 20}) {
+                var state = new PotPhysicsState(0, 0, 0, 0);
+                state.setHeadOffset(1.5, 0);
+                state.aim(1.5, 0);
+                state.vu = speed;
+                HammerPhysics.substep(state, List.of(wall, ledge), 0, 0, COAST);
+                double travel = Math.max(speed * STEP_DT, Math.min(.02, overlap));
+                assertEquals(travel, state.u, 1e-12);
+                assertEquals(1.5 + travel, state.headU(), 1e-12);
+                assertEquals(speed, state.vu, 1e-12);
+            }
+        }
     }
 
     @Test

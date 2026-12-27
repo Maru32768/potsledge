@@ -325,8 +325,15 @@ final class Solver {
             }
             for (int direction = 0; direction < 4; direction++) {
                 double out = min(depth[slot(mass, direction)], PUSH_OUT);
-                px[mass] += NORMAL_X[direction] * out;
-                py[mass] += NORMAL_Y[direction] * out;
+                if (out == 0) {
+                    continue;
+                }
+                // A turn can renew the same overlap every substep. Adding a push after the sweep has
+                // already cleared it can drive even a speed-capped pot past the server's tick limit.
+                double away = NORMAL_X[direction] * freeX + NORMAL_Y[direction] * freeY;
+                double extra = max(0, out - max(0, away));
+                px[mass] += NORMAL_X[direction] * extra;
+                py[mass] += NORMAL_Y[direction] * extra;
             }
         }
         double bodyWas = py[BODY], headWas = py[HAMMER];
