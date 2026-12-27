@@ -494,7 +494,7 @@ final class Solver {
         int block = source.block();
         for (var box : terrain) {
             double gap = sideGap(box, wall, centre);
-            if (gap >= HEAD || abs(surface(box, direction) - face) > TOUCH) {
+            if (gap > HEAD || abs(surface(box, direction) - face) > TOUCH) {
                 continue;
             }
             if (gap < closest || (gap == closest && box.block() < block)) {

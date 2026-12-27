@@ -108,6 +108,37 @@ class PhysicsMetamorphicTest {
     }
 
     @Test
+    void aSlidingHeadMayKeepOrAcquireContactExactlyAtTheEdge() {
+        assertSlideBlock(-HEAD, .5, 0, 0, 11);
+        assertSlideBlock(Math.nextDown(-HEAD), .5, 0, 0, 12);
+        assertSlideBlock(-.17, -HEAD, 0, 0, 12);
+        assertSlideBlock(-.17, Math.nextUp(-HEAD), 0, 0, 12);
+        assertSlideBlock(-.17, .5, 0, -1e-7, 12);
+        assertSlideBlock(-.17, .5, -1e-7, 0, 12);
+    }
+
+    private static void assertSlideBlock(double seam, double end, double firstY, double lastY, int expected) {
+        // A frictionless 100 blocks/s carries the head exactly 0.3125 blocks to the origin.
+        var state = new PotPhysicsState(0, HEAD - SHOULDER, 0, 0);
+        state.u = -2.3125;
+        state.setHeadOffset(2, 0);
+        state.aim(2, 0);
+        state.vu = 100;
+        state.vv = -5;
+        var params = P.with("airDrag", 0)
+                      .with("extendForce", 0)
+                      .with("swingForce", 0)
+                      .with("headSlip", 0);
+        var tiles = List.of(new Box(-1, -1, seam, firstY, 0, 5, 11),
+                            new Box(seam, -1, end, lastY, 0, 5, 12),
+                            new Box(-1, -1, -.2, 0, 0, 5, 9));
+        var blow = HammerPhysics.substep(state, tiles, 0, 0, params);
+        assertEquals(0, state.headU());
+        assertEquals(HEAD, state.headV());
+        assertEquals(new HammerPhysics.Impact(5, 100, expected, expected, 0), blow, tiles.toString());
+    }
+
+    @Test
     void onlyFacesWithinToleranceOfTheNearestOneCanLendGrip() {
         // Each neighbour is within 1e-7 blocks of the next, but the outer two are too far apart.
         for (boolean wall : new boolean[]{false, true}) {
