@@ -115,6 +115,37 @@ class PhysicsParamsTest {
     }
 
     @Test
+    void mixedInvalidAndValidSettingsAreSanitizedIndependentlyInOnePass() {
+        var defaults = PhysicsParams.DEFAULT;
+        for (int offset = 0; offset < 4; offset++) {
+            var raw = defaults;
+            var expected = defaults;
+            for (int i = 0; i < COMPONENTS.length; i++) {
+                String name = COMPONENTS[i].getName();
+                double low = PhysicsParams.min(name), high = PhysicsParams.max(name);
+                double inside = (low + high) / 2;
+                double[] inputs = {-Double.MAX_VALUE, Double.MAX_VALUE, Double.NaN, inside};
+                double[] outputs = {low, high, defaults.get(name), inside};
+                int choice = (offset + i) % inputs.length;
+                raw = raw.with(name, inputs[choice]);
+                expected = expected.with(name, outputs[choice]);
+            }
+            var clean = raw.sanitized();
+            assertEquals(expected, clean);
+            assertEquals(clean, clean.sanitized());
+        }
+    }
+
+    @Test
+    void tuningAccessorsRejectUnknownNames() {
+        String unknown = "Gravity";
+        assertThrows(IllegalArgumentException.class, () -> PhysicsParams.DEFAULT.get(unknown));
+        assertThrows(IllegalArgumentException.class, () -> PhysicsParams.DEFAULT.with(unknown, 0));
+        assertThrows(IllegalArgumentException.class, () -> PhysicsParams.min(unknown));
+        assertThrows(IllegalArgumentException.class, () -> PhysicsParams.max(unknown));
+    }
+
+    @Test
     void mouseSensitivityKeepsItsContract() {
         assertEquals(1.95, PhysicsParams.DEFAULT.mouseSensitivity());
         assertEquals(.1,
