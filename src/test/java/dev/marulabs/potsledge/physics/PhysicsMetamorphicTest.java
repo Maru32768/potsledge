@@ -29,20 +29,22 @@ class PhysicsMetamorphicTest {
         for (boolean wall : new boolean[]{false, true}) {
             for (int side : new int[]{1, -1}) {
                 for (int direction : new int[]{1, -1}) {
-                    checkFastSlide(wall, side, direction);
+                    for (double gap : new double[]{0, .005, .012}) {
+                        checkFastSlide(wall, side, direction, gap);
+                    }
                 }
             }
         }
     }
 
-    private static void checkFastSlide(boolean wall, int side, int direction) {
+    private static void checkFastSlide(boolean wall, int side, int direction, double gap) {
         var start = new PotPhysicsState(0, 0, 0, 0);
         start.setHeadOffset(1.85, 0);
         start.aim(1.85, 0);
         start.vu = wall ? side * 5 : direction * 100;
         start.vv = wall ? direction * 100 : side * 5;
         double centre = wall ? start.headV() : start.headU();
-        double plane = (wall ? start.headU() : start.headV()) + side * HEAD;
+        double plane = (wall ? start.headU() : start.headV()) + side * (HEAD + gap);
         double low = centre - 1, high = centre + 1;
         var reference = start.copy();
         var hit = HammerPhysics.substep(reference, List.of(face(wall, low, high, plane, side)), 0, 0, P);
