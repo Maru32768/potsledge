@@ -205,6 +205,38 @@ class SolverTest {
     }
 
     @Test
+    void aGlancingBlowGetsTheSameWallFrictionAcrossSubstepGaps() {
+        double speed = 4.9;
+        for (var profile : List.of(P, AcceptanceTest.MEASURED)) {
+            var p = profile.with("airDrag", 0)
+                           .with("swingForce", 0)
+                           .with("extendForce", 0);
+            for (int side : new int[]{-1, 1}) {
+                for (int phase = 1; phase <= 15; phase++) {
+                    double gap = phase / 1000.0;
+                    var s = new PotPhysicsState(0, 0, 0, 0);
+                    s.setHeadOffset(side * 1.5, 0);
+                    s.aim(side * 1.5, 0);
+                    s.vu = side * speed;
+                    s.vv = -3;
+                    double x = s.headU() + side * (HEAD + gap);
+                    var wall = new Box(x, -1, x, 3, .03, p.gripSpeed(), 1);
+                    var landing = HammerPhysics.substepWithSolver(s, List.of(wall), 0, 0, p);
+                    assertEquals(x, s.headU() + side * HEAD, 1e-10);
+                    assertEquals(side * gap / STEP_DT, landing.vx[Solver.HAMMER], 1e-9);
+                    var settled = HammerPhysics.substepWithSolver(s, List.of(wall), 0, 0, p);
+                    assertEquals(0, settled.vx[Solver.HAMMER], 1e-9);
+                    // With the motors off, both impulses act on the same mass. Splitting the normal
+                    // speed loss over two contacts must not change how much the wall brakes the fall.
+                    double friction = wall.friction() * p.headGrip();
+                    double fall = -3 - 2 * p.gravity() * STEP_DT;
+                    assertEquals(fall + friction * speed, settled.vy[Solver.HAMMER], 1e-9, "gap=" + gap);
+                }
+            }
+        }
+    }
+
+    @Test
     void aBracedHeadLeavesTheWholeWeightOnTheFloorAndOnlyFloorFrictionOpposesThePush() {
         var p = P.with("airDrag", 2)
                  .with("swingForce", 400)
