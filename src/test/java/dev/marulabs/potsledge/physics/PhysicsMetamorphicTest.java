@@ -123,6 +123,32 @@ class PhysicsMetamorphicTest {
     }
 
     @Test
+    void aDiagonalSliceWithTwoMaterialsUnderTheHeadIsIndependentOfTileSplits() {
+        var plane = new PlaneBasis(45);
+        var first = plane.sliceAabb(1, 2, 1, 2, 0, 1, WIDTH / 2, 0, 5, 14);
+        var second = plane.sliceAabb(2, 3, 1, 2, 0, 1, WIDTH / 2, 0, 5, 12);
+        assertNotNull(first);
+        assertNotNull(second);
+        var start = floorBlow(.75, 3);
+        start.plane = plane;
+        double x = start.headU();
+        assertTrue(first.left() < x && x < first.right());
+        assertTrue(second.left() < x && x < second.right());
+        var leading = new Box(first.left(), 0, x, 1, 0, 5, first.block());
+        var trailing = new Box(x, 0, first.right(), 1, 0, 5, first.block());
+        assertSlideMaterial(start, List.of(leading, trailing, second), 12);
+        assertSlideMaterial(start, List.of(first, second), 12);
+
+        // A fast blow can first touch a third material and need a new contact at the same overlap.
+        var entry = new Box(2, 0, 2.58, 1, 0, 5, 16);
+        var next = new Box(entry.right(), 0, first.right(), 1, 0, 5, first.block());
+        var sliding = floorBlow(.4375, 100);
+        sliding.plane = plane;
+        assertTrue(sliding.headU() + HEAD < entry.right());
+        assertSlideMaterial(sliding, List.of(entry, next, second), 12);
+    }
+
+    @Test
     void aDiagonalSweepChoosesTheSameWallTileInEitherOrder() {
         var start = new PotPhysicsState(0, 1.5 - SHOULDER, 0, 0);
         start.setHeadOffset(1.85, 0);
@@ -240,14 +266,12 @@ class PhysicsMetamorphicTest {
         state.aim(2, 0);
         state.vu = 100;
         state.vv = -5;
-        var params = P.with("airDrag", 0)
-                      .with("extendForce", 0)
-                      .with("swingForce", 0)
-                      .with("headSlip", 0);
-        var tiles = List.of(new Box(-1, -1, seam, firstY, 0, 5, 11),
-                            new Box(seam, -1, end, lastY, 0, 5, 12),
-                            new Box(-1, -1, -.2, 0, 0, 5, 9));
-        var blow = HammerPhysics.substep(state, tiles, 0, 0, params);
+        var first = new Box(-1, -1, seam, firstY, 0, 5, 11);
+        var last = new Box(seam, -1, end, lastY, 0, 5, 12);
+        // If block 9 also covers the centre it wins the tie, then needs a replacement at the end.
+        assertSlideMaterial(state, List.of(first, last, new Box(-1, -1, -.2, 0, 0, 5, 9)), 12);
+        var tiles = List.of(first, last, new Box(-1, -1, -.375, 0, 0, 5, 9));
+        var blow = HammerPhysics.substep(state, tiles, 0, 0, FREE_SLIDE);
         assertEquals(0, state.headU());
         assertEquals(HEAD, state.headV());
         assertEquals(new HammerPhysics.Impact(5, 100, expected, expected, 0), blow, tiles.toString());

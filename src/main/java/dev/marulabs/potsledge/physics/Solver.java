@@ -478,7 +478,11 @@ final class Solver {
     }
 
     private static double sideGap(Box box, boolean wall, double centre) {
-        return wall ? max(box.bottom() - centre, centre - box.top()) : max(box.left() - centre, centre - box.right());
+        // Two diagonal slices can both contain the centre. Counting depth inside either one
+        // would let a split in that block change which material we hear.
+        double low = wall ? box.bottom() : box.left();
+        double high = wall ? box.top() : box.right();
+        return max(0, max(low - centre, centre - high));
     }
 
     private boolean nearerHead(Box candidate, Box current, boolean vertical) {
