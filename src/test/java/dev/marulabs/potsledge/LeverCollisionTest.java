@@ -173,6 +173,53 @@ class LeverCollisionTest {
     }
 
     @Test
+    void sidewaysLaunchLimitsFollowTheLeverAcrossWorldCoordinates() {
+        for (int shift : new int[]{0, -2, 16, -1_000_000, 29_999_984}) {
+            var pos = new BlockPos(shift, 0, -shift);
+            var level = blocks(Map.of(pos, wall()));
+            var start = FEET.add(shift, 0, -shift);
+            for (int sign : new int[]{-1, 1}) {
+                var x = start.add(sign * .135, .25, 0);
+                var z = start.add(0, .25, sign * .135);
+                var diagonal = start.add(sign * .081, .25, .108);
+                for (var end : List.of(x, z, diagonal)) {
+                    assertNotNull(new LeverCollision.Takeoff().advance(level, p -> true, start, pose(end)),
+                                  end::toString);
+                }
+                double out = sign * Double.POSITIVE_INFINITY;
+                for (var end : List.of(new Vec3(Math.nextAfter(x.x, out), x.y, x.z),
+                                       new Vec3(z.x, z.y, Math.nextAfter(z.z, out)),
+                                       new Vec3(Math.nextAfter(diagonal.x, out), diagonal.y, Math.nextUp(diagonal.z)),
+                                       start.add(sign * .1, .25, .1))) {
+                    assertNull(new LeverCollision.Takeoff().advance(level, p -> true, start, pose(end)), end::toString);
+                }
+            }
+        }
+    }
+
+    @Test
+    void launchOnTheHorizontalLimitCountsEvenWhenTheEndIsNearZero() {
+        var start = new Vec3(.15, TIP, .5);
+        var end = start.add(-.135, .25, 0);
+        assertNotNull(new LeverCollision.Takeoff().advance(wallLevel(), p -> true, start, pose(end)));
+    }
+
+    @Test
+    void onlyRisesGreaterThanTheMotionToleranceKeepTheLaunchAlive() {
+        var level = blocks(Map.of(BlockPos.ZERO.below(), wall()));
+        var start = FEET.add(0, -1, 0);
+        var zero = new Vec3(start.x, 0, start.z);
+        for (double rise : new double[]{1e-6, Math.nextUp(1e-6)}) {
+            var takeoff = new LeverCollision.Takeoff();
+            assertNull(takeoff.advance(level, p -> true, start, pose(zero)));
+            var next = zero.add(0, rise, 0);
+            assertNull(takeoff.advance(level, p -> true, zero, pose(next)));
+            var contact = takeoff.advance(level, p -> true, next, pose(next.add(0, .25, 0)));
+            assertEquals(rise > 1e-6, contact != null);
+        }
+    }
+
+    @Test
     void aQuarterBlockRiseFromTheActualLeverTipCountsAsTakeoff() {
         var level = wallLevel();
         var end = FEET.add(0, .25, 0);
