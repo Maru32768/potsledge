@@ -634,7 +634,6 @@ class HammerPhysicsTest {
         assertEquals(0, s.tilt, 1e-12);
     }
 
-    // The shoulder moves as the pot leans, and the shaft's travel must hold however far the head has to follow.
     @Test
     void swingFadesNearTheShoulderAndPassesUnderItWhenTheTwoArcsAreTied() {
         var p = P.with("swingSpeed", 180)
@@ -744,6 +743,7 @@ class HammerPhysicsTest {
         }
     }
 
+    // The shoulder moves as the pot leans, and the shaft's travel must hold however far the head has to follow.
     @Test
     void leaningKeepsTheShaftWithinItsTravel() {
         var ledge = List.of(box(-10, -1, 0, 0, P.stoneFriction()));

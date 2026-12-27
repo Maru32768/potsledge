@@ -25,24 +25,24 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 
 1. Face the direction you want to travel and right-click a block face to place the pot. That direction becomes the right side of your screen.
 2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
-3. Move the mouse to swing and extend the hammer around your shoulder. The pot and your torso meet at the rim with no gap for thin blocks to slip through. The hammer head can catch even a thin bar as the pot leans mid-swing. The shaft passes through blocks. Pull the head straight beneath the pot and push down fast to jump. To climb a ledge, raise the hammer high, hook the head over the lip, and pull down and inward.
+3. Move the mouse to swing and extend the hammer around your shoulder. Only the pot, your torso, and the hammer head collide with terrain. The shaft passes through blocks, so you can hook the head over a thin railing. Pull the head straight beneath the pot and push down fast to jump. To climb a ledge, raise the hammer high, hook the head over the lip, and pull down and inward.
 4. Hold **Sneak** for 15 ticks (0.75 seconds) to dismount. Attack an empty pot repeatedly to break and pick it up.
 
 ### Controls
 
 | Input | Action |
 | --- | --- |
-| Mouse movement | Control hammer angle and extension. The head reaches `0.89` to `2.37` blocks from your shoulder, even after long stretches without turning. Even when you swing the hammer to full extension, the pot travels at most `6` blocks per tick. |
+| Mouse movement | Control hammer angle and extension. The head reaches `0.89` to `2.37` blocks from your shoulder. |
 | `W` / `S` or Mouse Wheel | Zoom the side-view camera between `2` and `20` blocks |
 | `A` / `D` | Smoothly rotate the movement plane and camera around your position |
 | `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
 | `G` | Open **Pot & Sledge Settings** (also in **Options...**, then **Pot & Sledge Settings...**) |
 
-When you reverse a smooth turn, hold the new direction through the next game tick. You can snap once per tick. If you press again early, the most recent press waits for the next tick. Opening a menu or receiving a position correction from the server cancels the pending snap. If a turn leaves the pot or hammer partly inside a block, moving clear of it adds no extra push.
+When you reverse a smooth turn, hold the new direction through the next game tick. You can snap once per tick. If you press again early, the most recent press waits for the next tick. Opening a menu or receiving a position correction from the server cancels the pending snap.
 
 You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
 
-While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use. The pot and hammer move in fixed time steps even when the frame rate changes. The game ignores mouse reports too large to process safely.
+While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use.
 
 ## Terrain friction and surfaces
 
@@ -88,7 +88,7 @@ These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5`
 
 Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
 
-When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. In tight corners the game limits how long it spends resolving those forces, so you may slip briefly.
+When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
 
 ## Interactive blocks
 
