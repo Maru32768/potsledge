@@ -527,6 +527,16 @@ final class Solver {
     // that is diagonally away is left to the sweep, because which of its faces gets hit depends on the
     // velocities this solve has yet to produce.
     private void collect(int mass, double approachX, double approachY, PhysicsParams params) {
+        // A closer face inside TOUCH can put an earlier neighbour outside it. In that case only,
+        // collect again against the final gaps so grip and face length cannot depend on box order.
+        if (collectFaces(mass, approachX, approachY, params)) {
+            collectFaces(mass, approachX, approachY, params);
+        }
+    }
+
+    private boolean collectFaces(int mass, double approachX, double approachY, PhysicsParams params) {
+        boolean narrowed = false;
+        int seen = 0;
         for (double[] shape : SHAPES[mass]) {
             double left = px[mass] + shape[0], bottom = py[mass] + shape[1];
             double right = px[mass] + shape[2], top = py[mass] + shape[3];
@@ -542,6 +552,13 @@ final class Solver {
                         : (fromLeft >= fromRight ? LEFT : RIGHT);
                 int slot = slot(mass, direction);
                 double distance = vertical ? gapY : gapX;
+                if (distance < -TOUCH) {
+                    depth[slot] = max(depth[slot], -distance);
+                }
+                distance = max(distance, 0);
+                if (distance > gap[slot] + TOUCH) {
+                    continue;
+                }
                 // Only the pot's bottom rubs; its sides and the torso slide freely.
                 double rub = shape == SHAPES[BODY][0] && direction == FLOOR ? box.friction() * params.potGrip() : 0;
                 if (mass == HAMMER) {
@@ -554,16 +571,14 @@ final class Solver {
                 }
                 double back = vertical ? right - box.left() : top - box.bottom();
                 double ahead = vertical ? box.right() - left : box.top() - bottom;
-                if (distance < -TOUCH) {
-                    depth[slot] = max(depth[slot], -distance);
-                }
-                distance = max(distance, 0);
-                if (distance < gap[slot] - TOUCH) {
+                if (distance < gap[slot] - TOUCH || (seen & (1 << slot)) == 0) {
+                    seen |= 1 << slot;
                     friction[slot] = rub;
                     block[slot] = box.block();
                     clearBack[slot] = back;
                     clearAhead[slot] = ahead;
-                } else if (distance <= gap[slot] + TOUCH) {
+                } else {
+                    narrowed |= distance < gap[slot];
                     // Blocks at the same distance are one face, as long as the longest of them.
                     if (rub > friction[slot]) {
                         block[slot] = box.block();
@@ -575,6 +590,7 @@ final class Solver {
                 gap[slot] = min(gap[slot], distance);
             }
         }
+        return narrowed;
     }
 
     // Drives the head's speed relative to the body along (nx, ny) to the target, keeping the summed impulse

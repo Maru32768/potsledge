@@ -67,6 +67,42 @@ class PhysicsMetamorphicTest {
         }
     }
 
+    @Test
+    void onlyFacesWithinToleranceOfTheNearestOneCanLendGrip() {
+        // Each neighbour is within 1e-7 blocks of the next, but the outer two are too far apart.
+        for (boolean wall : new boolean[]{false, true}) {
+            var first = strip(wall, -.75, -.05, 0, 0, 1);
+            var middle = strip(wall, -.05, .05, 6e-8, .005, 2);
+            var last = strip(wall, .05, .75, 1.2e-7, 2, 3);
+            var start = new PotPhysicsState(0, 0, 0, 0);
+            start.setHeadOffset(1.5 - HEAD, 0);
+            start.aim(start.headRelU(), 0);
+            start.vu = 1;
+            start.vv = wall ? 1 : -1;
+            var expected = start.copy();
+            var reference = strip(wall, -.75, .75, 0, .005, 2);
+            var hit = HammerPhysics.substep(expected, List.of(reference), 0, 0, P);
+            var strips = new ArrayList<>(List.of(first, middle, last));
+            for (int i = 0; i < 3; i++) {
+                for (var order : List.of(strips, strips.reversed())) {
+                    var actual = start.copy();
+                    var solver = HammerPhysics.substepWithSolver(actual, order, 0, 0, P);
+                    int slot = wall ? Solver.slot(Solver.HAMMER, Solver.RIGHT) : Solver.slot(Solver.BODY, Solver.FLOOR);
+                    assertTrue(solver.normalImpulse[slot] > 0);
+                    assertEquals(.005 * (wall ? P.headGrip() : P.potGrip()), solver.friction[slot], 1e-12);
+                    assertEquals(hit, solver.impact);
+                    assertStatesClose(expected, actual, 1e-10, order.toString());
+                }
+                Collections.rotate(strips, 1);
+            }
+        }
+    }
+
+    private static Box strip(boolean wall, double low, double high, double gap, double friction, int block) {
+        return wall ? new Box(1.5 + gap, SHOULDER + low, 2.5, SHOULDER + high, friction, P.gripSpeed(), block)
+                : new Box(low, -1, high, -gap, friction, P.gripSpeed(), block);
+    }
+
     private static List<Box> unitTiles(Box box) {
         var tiles = new ArrayList<Box>();
         int x0 = (int) Math.floor(box.left());

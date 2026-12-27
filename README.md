@@ -84,7 +84,9 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 
 These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material. Unrecognized blocks fall back directly to the slider values.
 
-Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. In tight corners the game limits how long it spends resolving those forces, so you may slip briefly.
+Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
+
+When the pot or hammer touches several blocks on the same surface, the strongest grip applies. Recessed blocks contribute no grip. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. In tight corners the game limits how long it spends resolving those forces, so you may slip briefly.
 
 ## Interactive blocks
 
