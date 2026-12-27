@@ -74,19 +74,53 @@ class PotPhysicsStateTest {
 
     @Test
     void turningIntoANarrowShaftFindsTheOpenDirectionAndCarriesTheCursorAlong() {
-        var s = new PotPhysicsState(5, 0, -6, 0);
-        s.aim(1.1, .15);
         var walls = List.of(new Box(-3, -3, -.45, 3, 1, 1, 1),
                             new Box(.45, -3, 3, 3, 1, 1, 2),
                             new Box(-.45, 1.7, .45, 3, 1, 1, 3));
-        PotDrive.turnTo(s, 90, turned -> {
-            assertEquals(90, turned.plane.yawDeg());
-            return walls;
-        });
-        assertEquals(0, s.headRelU(), 1e-10);
-        assertEquals(-1, s.headRelV(), 1e-10);
-        assertEquals(.1, s.targetU - s.headRelU(), 1e-10);
-        assertEquals(.15, s.targetV - s.headRelV(), 1e-10);
+        for (double angle : new double[]{0, Math.PI / 2}) {
+            var s = new PotPhysicsState(5, 0, -6, 0);
+            s.angle = angle;
+            s.aim(s.headRelU() + .1, s.headRelV() + .15);
+            PotDrive.turnTo(s, 90, turned -> {
+                assertEquals(90, turned.plane.yawDeg());
+                return walls;
+            });
+            assertEquals(0, s.headRelU(), 1e-10);
+            assertEquals(-1, s.headRelV(), 1e-10);
+            assertEquals(.1, s.targetU - s.headRelU(), 1e-10);
+            assertEquals(.15, s.targetV - s.headRelV(), 1e-10);
+        }
+    }
+
+    @Test
+    void aTurnRetractsToTheExactMinimumBeforeChangingTheHammerAngle() {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.length = 1.27;
+        s.aim(1.4, -.15);
+        double wall = PotPhysicsState.MIN + PotPhysicsState.HEAD;
+        HammerPhysics.fitToPlane(s, ignored -> List.of(new Box(wall, -1, 2, 3, 1, 1, 1)));
+        assertEquals(0, s.angle);
+        assertEquals(PotPhysicsState.MIN, s.length);
+        assertEquals(.13, s.targetU - s.headRelU(), 1e-12);
+        assertEquals(-.15, s.targetV - s.headRelV(), 1e-12);
+    }
+
+    @Test
+    void aBlockedVerticalHammerSwingsTowardsTheOpenSideOfTheShoulder() {
+        for (int side : new int[]{-1, 1}) {
+            var s = new PotPhysicsState(5, 3, -6, 35);
+            s.u = 2;
+            s.tilt = side * .35;
+            s.setHeadOffset(0, 1.5);
+            s.aim(.1, 1.37);
+            double x = s.u + s.shoulderU(), y = s.v + PotPhysicsState.SHOULDER;
+            var ceiling = new Box(x - (side > 0 ? 2 : .1), y + .4, x + (side > 0 ? .1 : 2), y + 3, 1, 1, 1);
+            HammerPhysics.fitToPlane(s, ignored -> List.of(ceiling));
+            assertEquals(1.5, s.length, 1e-12);
+            assertEquals(Math.PI / 2 - side * Math.PI / 8, s.angle, 1e-12);
+            assertEquals(.1, s.targetU - s.headRelU(), 1e-12);
+            assertEquals(-.13, s.targetV - s.headRelV(), 1e-12);
+        }
     }
 
     @Test
