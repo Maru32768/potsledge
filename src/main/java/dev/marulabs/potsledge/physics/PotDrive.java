@@ -28,6 +28,8 @@ public final class PotDrive {
     private double accumulator;
     private double pendingMouseU, pendingMouseV;
     private int substepsSinceSync;
+    private int turnDirection, pendingSnap;
+    private boolean snapped;
     private float syncImpact, syncScrape, syncPot;
     private @Nullable Strike syncStrike;
     private int syncStrikeBlock, syncScrapeBlock;
@@ -51,7 +53,7 @@ public final class PotDrive {
         state.aim(data.targetU(), data.targetV());
         HammerPhysics.fitToPlane(state, world);
         accumulator = 0;
-        pendingMouseU = pendingMouseV = 0;
+        clearInput();
         substepsSinceSync = 0;
         clearSync();
         prevPose = currPose = capture(state);
@@ -68,6 +70,11 @@ public final class PotDrive {
         pendingMouseU = pendingMouseV = 0;
     }
 
+    public void clearInput() {
+        clearMouse();
+        pendingSnap = 0;
+    }
+
     // What a turn key does: the plane goes to a yaw about the pot, and a head that the new plane has a block
     // for moves out of it.
     public static void turnTo(PotPhysicsState state, double yawDeg, CollisionWorld world) {
@@ -75,12 +82,28 @@ public final class PotDrive {
         HammerPhysics.fitToPlane(state, world);
     }
 
-    // No onTurn is sent: a world that keeps what it last cut has to drop that before this is called.
+    // The caller must discard its cached slice before an immediate snap. A deferred snap notifies
+    // the frame that actually needs the new slice.
     public void snapCardinal(int direction, CollisionWorld world) {
         if (direction == 0) {
             return;
         }
-        state.snapCardinal(direction);
+        // The server sees only the plane at either end of a tick. Reversing within it can leave lateral
+        // motion with no visible turn, and two snaps can exceed the per-tick yaw limit.
+        pendingSnap = Integer.signum(direction);
+        if (!snapped && turnDirection != -pendingSnap) {
+            applySnap(world, null);
+        }
+    }
+
+    private void applySnap(CollisionWorld world, @Nullable Events events) {
+        turnDirection = pendingSnap;
+        pendingSnap = 0;
+        snapped = true;
+        state.snapCardinal(turnDirection);
+        if (events != null) {
+            events.onTurn(state);
+        }
         HammerPhysics.fitToPlane(state, world);
         prevPose = currPose = capture(state);
     }
@@ -98,16 +121,20 @@ public final class PotDrive {
         int steps = (int) (accumulator / STEP_DT + 1e-12);
         accumulator = Math.max(0, accumulator - steps * STEP_DT);
         double stepMu = 0, stepMv = 0;
-        if (!active || steps > 0) {
-            if (active) {
-                stepMu = pendingMouseU / steps;
-                stepMv = pendingMouseV / steps;
-            }
+        if (!active) {
+            clearInput();
+        } else if (steps > 0) {
+            stepMu = pendingMouseU / steps;
+            stepMv = pendingMouseV / steps;
             clearMouse();
         }
         double turn = active ? smoothTurnDegPerSec : 0;
         for (int i = 0; i < steps; i++) {
-            if (turn != 0) {
+            if (pendingSnap != 0 && turnDirection == 0) {
+                applySnap(world, events);
+            }
+            if (turn != 0 && turn * turnDirection >= 0) {
+                turnDirection = turn < 0 ? -1 : 1;
                 // A turn takes away the part of the speed and of the lean that points across the new plane,
                 // so it is made a substep at a time: slices as long as the frame would take a different
                 // amount at each frame rate.
@@ -165,6 +192,8 @@ public final class PotDrive {
     }
 
     private void clearSync() {
+        turnDirection = 0;
+        snapped = false;
         syncImpact = syncScrape = syncPot = 0;
         syncStrike = null;
         syncStrikeBlock = syncScrapeBlock = 0;

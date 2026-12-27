@@ -253,9 +253,100 @@ class PotDriveTest {
         assertEquals(1, ticks[0]);
     }
 
-    // The driver's inputs, as far as the server's checks allow them: within one tick the plane turns one way
-    // only, smoothly or by a single snap. A turn that the same tick takes back leaves the pot off the plane it
-    // is checked against.
+    @Test
+    void reversingWhileMovingWaitsForTheNextSyncInterval() {
+        var state = new PotPhysicsState(0, 80, 0, 0);
+        state.vu = 10;
+        var drive = new PotDrive(state);
+        var syncs = new ArrayList<State>();
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSyncTick(State pose) {
+                syncs.add(pose);
+            }
+        };
+        drive.advance(.025, true, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
+        drive.advance(.025, true, -MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
+        var first = syncs.getFirst();
+        assertTrue(PacketValidation.valid(first, true, 0, 80, 0, 0), first.toString());
+        assertEquals(3, first.yaw());
+        drive.advance(.05, true, -MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
+        assertEquals(-3,
+                     syncs.getLast()
+                          .yaw());
+    }
+
+    @Test
+    void aSnapAgainstASmoothTurnWaitsUntilTheNextTick() {
+        CollisionWorld empty = s -> List.of();
+        for (int sign : new int[]{-1, 1}) {
+            var state = new PotPhysicsState(0, 80, 0, 0);
+            state.vu = 20;
+            var drive = new PotDrive(state);
+            drive.advance(.025, true, sign * MAX_SMOOTH_TURN_DEG_PER_SEC, empty, P, QUIET);
+            drive.snapCardinal(-sign, NO_SUBSTEP);
+            drive.advance(.025, true, 0, empty, P, QUIET);
+            assertEquals(3 * sign,
+                         drive.pose()
+                              .yaw());
+            drive.advance(STEP_DT, true, 0, empty, P, QUIET);
+            assertEquals(0,
+                         drive.pose()
+                              .yaw());
+        }
+    }
+
+    private static PotDrive withQueuedSnap(CollisionWorld world) {
+        var drive = new PotDrive(new PotPhysicsState(0, 80, 0, 0));
+        drive.snapCardinal(1, world);
+        drive.snapCardinal(1, world);
+        assertEquals(90,
+                     drive.pose()
+                          .yaw());
+        return drive;
+    }
+
+    @Test
+    void theLatestExtraSnapTurnsBeforeCuttingTerrainForTheNextTick() {
+        CollisionWorld empty = s -> List.of();
+        var drive = withQueuedSnap(empty);
+        drive.snapCardinal(-1, empty);
+        drive.advance(.05, true, 0, empty, P, QUIET);
+        assertEquals(90,
+                     drive.pose()
+                          .yaw());
+        var turns = new ArrayList<Double>();
+        drive.advance(STEP_DT, true, 0, state -> {
+            assertEquals(List.of(0.0), turns);
+            return List.of();
+        }, P, new PotDrive.Events() {
+            @Override
+            public void onTurn(PotPhysicsState turned) {
+                turns.add(turned.plane.yawDeg());
+            }
+        });
+        assertEquals(0,
+                     drive.pose()
+                          .yaw());
+    }
+
+    @Test
+    void resetsAndInactiveFramesCancelQueuedSnaps() {
+        CollisionWorld empty = s -> List.of();
+        var reset = withQueuedSnap(empty);
+        reset.reset(reset.pose(), empty);
+        var inactive = withQueuedSnap(empty);
+        inactive.advance(0, false, 0, NO_SUBSTEP, P, QUIET);
+        var paused = withQueuedSnap(empty);
+        paused.clearInput();
+        for (var drive : List.of(reset, inactive, paused)) {
+            drive.advance(.1, true, 0, empty, P, QUIET);
+            assertEquals(90,
+                         drive.pose()
+                              .yaw());
+        }
+    }
+
     @Property(tries = 60)
     void everySyncedTickPassesTheServersChecks(@ForAll long seed) {
         var random = new Random(seed);
@@ -276,13 +367,8 @@ class PotDriveTest {
         state.aim(state.headRelU(), state.headRelV());
         var drive = new PotDrive(state);
         State[] last = {drive.pose()};
-        int[] step = {0}, turned = {-STEPS}, ticks = {0};
+        int[] step = {0}, ticks = {0};
         var events = new PotDrive.Events() {
-            @Override
-            public void onTurn(PotPhysicsState now) {
-                turned[0] = step[0];
-            }
-
             @Override
             public void onSubstep(PotPhysicsState now, HammerPhysics.Impact impact, int stepOfTick) {
                 assertEquals(step[0] % STEPS + 1, stepOfTick);
@@ -306,7 +392,7 @@ class PotDriveTest {
             }
         };
         double rateU = 0, rateV = 0;
-        int turn = 0, snapped = -STEPS;
+        int turn = 0;
         double elapsed = 0;
         while (elapsed < 3) {
             double dt = random.nextInt(4) == 0 ? random.nextDouble(.0005, .1)
@@ -315,17 +401,11 @@ class PotDriveTest {
                 rateU = random.nextDouble(-6000, 6000);
                 rateV = random.nextDouble(-6000, 6000);
             }
-            boolean settled = step[0] - turned[0] >= STEPS;
             if (random.nextInt(8) == 0) {
-                int wanted = random.nextInt(3) - 1;
-                turn = wanted == turn || settled ? wanted : 0;
+                turn = random.nextInt(3) - 1;
             }
-            if (settled && step[0] - snapped >= STEPS && random.nextInt(40) == 0) {
+            if (random.nextInt(16) == 0) {
                 drive.snapCardinal(random.nextBoolean() ? 1 : -1, s -> boxes);
-                snapped = step[0];
-            }
-            if (step[0] - snapped < STEPS) {
-                turn = 0;
             }
             drive.addMouse(rateU * dt, rateV * dt);
             drive.advance(dt, true, turn * MAX_SMOOTH_TURN_DEG_PER_SEC, s -> boxes, P, events);

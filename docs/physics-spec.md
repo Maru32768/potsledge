@@ -92,6 +92,7 @@ The pot, torso, and shoulder pivot tilt together as a single visual rigid body a
 - Because cursor coordinates are shoulder-relative, any relative head shift caused by leaning leaves the cursor anchored in world space in proportion to the active cursor pinning factor (see [Mouse and cursor](#mouse-and-cursor)).
 - Lean clamps at `MAX_TILT`, zeroing outward angular rate.
 - Rotating the movement plane projects `tilt` and `tiltSpeed` onto the new plane direction just like translational velocity (dropping to `0` on a `90°` turn). Continuous `A`/`D` rotation applies per substep so the remaining lean is frame-rate independent.
+- A sync interval can turn in one direction only. Reversing mid-tick with no net yaw change can cause lateral movement the server cannot validate. The client samples held keys again on the next tick. One cardinal snap may occur per tick. A second snap or a snap opposing the current turn waits for the next interval, with the latest request winning. A pause, inactive frame or server correction clears the pending snap.
 
 ### Lean target measurements
 

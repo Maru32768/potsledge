@@ -320,7 +320,7 @@ public final class ClientPotController implements ClientModInitializer {
         }
         if (mc.isPaused()) {
             turn = 0;
-            drive.clearMouse();
+            drive.clearInput();
             return;
         }
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);

@@ -38,6 +38,8 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 | `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
 | `G` | Open **Pot & Sledge Settings** (also in **Options...**, then **Pot & Sledge Settings...**) |
 
+When you reverse a smooth turn, hold the new direction through the next game tick. You can snap once per tick. If you press again early, the most recent press waits for the next tick. Opening a menu cancels the pending snap.
+
 You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
 
 While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use. The pot and hammer move in fixed time steps even when the frame rate changes.
