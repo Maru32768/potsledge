@@ -7,11 +7,13 @@ import com.google.errorprone.matchers.Description;
 import com.google.errorprone.util.ASTHelpers;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreeScanner;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Type;
@@ -43,7 +45,28 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
         return type instanceof Type.ClassType && forbiddenPackage(type.tsym) ? type.tsym : null;
     }
 
+    private static Symbol forbiddenSignature(Type signature) {
+        for (Type parameter : signature.getParameterTypes()) {
+            Symbol argument = forbiddenType(parameter);
+            if (argument != null) {
+                return argument;
+            }
+        }
+        return forbiddenType(signature.getReturnType());
+    }
+
     private static Symbol dependency(Tree node, VisitorState state) {
+        if (node instanceof LambdaExpressionTree || node instanceof MemberReferenceTree) {
+            // The bootstrap method links the instantiated functional signature as well as the implementation.
+            Type target = ASTHelpers.getType(node);
+            var types = state.getTypes();
+            if (target != null && types.isFunctionalInterface(target)) {
+                Symbol dependency = forbiddenSignature(types.erasure(types.findDescriptorType(target)));
+                if (dependency != null) {
+                    return dependency;
+                }
+            }
+        }
         Symbol symbol = ASTHelpers.getSymbol(node);
         if (symbol == null || forbiddenPackage(symbol)) {
             return symbol;
@@ -57,16 +80,7 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
             return inferred;
         }
         Type signature = symbol.erasure(state.getTypes());
-        if (symbol instanceof Symbol.MethodSymbol) {
-            for (Type parameter : signature.getParameterTypes()) {
-                Symbol argument = forbiddenType(parameter);
-                if (argument != null) {
-                    return argument;
-                }
-            }
-            signature = signature.getReturnType();
-        }
-        return forbiddenType(signature);
+        return symbol instanceof Symbol.MethodSymbol ? forbiddenSignature(signature) : forbiddenType(signature);
     }
 
     @Override
@@ -99,6 +113,17 @@ public final class PhysicsBoundary extends BugChecker implements BugChecker.Comp
             @Override
             public Void visitMemberReference(MemberReferenceTree node, Void unused) {
                 return check(node) ? null : super.visitMemberReference(node, unused);
+            }
+
+            @Override
+            public Void visitLambdaExpression(LambdaExpressionTree node, Void unused) {
+                return check(node) ? null : super.visitLambdaExpression(node, unused);
+            }
+
+            // Even an unused enhanced-for variable can require a cast to its inferred type.
+            @Override
+            public Void visitVariable(VariableTree node, Void unused) {
+                return check(node) ? null : super.visitVariable(node, unused);
             }
 
             @Override

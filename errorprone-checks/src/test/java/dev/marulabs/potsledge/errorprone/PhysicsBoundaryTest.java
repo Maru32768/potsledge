@@ -111,6 +111,37 @@ class PhysicsBoundaryTest {
     }
 
     @Test
+    void implicitLoopVariablesAndFunctionalSignaturesCanStillLinkGameTypes() {
+        helper.addSourceLines("Level.java", "package net.minecraft.world;", "public class Level {}")
+              .addSourceLines("Bridge.java",
+                              "package library;",
+                              "public class Bridge {",
+                              "  public static java.util.List<net.minecraft.world.Level> levels() { return null; }",
+                              "  public static void get(java.util.function.Supplier<net.minecraft.world.Level> supplier) {}",
+                              "}")
+              .addSourceLines("Test.java",
+                              "package dev.marulabs.potsledge.physics;",
+                              "import library.Bridge;",
+                              "class Test {",
+                              "  int count() {",
+                              "    int count = 0;",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    for (var unused : Bridge.levels()) { count++; }",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.levels().forEach(unused -> System.out.println(1));",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.levels().forEach(System.out::println);",
+                              "    // BUG: Diagnostic contains: net.minecraft.world.Level",
+                              "    Bridge.get(() -> null);",
+                              "    for (Object value : Bridge.levels()) { System.out.println(value); }",
+                              "    Bridge.levels().forEach((Object value) -> System.out.println(value));",
+                              "    return count;",
+                              "  }",
+                              "}")
+              .doTest();
+    }
+
+    @Test
     void physicsAndLibraryTypesAreAllowedAndTextIsIgnored() {
         helper.addSourceLines("Gson.java", "package com.google.gson;", "public class Gson {}")
               .addSourceLines("Nullable.java", "package org.jetbrains.annotations;", "public @interface Nullable {}")
