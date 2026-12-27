@@ -113,26 +113,11 @@ final class LeverCollision {
             support = null;
         }
 
-        // The endpoint is rounded to world coordinates. Subtracting the start can make a move
-        // exactly on the launch cone appear too long, especially far from the origin.
-        private static double minTravel(double start, double end) {
-            double halfStep = Math.abs(end - Math.nextAfter(end, start)) * .5;
-            return Math.abs(end - start) - halfStep;
-        }
-
-        private static boolean withinTravel(Vec3 start, State end, double limit) {
-            // Check the rounded axis limits directly so a tie at half a step cannot admit the next value.
-            return end.x() >= start.x - limit && end.x() <= start.x + limit && end.z() >= start.z - limit
-                    && end.z() <= start.z + limit
-                    && Math.hypot(minTravel(start.x, end.x()), minTravel(start.z, end.z())) <= limit;
-        }
-
         // A planted head has no impact speed. The pot needs several sync ticks to accelerate off it.
         @Nullable
         SwitchSupport advance(BlockGetter level, Predicate<BlockPos> loaded, Vec3 start, State end) {
-            // At the handle tip, subtracting the two heights can round an exact quarter-block rise down.
-            double rise = end.y() == start.y + MIN_RISE_PER_TICK ? MIN_RISE_PER_TICK : end.y() - start.y;
-            if (rise <= 1e-6 || !withinTravel(start, end, .01 + rise * .5)) {
+            double rise = end.y() - start.y;
+            if (rise <= 1e-6 || Math.hypot(end.x() - start.x, end.z() - start.z) > .01 + rise * .5) {
                 reset();
                 return null;
             }
