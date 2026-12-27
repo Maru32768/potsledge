@@ -93,19 +93,20 @@ public final class PotDrive {
                         CollisionWorld world,
                         PhysicsParams params,
                         Events events) {
+        // Repeated subtraction loses a whole substep at some exact tick boundaries.
         accumulator += dt;
-        int steps = (int) (accumulator / STEP_DT);
+        int steps = (int) (accumulator / STEP_DT + 1e-12);
+        accumulator = Math.max(0, accumulator - steps * STEP_DT);
         double stepMu = 0, stepMv = 0;
-        if (steps > 0) {
+        if (!active || steps > 0) {
             if (active) {
                 stepMu = pendingMouseU / steps;
                 stepMv = pendingMouseV / steps;
             }
-            pendingMouseU = pendingMouseV = 0;
+            clearMouse();
         }
         double turn = active ? smoothTurnDegPerSec : 0;
         for (int i = 0; i < steps; i++) {
-            accumulator -= STEP_DT;
             if (turn != 0) {
                 // A turn takes away the part of the speed and of the lean that points across the new plane,
                 // so it is made a substep at a time: slices as long as the frame would take a different

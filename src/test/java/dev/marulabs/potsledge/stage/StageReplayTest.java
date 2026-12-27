@@ -5,6 +5,8 @@ import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PotDrive;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,8 +24,9 @@ class StageReplayTest {
                    "Recorded climb missed a turn or the summit");
     }
 
-    @Test
-    void replaysRecordedRouteThroughPotDriveAndServerValidation() throws IOException {
+    @ParameterizedTest
+    @ValueSource(ints = {1, 4})
+    void replaysRecordedRouteThroughPotDriveAndServerValidation(int framesPerTick) throws IOException {
         var stage = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
         var terrain = StageTerrain.of(stage);
         var moves = StageClimber.loadRoute(Path.of("demo/climb.txt"));
@@ -46,7 +49,8 @@ class StageReplayTest {
                 syncTicks[0]++;
             }
         };
-        double frameDt = 0.05 / 4.0;
+        int expectedTicks = 0;
+        double frameDt = 0.05 / framesPerTick;
         for (int i = 0; i < moves.size(); i++) {
             var move = moves.get(i);
             if (move instanceof StageClimber.Turn turn) {
@@ -54,23 +58,26 @@ class StageReplayTest {
                 while (Math.abs(Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360)) > .5) {
                     assertTrue(++snaps <= 4, "Non-cardinal turn yaw: " + turn.yaw());
                     double delta = Math.IEEEremainder(turn.yaw() - drive.state().plane.yawDeg(), 360);
+                    expectedTicks++;
                     drive.snapCardinal(delta > 0 ? 1 : -1, terrain);
                     // Wait one full tick after each snap so PacketValidation checks each 90° turn separately.
-                    for (int f = 0; f < 4; f++) {
+                    for (int f = 0; f < framesPerTick; f++) {
                         drive.advance(frameDt, true, 0, terrain, PhysicsParams.DEFAULT, events);
                     }
                 }
             } else if (move instanceof StageClimber.Stroke stroke) {
                 int totalTicks = stroke.moving() + stroke.hold();
+                expectedTicks += totalTicks;
                 for (int t = 0; t < totalTicks; t++) {
                     double du = t < stroke.moving() ? (double) stroke.u() / stroke.moving() : 0;
                     double dv = t < stroke.moving() ? (double) stroke.v() / stroke.moving() : 0;
-                    for (int f = 0; f < 4; f++) {
-                        drive.addMouse(du / 4.0, dv / 4.0);
+                    for (int f = 0; f < framesPerTick; f++) {
+                        drive.addMouse(du / framesPerTick, dv / framesPerTick);
                         drive.advance(frameDt, true, 0, terrain, PhysicsParams.DEFAULT, events);
                     }
                 }
             }
+            assertEquals(expectedTicks, syncTicks[0], "move=" + i);
         }
         assertTrue(syncTicks[0] > 100, "Expected substantial sync ticks, got " + syncTicks[0]);
         var s = drive.state();

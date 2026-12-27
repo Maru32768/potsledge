@@ -88,7 +88,7 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
             drive.addMouse(du, dv);
             drive.advance(.05, true, 0, adapter, PhysicsParams.DEFAULT, events);
         }
-        helper.assertTrue(syncCount[0] >= 40, "Expected at least 40 synced ticks, got " + syncCount[0]);
+        helper.assertValueEqual(syncCount[0], 41, "Every whole tick should send one state");
         helper.assertTrue(pot.position()
                              .distanceTo(lastSynced[0]) < 1e-4,
                           "Pot position drifted from last synced PotDrive state");

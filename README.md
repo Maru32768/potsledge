@@ -40,7 +40,7 @@ Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting
 
 You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
 
-While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control.
+While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use. The pot and hammer move in fixed time steps even when the frame rate changes.
 
 ## Terrain friction and surfaces
 

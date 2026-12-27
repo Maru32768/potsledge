@@ -19,6 +19,7 @@ class PotDriveTest {
     private static final PhysicsParams P = AcceptanceTest.MEASURED;
     private static final int[] FRAME_RATES = {30, 60, 144, 240, 500, 1000};
     private static final List<Box> FLOOR = List.of(new Box(-100, -1, 100, 0, P.stoneFriction(), P.gripSpeed(), 1));
+    private static final CollisionWorld NO_SUBSTEP = s -> fail("Requested terrain before the next substep");
     private static final PotDrive.Events QUIET = new PotDrive.Events() {
     };
 
@@ -70,7 +71,7 @@ class PotDriveTest {
         var drive = new PotDrive(state);
         for (int frame = 0; frame < 3; frame++) {
             drive.addMouse(10, -5);
-            drive.advance(.001, true, 0, s -> FLOOR, P, QUIET);
+            drive.advance(.001, true, 0, NO_SUBSTEP, P, QUIET);
             assertEquals(0, state.mouseU, "a frame shorter than a substep ran one");
         }
         drive.addMouse(10, -5);
@@ -79,6 +80,52 @@ class PotDriveTest {
         assertEquals(twin.mouseU, state.mouseU);
         assertEquals(twin.mouseV, state.mouseV);
         assertEquals(twin.targetV, state.targetV);
+    }
+
+    @Test
+    void evenAnInactiveFrameShorterThanASubstepDropsPendingCounts() {
+        var state = new PotPhysicsState(0, 10, 0, 0);
+        var expected = state.copy();
+        var drive = new PotDrive(state);
+        drive.addMouse(100, 50);
+        drive.advance(.25 * STEP_DT, true, 0, NO_SUBSTEP, P, QUIET);
+        drive.addMouse(400, -200);
+        drive.advance(.25 * STEP_DT, false, 0, NO_SUBSTEP, P, QUIET);
+        drive.addMouse(-2, 3);
+        drive.advance(.5 * STEP_DT, true, 0, s -> List.of(), P, QUIET);
+        HammerPhysics.substep(expected, List.of(), -2, 3, P);
+        assertEquals(expected.mouseU, state.mouseU);
+        assertEquals(expected.mouseV, state.mouseV);
+        assertEquals(expected.targetU, state.targetU);
+        assertEquals(expected.targetV, state.targetV);
+    }
+
+    @Test
+    void wholeTicksProduceTheSameSyncsAtEveryFrameSubdivision() {
+        var reference = syncedFrames(STEPS);
+        assertEquals(100, reference.size());
+        for (int frames : new int[]{1, 2, 3, 4, 6, 8, 12, 32}) {
+            var actual = syncedFrames(frames);
+            assertEquals(100, actual.size(), frames + " frames per tick");
+            assertEquals(reference, actual, frames + " frames per tick");
+        }
+    }
+
+    private static List<State> syncedFrames(int framesPerTick) {
+        var state = new PotPhysicsState(0, 200, 0, 0);
+        state.vu = 4;
+        var drive = new PotDrive(state);
+        var synced = new ArrayList<State>();
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSyncTick(State pose) {
+                synced.add(pose);
+            }
+        };
+        for (int frame = 0; frame < 100 * framesPerTick; frame++) {
+            drive.advance(.05 / framesPerTick, true, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
+        }
+        return synced;
     }
 
     @Test
@@ -136,7 +183,7 @@ class PotDriveTest {
                 drive.advance(1.0 / fps, true, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
             }
             // The frames add up to half a second only as closely as their lengths round.
-            assertEquals(160, steps[0], 1, fps + " FPS");
+            assertEquals(160, steps[0], fps + " FPS");
             drive.advance(2 * STEP_DT, true, MAX_SMOOTH_TURN_DEG_PER_SEC, s -> List.of(), P, events);
             assertEquals(fixed.plane, after160[0].plane, fps + " FPS");
             assertEquals(fixed.vu, after160[0].vu, fps + " FPS");
@@ -260,7 +307,8 @@ class PotDriveTest {
         };
         double rateU = 0, rateV = 0;
         int turn = 0, snapped = -STEPS;
-        while (ticks[0] < 60) {
+        double elapsed = 0;
+        while (elapsed < 3) {
             double dt = random.nextInt(4) == 0 ? random.nextDouble(.0005, .1)
                     : 1.0 / FRAME_RATES[random.nextInt(FRAME_RATES.length)];
             if (random.nextInt(8) == 0) {
@@ -281,6 +329,10 @@ class PotDriveTest {
             }
             drive.addMouse(rateU * dt, rateV * dt);
             drive.advance(dt, true, turn * MAX_SMOOTH_TURN_DEG_PER_SEC, s -> boxes, P, events);
+            elapsed += dt;
         }
+        assertTrue(ticks[0] >= 60, "seed=" + seed);
+        assertEquals(step[0] / STEPS, ticks[0]);
+        assertEquals(elapsed, step[0] * STEP_DT, STEP_DT);
     }
 }

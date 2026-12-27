@@ -10,10 +10,10 @@ Target behaviors and measurements in this document are verified against `Accepta
 
 ### `HammerPhysics`
 
-- `STEPS = 16` and `STEP_DT = 0.05 / STEPS` (`1/320` s) are fixed. The client runs `substep` across elapsed wall time every render frame, and synchronizes with the server every `16` substeps (`50` ms).
+- `STEPS = 16` and `STEP_DT = 0.05 / STEPS` (`1/320` s) are fixed. The client runs `substep` across elapsed wall time every render frame, and synchronizes with the server every `16` substeps (`50` ms). A whole tick produces exactly one sync whether it arrives as one frame or several.
 - `MAX_POT_SPEED` (`120` blocks/s) caps the pot's speed. Server validation (`PacketValidation`) enforces this bound, so the solver keeps pot speed at or below `MAX_POT_SPEED`.
 - `substep(state, terrain, mouseCountsU, mouseCountsV, params)` advances the simulation by one substep.
-  - `mouseCountsU` and `mouseCountsV` are raw mouse counts assigned to this substep (positive right and screen-up; fractional values are allowed). The client divides each frame's accumulated mouse counts evenly across the substeps executed in that frame.
+  - `mouseCountsU` and `mouseCountsV` are raw mouse counts assigned to this substep (positive right and screen-up; fractional values are allowed). The client divides each frame's accumulated mouse counts evenly across the substeps executed in that frame. Counts wait through frames shorter than a substep. An inactive frame discards all pending counts even if no substep runs.
   - Mouse sensitivity multiplies the raw counts by `params.mouseSensitivity()`. Doubling sensitivity produces the exact same result as doubling raw counts.
   - The returned `Impact` reports contact speeds for that substep, driving sound effects, water splashes, and hammer-triggered block interactions:
     - `speed` is the normal closing speed at which the hammer head struck terrain, and `scrape` is the peak tangential sliding speed of the head along terrain.
