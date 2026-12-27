@@ -10,6 +10,11 @@ on:
         description: 'Existing version tag to publish (e.g. v1.0.0)'
         required: true
         type: string
+      force_curseforge:
+        description: 'Upload to CurseForge even if a previous run already succeeded'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -19,19 +24,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  github-release:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
+      commit: ${{ steps.meta.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
-          fetch-depth: 0
-      - name: Verify tag matches gradle.properties
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - name: Verify tag matches remote and gradle.properties
         id: meta
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -48,10 +54,14 @@ jobs:
             echo "::error::Invalid release tag '$TAG' (expected v<semver>)."
             exit 1
           fi
-          TAG_COMMIT="$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)"
           HEAD_COMMIT="$(git rev-parse HEAD)"
-          if [[ -z "$TAG_COMMIT" || "$TAG_COMMIT" != "$HEAD_COMMIT" ]]; then
-            echo "::error::Checked-out commit ($HEAD_COMMIT) does not match tag '$TAG' ($TAG_COMMIT)."
+          REMOTE_LINES="$(git ls-remote --tags origin "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"
+          REMOTE_COMMIT="$(awk '$2 ~ /\^\{\}$/ { print $1 }' <<< "$REMOTE_LINES")"
+          if [[ -z "$REMOTE_COMMIT" ]]; then
+            REMOTE_COMMIT="$(awk '$2 !~ /\^\{\}$/ { print $1 }' <<< "$REMOTE_LINES")"
+          fi
+          if [[ -z "$REMOTE_COMMIT" || "$REMOTE_COMMIT" != "$HEAD_COMMIT" ]]; then
+            echo "::error::Checked-out commit ($HEAD_COMMIT) does not match remote tag '$TAG' ($REMOTE_COMMIT)."
             exit 1
           fi
           VERSION="$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2- | tr -d '\r' || true)"
@@ -65,6 +75,7 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "commit=${HEAD_COMMIT}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -84,44 +95,75 @@ jobs:
           name: potsledge-${{ steps.meta.outputs.version }}
           path: build/libs/potsledge-${{ steps.meta.outputs.version }}.jar
           if-no-files-found: error
-      - name: Create or update GitHub Release
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: potsledge-${{ needs.build.outputs.version }}
+          path: dist
+      - name: Create GitHub Release or attach missing JAR
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           set -euo pipefail
-          JAR="build/libs/potsledge-${VERSION}.jar"
+          ASSET_NAME="potsledge-${VERSION}.jar"
+          JAR="dist/${ASSET_NAME}"
           if [[ ! -f "$JAR" ]]; then
             echo "::error::Expected JAR not found at $JAR"
             exit 1
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$JAR" --clobber
-          else
-            IS_PRERELEASE=false
-            if [[ "$VERSION" == *-* ]]; then
-              IS_PRERELEASE=true
-            fi
-            if [[ "$IS_PRERELEASE" == "true" ]]; then
-              gh release create "$TAG" "$JAR" --verify-tag --title "Pot & Sledge ${VERSION}" --generate-notes --prerelease
+          REMOTE_LINES="$(git ls-remote "https://github.com/${REPO}.git" "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"
+          REMOTE_COMMIT="$(awk '$2 ~ /\^\{\}$/ { print $1 }' <<< "$REMOTE_LINES")"
+          if [[ -z "$REMOTE_COMMIT" ]]; then
+            REMOTE_COMMIT="$(awk '$2 !~ /\^\{\}$/ { print $1 }' <<< "$REMOTE_LINES")"
+          fi
+          if [[ "$REMOTE_COMMIT" != "$COMMIT" ]]; then
+            echo "::error::Remote tag '$TAG' moved from verified commit $COMMIT to $REMOTE_COMMIT."
+            exit 1
+          fi
+          if RELEASE_JSON="$(gh release view "$TAG" --repo "$REPO" --json assets 2>/dev/null)"; then
+            EXISTING="$(jq -r --arg name "$ASSET_NAME" '[.assets[] | select(.name == $name)] | length' <<< "$RELEASE_JSON")"
+            if [[ "$EXISTING" -gt 0 ]]; then
+              echo "Asset ${ASSET_NAME} is already attached to release ${TAG}; skipping upload."
             else
-              gh release create "$TAG" "$JAR" --verify-tag --title "Pot & Sledge ${VERSION}" --generate-notes
+              gh release upload "$TAG" "$JAR" --repo "$REPO"
             fi
+          else
+            ARGS=("$TAG" "$JAR" --repo "$REPO" --verify-tag --title "Pot & Sledge ${VERSION}" --generate-notes)
+            if [[ "$VERSION" == *-* ]]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "${ARGS[@]}"
           fi
 
   curseforge:
-    needs: github-release
+    needs: [build, github-release]
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ needs.github-release.outputs.tag }}
-      - name: Check CurseForge credentials
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+      - name: Check CurseForge credentials and prior upload status
         id: creds
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+          TAG: ${{ needs.build.outputs.tag }}
+          FORCE_CF: ${{ inputs.force_curseforge }}
           CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           CF_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
         run: |
@@ -134,14 +176,22 @@ jobs:
               echo "Configure secret \`CURSEFORGE_TOKEN\` and variable \`CURSEFORGE_PROJECT_ID\` (or \`curseforge_project_id\` in \`gradle.properties\`) to enable automated CurseForge releases."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "project_id=${EFFECTIVE_ID}" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          if [[ "$FORCE_CF" != "true" ]]; then
+            PRIOR_SUCCESS="$(gh api "repos/${REPO}/commits/${COMMIT}/check-runs?check_name=curseforge&status=completed&per_page=100" --jq '[.check_runs[] | select(.name == "curseforge" and .status == "completed" and .conclusion == "success")] | length')"
+            if [[ "$PRIOR_SUCCESS" -gt 0 ]]; then
+              echo "CurseForge job already succeeded for ${TAG} (${COMMIT}); skipping duplicate upload."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          echo "project_id=${EFFECTIVE_ID}" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.creds.outputs.enabled == 'true'
         with:
-          name: potsledge-${{ needs.github-release.outputs.version }}
+          name: potsledge-${{ needs.build.outputs.version }}
           path: dist
       - uses: actions/setup-java@v5
         if: steps.creds.outputs.enabled == 'true'
@@ -159,10 +209,11 @@ jobs:
         if: steps.creds.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           CURSEFORGE_PROJECT_ID: ${{ steps.creds.outputs.project_id }}
-          TAG: ${{ needs.github-release.outputs.tag }}
-          VERSION: ${{ needs.github-release.outputs.version }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
           JAR="dist/potsledge-${VERSION}.jar"
@@ -170,7 +221,7 @@ jobs:
             echo "::error::Downloaded artifact not found at $JAR"
             exit 1
           fi
-          NOTES="$(gh release view "$TAG" --json body --jq '.body')"
+          NOTES="$(gh release view "$TAG" --repo "$REPO" --json body --jq '.body')"
           if [[ -z "${NOTES// }" ]]; then
             NOTES="Release ${VERSION}"
           fi

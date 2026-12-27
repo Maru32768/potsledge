@@ -31,8 +31,9 @@ The distributable mod JAR is written to `build/libs/potsledge-1.0.0.jar`.
 
 Pushing a version tag matching `version` in `gradle.properties` (for example `v1.0.0` when `version=1.0.0`) triggers [`.github/workflows/release.yml`](../.github/workflows/release.yml):
 
-1. `github-release` verifies that the tag matches `gradle.properties`, runs `build`, `:buildSrc:test`, and `verifyProductionServer`, and creates the GitHub Release with `potsledge-<version>.jar` and generated release notes.
-2. `curseforge` downloads the verified JAR artifact from `github-release` and publishes it to CurseForge (`CURSEFORGE_PROJECT_ID` variable or `curseforge_project_id`, authenticated via the `CURSEFORGE_TOKEN` secret). The workflow can also be re-run for an existing `v*` tag via `workflow_dispatch`.
+1. `build` checks out the exact tag commit with read-only permissions, verifies that the remote tag matches `version` in `gradle.properties`, runs `build`, `:buildSrc:test`, and `verifyProductionServer`, and uploads `potsledge-<version>.jar` as a workflow artifact.
+2. `github-release` creates the GitHub Release (or attaches `potsledge-<version>.jar` if missing without overwriting an existing release asset) with generated release notes.
+3. `curseforge` checks out the verified commit, downloads the artifact from `build`, and publishes it to CurseForge (`CURSEFORGE_PROJECT_ID` variable or `curseforge_project_id`, authenticated via the `CURSEFORGE_TOKEN` secret), skipping duplicate uploads if `curseforge` already succeeded for that commit unless `force_curseforge` is enabled via `workflow_dispatch`. If only `curseforge` fails (for example while an initial CurseForge project awaits moderation), use **Re-run failed jobs** or `workflow_dispatch` with the existing `v*` tag.
 
 ## Formatting, static analysis, and tests
 

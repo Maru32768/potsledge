@@ -160,6 +160,7 @@ test {
     systemProperty 'junit.jupiter.testmethod.order.default', 'org.junit.jupiter.api.MethodOrderer$Random'
     systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$Random'
     inputs.dir('docs')
+    inputs.dir('.github/workflows')
     inputs.files('README.md',
             'README.ja.md',
             'AGENTS.md',
@@ -183,7 +184,7 @@ tasks.register('knotTest', Test) {
 }
 
 tasks.named('check') {
-    dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('compileClientSmokeJava')
+    dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('clientSmokeClasses')
 }
 jar { from('LICENSE') }
 
@@ -199,7 +200,7 @@ publishMods {
     displayName = "Pot & Sledge ${project.version}"
     changelog = providers.environmentVariable('RELEASE_CHANGELOG').orElse("Release ${project.version}")
     modLoaders.add('fabric')
-    dryRun = providers.gradleProperty('dryRun').isPresent()
+    dryRun = providers.gradleProperty('dryRun').map { !it.equalsIgnoreCase('false') }.orElse(false)
 
     curseforge {
         projectId = providers.environmentVariable('CURSEFORGE_PROJECT_ID')
