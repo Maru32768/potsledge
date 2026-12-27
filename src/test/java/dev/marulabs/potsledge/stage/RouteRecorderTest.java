@@ -71,7 +71,8 @@ class RouteRecorderTest {
         }
     }
 
-    // Both kinds of turn and a nudge of the hammer, without leaving the pad.
+    // Both kinds of turn and a nudge of the hammer, without leaving the pad. It ends between two video frames,
+    // as most climbs do.
     static Path record(Stage stage, Path file) throws IOException {
         var player = new Player(stage);
         player.idle(.5);
@@ -80,7 +81,7 @@ class RouteRecorderTest {
         player.drive.advance(.017, true, 0, player.terrain, PhysicsParams.DEFAULT, QUIET);
         player.drive.advance(.033, true, 120, player.terrain, PhysicsParams.DEFAULT, QUIET);
         assertFalse(player.recorder.save(file), "saved before the pot had rested");
-        player.idle(1.5);
+        player.idle(1.51);
         assertTrue(player.recorder.save(file));
         return file;
     }

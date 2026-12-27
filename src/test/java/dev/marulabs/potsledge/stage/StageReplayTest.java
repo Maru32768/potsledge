@@ -30,13 +30,20 @@ class StageReplayTest {
     }
 
     @Test
-    void recordedRouteSettlesWithinTheSolverBudget() throws IOException {
-        var stage = Stage.parse(Files.readAllLines(Path.of("demo/stage.txt")));
+    void recordedRouteSettlesWithinTheSolverBudget(@TempDir Path dir) throws IOException {
+        settlesWithinTheSolverBudget(Stage.parse(Files.readAllLines(Path.of("demo/stage.txt"))),
+                                     Path.of("demo/climb.txt"));
+        settlesWithinTheSolverBudget(RouteRecorderTest.PAD,
+                                     RouteRecorderTest.record(RouteRecorderTest.PAD, dir.resolve("climb.txt")));
+    }
+
+    private static void settlesWithinTheSolverBudget(Stage stage, Path route) throws IOException {
         var terrain = StageTerrain.of(stage);
-        var moves = StageClimber.loadRoute(Path.of("demo/climb.txt"));
+        var moves = StageClimber.loadRoute(route);
         assertNotNull(moves, "Recorded climb contains malformed lines");
         var s = terrain.start();
-        int spare = Integer.MAX_VALUE;
+        int spare = Integer.MAX_VALUE, played = 0;
+        State sampled = null;
         for (var move : moves) {
             var parts = mouse(move);
             if (parts.isEmpty()) {
@@ -50,13 +57,16 @@ class StageReplayTest {
                                                           part.u() / part.shares(),
                                                           part.v() / part.shares(),
                                                           PhysicsParams.DEFAULT));
+                    if (++played % (HammerPhysics.STEPS / 2) == 0) {
+                        sampled = new PotDrive(s).pose();
+                    }
                 }
             }
         }
-        // The loop above repeats Mouse.play, so it has to end where the recording does.
-        assertEquals(DemoReplay.frames(stage, terrain, Path.of("demo/climb.txt"))
+        // The loop above repeats Mouse.play, so it has to pass through the last frame of the recording.
+        assertEquals(DemoReplay.frames(stage, terrain, route)
                                .getLast(),
-                     new PotDrive(s).pose());
+                     sampled);
         assertTrue(spare >= 2, "A substep of the recorded climb left only " + spare + " solves");
     }
 
@@ -190,11 +200,14 @@ class StageReplayTest {
         var s = drive.state();
         assertTrue(Double.isFinite(s.x()) && Double.isFinite(s.v) && Double.isFinite(s.z()));
         int goalZ = Stage.LANE / 2;
-        assertTrue(StageClimber.forStage(stage, terrain, 1, 0)
-                               .forPlayer()
-                               .atGoal(s)
-                && Math.abs(s.v - Stage.GROUND - stage.goal()
-                                                      .y()) < .05,
+        boolean atSummit = StageClimber.recorded(moves) ? StageClimber.forStage(stage, terrain, 1, 0)
+                                                                      .forPlayer()
+                                                                      .atGoal(s)
+                : Math.floor(s.x()) == stage.goal()
+                                            .x()
+                        && Math.floor(s.z()) == goalZ;
+        assertTrue(atSummit && Math.abs(s.v - Stage.GROUND - stage.goal()
+                                                                  .y()) < .05,
                    "PotDrive replay missed summit: got (" + s.x() + "," + (s.v - Stage.GROUND) + "," + s.z()
                            + ") expected (" + stage.goal()
                                                    .x()

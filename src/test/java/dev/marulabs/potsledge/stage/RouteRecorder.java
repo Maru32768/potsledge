@@ -21,7 +21,6 @@ public final class RouteRecorder implements PotDrive.Recorder {
     // Null while the pot is somewhere the replay would not be.
     private @Nullable PotPhysicsState twin;
     private int substeps, rested;
-    private long bytes;
 
     public RouteRecorder(Stage stage) {
         terrain = StageTerrain.of(stage);
@@ -46,7 +45,6 @@ public final class RouteRecorder implements PotDrive.Recorder {
     public void onReset(PotPhysicsState state) {
         moves.clear();
         substeps = rested = 0;
-        bytes = 0;
         twin = terrain.start();
         compare(state);
     }
@@ -79,17 +77,13 @@ public final class RouteRecorder implements PotDrive.Recorder {
             return;
         }
         moves.add(move);
-        // A few digits more than the line has now, for the substeps it may still gain.
-        bytes += StageClimber.line(move)
-                             .length()
-                + 8;
     }
 
     private void compare(PotPhysicsState state) {
         boolean same = twin.x() == state.x() && twin.v == state.v && twin.z() == state.z() && twin.vu == state.vu
                 && twin.vv == state.vv && twin.angle == state.angle && twin.length == state.length
                 && twin.plane.yawDeg() == state.plane.yawDeg();
-        if (!same || substeps > StageClimber.MAX_ROUTE_SUBSTEPS || bytes > StageClimber.MAX_ROUTE_BYTES) {
+        if (!same || substeps > StageClimber.MAX_ROUTE_SUBSTEPS) {
             twin = null;
         }
     }

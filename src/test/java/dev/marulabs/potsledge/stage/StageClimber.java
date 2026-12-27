@@ -32,7 +32,8 @@ public final class StageClimber {
     // Capture retains two poses per tick. A short line can request hours of frames before reaching the goal.
     private static final int MAX_ROUTE_TICKS = 60 * 60 * 20;
     static final int MAX_ROUTE_SUBSTEPS = MAX_ROUTE_TICKS * HammerPhysics.STEPS;
-    static final int MAX_ROUTE_BYTES = 4 * 1024 * 1024;
+    // An hour of a player's mouse, a line for each substep, takes about 20 MiB.
+    private static final int MAX_ROUTE_BYTES = 32 * 1024 * 1024;
     // A player turns anywhere on a pad and so comes up beside the goal's column, this far from it at most while
     // on the summit's gold.
     private static final int SUMMIT_REACH = 3;
@@ -185,7 +186,7 @@ public final class StageClimber {
     private final long seed;
     // Where the leg being searched ends: {x, y, z}.
     private int[] goal;
-    private int reach;
+    private final int reach;
 
     // start makes the pot's first state in the numbers its terrain is given in: the game measures u from where
     // the pot starts and v as the world's height, and a route found in other numbers drifts away from the game's
@@ -193,6 +194,17 @@ public final class StageClimber {
     // turns, and one more to goal. A column is {x, y, z} by the state's x() and z() and a height above ground,
     // which is the v of the course's lowest floor.
     StageClimber(Supplier<PotPhysicsState> start, List<Stage.Turn> turns, int[] goal, int ground, long seed) {
+        this(start, turns, goal, ground, seed, 0);
+    }
+
+    private StageClimber(Supplier<PotPhysicsState> start,
+                         List<Stage.Turn> turns,
+                         int[] goal,
+                         int ground,
+                         long seed,
+                         int reach) {
+        this.goal = goal;
+        this.reach = reach;
         this.start = start;
         this.turns = new ArrayList<>(turns);
         // The last leg's end is no turn: its yaw is never read.
@@ -206,12 +218,15 @@ public final class StageClimber {
                 && abs(s.v - ground - goal[1]) < .001 && s.load > 0 && hypot(s.vu, s.vv) < .05;
     }
 
-    // Has the goal checks look for a player on the summit from here on.
+    // The same course, with goal checks that look for a player on its summit.
     StageClimber forPlayer() {
         var end = turns.getLast();
-        goal = new int[]{end.x(), end.y(), end.z()};
-        reach = SUMMIT_REACH;
-        return this;
+        return new StageClimber(start,
+                                turns.subList(0, turns.size() - 1),
+                                new int[]{end.x(), end.y(), end.z()},
+                                ground,
+                                seed,
+                                SUMMIT_REACH);
     }
 
     boolean staysAtGoal(PotPhysicsState s, CollisionWorld terrain) {
@@ -502,7 +517,7 @@ public final class StageClimber {
         return value == (int) value ? Integer.toString((int) value) : Double.toString(value);
     }
 
-    private static boolean recorded(List<Move> route) {
+    static boolean recorded(List<Move> route) {
         return route.stream()
                     .anyMatch(move -> move instanceof Mouse || move instanceof Yaw);
     }
@@ -578,7 +593,6 @@ public final class StageClimber {
             }
             return forPlayer().staysAtGoal(s, terrain);
         }
-        reach = 0;
         var ends = turns.iterator();
         var end = ends.next();
         for (var move : moves) {
