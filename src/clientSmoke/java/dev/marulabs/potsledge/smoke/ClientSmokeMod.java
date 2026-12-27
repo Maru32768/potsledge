@@ -1,9 +1,9 @@
 package dev.marulabs.potsledge.smoke;
 
+import dev.marulabs.potsledge.PotDecoration;
+import dev.marulabs.potsledge.PotDecorationRecipe;
 import dev.marulabs.potsledge.PotDismountC2SPayload;
 import dev.marulabs.potsledge.PotEntity;
-import dev.marulabs.potsledge.PotFinish;
-import dev.marulabs.potsledge.PotFinishRecipe;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.client.BlockSurfaceScreen;
 import dev.marulabs.potsledge.client.ClientPotController;
@@ -115,13 +115,13 @@ public final class ClientSmokeMod implements ClientModInitializer {
             tick++;
             if (tick == 5) {
                 var recipes = mc.level.getRecipeManager();
-                require(recipes.byKey(PotSledge.id("pot_finish"))
+                require(recipes.byKey(PotSledge.id("pot_decoration"))
                                .orElseThrow()
-                               .value() instanceof PotFinishRecipe,
-                        "client pot_finish must be PotFinishRecipe");
+                               .value() instanceof PotDecorationRecipe,
+                        "client pot_decoration must be PotDecorationRecipe");
                 require(!(recipes.byKey(ResourceLocation.withDefaultNamespace("armor_dye"))
                                  .orElseThrow()
-                                 .value() instanceof PotFinishRecipe),
+                                 .value() instanceof PotDecorationRecipe),
                         "client armor_dye must stay vanilla");
                 var server = mc.getSingleplayerServer();
                 server.execute(() -> {
@@ -138,11 +138,11 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 require(mc.player.getVehicle() instanceof PotEntity pot && pot.getId() == potId,
                         "client player must be riding placed pot");
                 var pot = (PotEntity) mc.player.getVehicle();
-                require(pot.finish()
-                           .material() == PotFinish.Material.GOLD
-                        && pot.finish()
-                              .coats() == 5,
-                        "client pot finish mismatch: " + pot.finish());
+                require(pot.decoration()
+                           .material() == PotDecoration.Material.GOLD
+                        && pot.decoration()
+                              .level() == 5,
+                        "client pot decoration mismatch: " + pot.decoration());
                 initialClientAngle = pot.angle();
                 initialClientTargetU = pot.snapshot()
                                           .targetU();

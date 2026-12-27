@@ -20,15 +20,15 @@ public final class PotItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        var finish = PotFinish.of(stack);
-        if (finish.coats() == 0) {
-            lines.add(Component.translatable("item.potsledge.pot.finish_hint")
+        var decoration = PotDecoration.of(stack);
+        if (decoration.level() == 0) {
+            lines.add(Component.translatable("item.potsledge.pot.decoration_hint")
                                .withStyle(ChatFormatting.GRAY));
         } else {
-            lines.add(Component.translatable("item.potsledge.pot.finish",
-                                             finish.material().item.getDescription(),
-                                             finish.coats(),
-                                             PotFinish.MAX_COATS)
+            lines.add(Component.translatable("item.potsledge.pot.decoration",
+                                             decoration.material().item.getDescription(),
+                                             decoration.level(),
+                                             PotDecoration.MAX_LEVEL)
                                .withStyle(ChatFormatting.GRAY));
         }
     }
@@ -48,7 +48,7 @@ public final class PotItem extends Item {
             return InteractionResult.FAIL;
         }
         if (!level.isClientSide) {
-            pot.setFinish(PotFinish.of(context.getItemInHand()));
+            pot.setDecoration(PotDecoration.of(context.getItemInHand()));
             if (!level.addFreshEntity(pot)) {
                 return InteractionResult.FAIL;
             }

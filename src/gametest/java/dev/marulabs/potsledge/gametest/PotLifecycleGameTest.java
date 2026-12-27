@@ -1,8 +1,8 @@
 package dev.marulabs.potsledge.gametest;
 
+import dev.marulabs.potsledge.PotDecoration;
+import dev.marulabs.potsledge.PotDecorationRecipe;
 import dev.marulabs.potsledge.PotEntity;
-import dev.marulabs.potsledge.PotFinish;
-import dev.marulabs.potsledge.PotFinishRecipe;
 import dev.marulabs.potsledge.PotSledge;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -39,26 +39,27 @@ public final class PotLifecycleGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
-    public void recipesLoadAndPotFinishMixinReplacesOnlyPotFinish(GameTestHelper helper) {
+    public void recipesLoadAndPotDecorationMixinReplacesOnlyPotDecoration(GameTestHelper helper) {
         var level = helper.getLevel();
         var manager = level.getRecipeManager();
-        var finishHolder = manager.byKey(PotSledge.id("pot_finish"))
-                                  .orElseThrow(() -> new AssertionError("Missing potsledge:pot_finish"));
-        helper.assertTrue(finishHolder.value() instanceof PotFinishRecipe, "pot_finish was not replaced by mixin");
+        var decorationHolder = manager.byKey(PotSledge.id("pot_decoration"))
+                                      .orElseThrow(() -> new AssertionError("Missing potsledge:pot_decoration"));
+        helper.assertTrue(decorationHolder.value() instanceof PotDecorationRecipe,
+                          "pot_decoration was not replaced by mixin");
 
         var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
         try {
-            RecipeHolder.STREAM_CODEC.encode(buf, finishHolder);
+            RecipeHolder.STREAM_CODEC.encode(buf, decorationHolder);
             var decoded = RecipeHolder.STREAM_CODEC.decode(buf);
-            helper.assertTrue(decoded.value() instanceof PotFinishRecipe,
-                              "RecipeHolder network round-trip lost PotFinishRecipe");
+            helper.assertTrue(decoded.value() instanceof PotDecorationRecipe,
+                              "RecipeHolder network round-trip lost PotDecorationRecipe");
         } finally {
             buf.release();
         }
 
         var vanillaDye = manager.byKey(ResourceLocation.withDefaultNamespace("armor_dye"))
                                 .orElseThrow(() -> new AssertionError("Missing minecraft:armor_dye"));
-        helper.assertFalse(vanillaDye.value() instanceof PotFinishRecipe, "minecraft:armor_dye must stay vanilla");
+        helper.assertFalse(vanillaDye.value() instanceof PotDecorationRecipe, "minecraft:armor_dye must stay vanilla");
 
         var craftPot = CraftingInput.of(3,
                                         1,
@@ -89,9 +90,9 @@ public final class PotLifecycleGameTest implements FabricGameTest {
             stack = recipe.value()
                           .assemble(input, level.registryAccess());
         }
-        var expectedFinish = PotFinish.of(stack);
-        helper.assertValueEqual(expectedFinish.material(), PotFinish.Material.GOLD, "crafted material");
-        helper.assertValueEqual(expectedFinish.coats(), 3, "crafted coats");
+        var expectedDecoration = PotDecoration.of(stack);
+        helper.assertValueEqual(expectedDecoration.material(), PotDecoration.Material.GOLD, "crafted material");
+        helper.assertValueEqual(expectedDecoration.level(), 3, "crafted level");
 
         var player = TestPlayers.spawn(helper, GameType.SURVIVAL);
         player.setYRot(90f);
@@ -112,7 +113,7 @@ public final class PotLifecycleGameTest implements FabricGameTest {
         var pots = level.getEntitiesOfClass(PotEntity.class, searchBox);
         helper.assertValueEqual(pots.size(), 1, "Expected one placed pot");
         var pot = pots.getFirst();
-        helper.assertValueEqual(pot.finish(), expectedFinish, "Placed pot finish");
+        helper.assertValueEqual(pot.decoration(), expectedDecoration, "Placed pot decoration");
         helper.assertValueEqual(Float.compare(pot.planeYaw(), 180f), 0, "West placement yaw should normalize to 180");
 
         // Side placement sanity check on open adjacent block.
@@ -163,16 +164,16 @@ public final class PotLifecycleGameTest implements FabricGameTest {
         helper.assertValueEqual(pot.getXRot(), 0f, "Dismount must clear lean pitch");
         helper.assertTrue(pot.generation() > genBeforeDismount, "Dismount must advance generation");
 
-        // NBT save/load preserves finish & yaw while clearing saved lean.
+        // NBT save/load preserves decoration & yaw while clearing saved lean.
         pot.setXRot(30f);
         var tag = pot.saveWithoutId(new CompoundTag());
         var reloaded = new PotEntity(PotSledge.POT, level);
         reloaded.load(tag);
-        helper.assertValueEqual(reloaded.finish(), expectedFinish, "Reloaded finish");
+        helper.assertValueEqual(reloaded.decoration(), expectedDecoration, "Reloaded decoration");
         helper.assertValueEqual(reloaded.planeYaw(), 180f, "Reloaded yaw");
         helper.assertValueEqual(reloaded.getXRot(), 0f, "Reloaded lean pitch");
 
-        // Double-hit breaks an empty pot and drops its finished item.
+        // Double-hit breaks an empty pot and drops its decorated item.
         helper.assertTrue(pot.hurt(level.damageSources()
                                         .generic(),
                                    2f),
@@ -185,10 +186,10 @@ public final class PotLifecycleGameTest implements FabricGameTest {
         helper.assertTrue(pot.isRemoved(), "Second hit must remove pot");
         var drops = level.getEntitiesOfClass(ItemEntity.class, searchBox);
         helper.assertValueEqual(drops.size(), 1, "Broken pot must drop item");
-        helper.assertValueEqual(PotFinish.of(drops.getFirst()
-                                                  .getItem()),
-                                expectedFinish,
-                                "Dropped pot must preserve finish");
+        helper.assertValueEqual(PotDecoration.of(drops.getFirst()
+                                                      .getItem()),
+                                expectedDecoration,
+                                "Dropped pot must preserve decoration");
         helper.succeed();
     }
 }

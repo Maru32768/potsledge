@@ -2,7 +2,7 @@ package dev.marulabs.potsledge.client;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.marulabs.potsledge.PotFinish;
+import dev.marulabs.potsledge.PotDecoration;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.Surface;
 import org.junit.jupiter.api.Test;
@@ -119,7 +119,7 @@ class DocsConsistencyTest {
     }
 
     @Test
-    void docsMatchPhysicsAndFinishDefaults() throws IOException {
+    void docsMatchPhysicsAndDecorationDefaults() throws IOException {
         checkReadmeDefaults("README.md", "en_us", "**", "**");
         checkReadmeDefaults("README.ja.md", "ja_jp", "｢", "｣");
         String spec = Files.readString(Path.of("docs/physics-spec.md"));
@@ -135,8 +135,8 @@ class DocsConsistencyTest {
         var lines = Files.readAllLines(Path.of(readme));
         String text = String.join("\n", lines);
         var translations = lang(language);
-        assertTrue(text.contains("`" + PotFinish.MAX_COATS + "`"),
-                   readme + " must document PotFinish.MAX_COATS (`" + PotFinish.MAX_COATS + "`)");
+        assertTrue(text.contains("`+" + PotDecoration.MAX_LEVEL + "`"),
+                   readme + " must document PotDecoration.MAX_LEVEL (`+" + PotDecoration.MAX_LEVEL + "`)");
         assertTrue(text.contains("`" + Surface.SLIPPERY_VANILLA_FRICTION + "`"),
                    readme + " must document Surface.SLIPPERY_VANILLA_FRICTION (`" + Surface.SLIPPERY_VANILLA_FRICTION
                            + "`)");

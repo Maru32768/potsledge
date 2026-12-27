@@ -20,7 +20,7 @@ Place both JDKs where Gradle toolchain discovery can detect them (or set `JAVA_H
 ./gradlew pitestPhysics              # Run PITest mutation coverage on dev.marulabs.potsledge.physics
 ./gradlew jmhPhysics -PjmhQuick=true # Run JMH benchmarks for physics substeps and terrain slicing
 ./gradlew runClient                  # Launch the development Minecraft client
-./gradlew demoMedia                  # Record the full demo, a short loop, and the pot finishes
+./gradlew demoMedia                  # Record the full demo, a short loop, and the pot decorations
 ./gradlew updateReadmeMedia          # Record and replace both README images
 ```
 
@@ -39,7 +39,7 @@ Error Prone runs on both mod and test compilation with `-Werror`. A custom BugCh
 - `knotTest`, which boots Fabric Loader Knot to audit that all 14 `@Mixin` classes apply cleanly
 - `runGameTest`, which verifies recipe replacement, entity lifecycle and NBT persistence, hammer strike gimmicks, thin-wall tunneling rejection, `PotDrive` integration, and legacy packet layout compatibility on a real server
 
-`verifyProductionServer` runs the GameTest suite against the remapped production JAR on the production server launcher. `runClientSmoke` creates a temporary flat world and verifies client prediction, the settings and block friction screens, pot finish rendering, and hold-to-dismount.
+`verifyProductionServer` runs the GameTest suite against the remapped production JAR on the production server launcher. `runClientSmoke` creates a temporary flat world and verifies client prediction, the settings and block friction screens, pot decoration rendering, and hold-to-dismount.
 
 ## Record the demo course
 
@@ -51,7 +51,7 @@ The task rebuilds `build/run/demoMedia/` on every run. Copy any recordings you w
 | --- | --- |
 | `climb.mp4` | The full climb, rendered at 40 fps without audio |
 | `climb.webp` | An eight-second loop starting three seconds before the first turn, or the final eight seconds on a course without turns |
-| `finishes.png` | All 23 pots, including the bare pot, shot from the same angle |
+| `decorations.png` | All 23 pots, including the undecorated pot, shot from the same angle |
 
 Run `./gradlew updateReadmeMedia` to record and replace the two images in `docs/media/` for both READMEs. Only the WebP and PNG belong in Git. Neither recording task runs during `check` or `build`.
 

@@ -97,7 +97,7 @@ class LangTest {
                                            "key.categories.potsledge",
                                            "key.potsledge.open_tuning",
                                            "message.potsledge.dismount",
-                                           "item.potsledge.pot.finish")));
+                                           "item.potsledge.pot.decoration")));
         for (String language : List.of("en_us", "ja_jp")) {
             var missing = new HashSet<>(keys);
             missing.removeAll(lang(language).keySet());

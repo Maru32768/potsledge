@@ -1,6 +1,6 @@
 package dev.marulabs.potsledge;
 
-import dev.marulabs.potsledge.PotFinish.Material;
+import dev.marulabs.potsledge.PotDecoration.Material;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -24,15 +24,15 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class PotFinishTest {
-    private static PotFinishRecipe recipe;
+class PotDecorationTest {
+    private static PotDecorationRecipe recipe;
 
     @BeforeAll
     static void startRegistries() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         // Vanilla bootstrap freezes the item registry before a mod item can be registered.
-        recipe = new PotFinishRecipe(CraftingBookCategory.MISC, Items.CAULDRON);
+        recipe = new PotDecorationRecipe(CraftingBookCategory.MISC, Items.CAULDRON);
     }
 
     private static ItemStack pot() {
@@ -65,7 +65,7 @@ class PotFinishTest {
     }
 
     @Test
-    void eachCoatSurvivesCraftingSavingAndSpawningForEveryMaterial() {
+    void eachLevelSurvivesCraftingSavingAndSpawningForEveryMaterial() {
         var tested = new ArrayList<Item>();
         for (var material : Material.values()) {
             if (material == Material.NONE) {
@@ -74,27 +74,27 @@ class PotFinishTest {
             var item = material.item;
             tested.add(item);
             var pot = pot();
-            for (int i = 1; i <= PotFinish.MAX_COATS; i++) {
+            for (int i = 1; i <= PotDecoration.MAX_LEVEL; i++) {
                 var result = craft(new ItemStack(item), ItemStack.EMPTY, ItemStack.EMPTY, pot);
-                var finish = PotFinish.of(result);
-                assertSame(item, finish.material().item);
-                assertEquals(material, finish.material());
-                assertEquals(i, finish.coats());
+                var decoration = PotDecoration.of(result);
+                assertSame(item, decoration.material().item);
+                assertEquals(material, decoration.material());
+                assertEquals(i, decoration.level());
                 assertEquals(i - 1,
-                             PotFinish.of(pot)
-                                      .coats());
-                assertTrue(finish.coverage() > PotFinish.of(pot)
-                                                        .coverage());
+                             PotDecoration.of(pot)
+                                          .level());
+                assertTrue(decoration.coverage() > PotDecoration.of(pot)
+                                                                .coverage());
                 var tag = new CompoundTag();
-                finish.write(tag);
-                assertEquals(finish, PotFinish.read(tag));
-                assertEquals(finish, PotFinish.unpack(finish.packed()));
-                pot = PotFinish.read(tag)
-                               .applyTo(pot());
+                decoration.write(tag);
+                assertEquals(decoration, PotDecoration.read(tag));
+                assertEquals(decoration, PotDecoration.unpack(decoration.packed()));
+                pot = PotDecoration.read(tag)
+                                   .applyTo(pot());
             }
             assertEquals(1,
-                         PotFinish.of(pot)
-                                  .coverage());
+                         PotDecoration.of(pot)
+                                      .coverage());
             rejected(pot, new ItemStack(item));
         }
         var expected = new HashSet<>(Set.of(Items.IRON_INGOT,
@@ -106,37 +106,37 @@ class PotFinishTest {
         for (var color : DyeColor.values()) {
             expected.add(DyeItem.byColor(color));
         }
-        assertEquals(expected, Set.copyOf(tested), "PotFinish.Material items diverged from expected recipe inputs");
+        assertEquals(expected, Set.copyOf(tested), "PotDecoration.Material items diverged from expected recipe inputs");
     }
 
     @Test
     void onePerOccupiedSlotAndNoWastedMaterialsAtTheCap() {
         var gold = new ItemStack(Items.GOLD_INGOT, 64);
         var pot = craft(gold, gold, gold, gold, pot(), gold, gold, gold, gold);
-        assertEquals(new PotFinish(Material.GOLD, 8), PotFinish.of(pot));
+        assertEquals(new PotDecoration(Material.GOLD, 8), PotDecoration.of(pot));
         assertEquals(64, gold.getCount());
-        pot = new PotFinish(Material.GOLD, 49).applyTo(pot);
+        pot = new PotDecoration(Material.GOLD, 49).applyTo(pot);
         rejected(pot, gold, gold);
         assertEquals(50,
-                     PotFinish.of(craft(pot, gold))
-                              .coats());
+                     PotDecoration.of(craft(pot, gold))
+                                  .level());
     }
 
     @Test
-    void refinishingStartsOverAndPreservesOtherComponents() {
-        var pot = new PotFinish(Material.AMETHYST, 50).applyTo(pot());
+    void redecoratingStartsOverAndPreservesOtherComponents() {
+        var pot = new PotDecoration(Material.AMETHYST, 50).applyTo(pot());
         pot.set(DataComponents.CUSTOM_NAME, Component.literal("Summit"));
         CustomData.update(DataComponents.CUSTOM_DATA, pot, tag -> tag.putInt("other", 17));
         var result = craft(pot, new ItemStack(Items.BLACK_DYE));
-        assertEquals(new PotFinish(Material.BLACK, 1), PotFinish.of(result));
+        assertEquals(new PotDecoration(Material.BLACK, 1), PotDecoration.of(result));
         assertEquals(pot.getHoverName(), result.getHoverName());
         assertEquals(17,
                      result.get(DataComponents.CUSTOM_DATA)
                            .copyTag()
                            .getInt("other"));
         assertEquals(50,
-                     PotFinish.of(pot)
-                              .coats());
+                     PotDecoration.of(pot)
+                                  .level());
     }
 
     @Test
@@ -152,27 +152,27 @@ class PotFinishTest {
     }
 
     @Test
-    void missingAndInvalidFinishesAreBare() {
-        assertEquals(PotFinish.BARE, PotFinish.of(pot()));
-        assertEquals(PotFinish.BARE, PotFinish.read(new CompoundTag()));
+    void missingAndInvalidDecorationsAreNone() {
+        assertEquals(PotDecoration.NONE, PotDecoration.of(pot()));
+        assertEquals(PotDecoration.NONE, PotDecoration.read(new CompoundTag()));
         for (int packed : new int[]{0, -1, 1, 19 << 8, 19 << 8 | 51, 23 << 8 | 1, Integer.MAX_VALUE}) {
-            assertEquals(PotFinish.BARE, PotFinish.unpack(packed));
+            assertEquals(PotDecoration.NONE, PotDecoration.unpack(packed));
         }
-        assertEquals(new PotFinish(Material.GOLD, 50), PotFinish.unpack(19 << 8 | 50));
+        assertEquals(new PotDecoration(Material.GOLD, 50), PotDecoration.unpack(19 << 8 | 50));
     }
 
     @Test
-    void onlyAnIntTagCanStoreAFinish() {
+    void onlyAnIntTagCanStoreADecoration() {
         var tag = new CompoundTag();
-        tag.putByte("potsledge:finish", (byte) 50);
-        assertEquals(PotFinish.BARE, PotFinish.read(tag));
-        tag.putShort("potsledge:finish", (short) 4914);
-        assertEquals(PotFinish.BARE, PotFinish.read(tag));
-        tag.putString("potsledge:finish", "4914");
-        assertEquals(PotFinish.BARE, PotFinish.read(tag));
-        tag.putLong("potsledge:finish", (1L << 32) + 4914);
-        assertEquals(PotFinish.BARE, PotFinish.read(tag));
-        tag.putDouble("potsledge:finish", 4914.9);
-        assertEquals(PotFinish.BARE, PotFinish.read(tag));
+        tag.putByte("potsledge:decoration", (byte) 50);
+        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        tag.putShort("potsledge:decoration", (short) 4914);
+        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        tag.putString("potsledge:decoration", "4914");
+        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        tag.putLong("potsledge:decoration", (1L << 32) + 4914);
+        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
+        tag.putDouble("potsledge:decoration", 4914.9);
+        assertEquals(PotDecoration.NONE, PotDecoration.read(tag));
     }
 }

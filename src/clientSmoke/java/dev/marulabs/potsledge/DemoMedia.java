@@ -1,7 +1,7 @@
 package dev.marulabs.potsledge;
 
 import com.mojang.authlib.GameProfile;
-import dev.marulabs.potsledge.PotFinish.Material;
+import dev.marulabs.potsledge.PotDecoration.Material;
 import dev.marulabs.potsledge.physics.CameraLag;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PhysicsParams;
@@ -157,20 +157,20 @@ public final class DemoMedia implements ClientModInitializer {
             for (var material : Material.values()) {
                 var slot = displaySlot(material);
                 if (slot.row() < 0 || slot.row() >= ROWS || slot.column() < 0) {
-                    throw new IllegalStateException("Invalid pot finish slot for " + material + ": " + slot);
+                    throw new IllegalStateException("Invalid pot decoration slot for " + material + ": " + slot);
                 }
                 if (placed.put(slot, material) != null) {
-                    throw new IllegalStateException("Duplicate pot finish slot: " + slot);
+                    throw new IllegalStateException("Duplicate pot decoration slot: " + slot);
                 }
                 rowCounts[slot.row()]++;
             }
             for (var material : Material.values()) {
                 var slot = displaySlot(material);
                 if (slot.column() >= rowCounts[slot.row()]) {
-                    throw new IllegalStateException("Non-contiguous pot finish slot for " + material + ": " + slot);
+                    throw new IllegalStateException("Non-contiguous pot decoration slot for " + material + ": " + slot);
                 }
                 var display = new PotEntity(PotSledge.POT, mc.level);
-                display.setFinish(finish(material));
+                display.setDecoration(decoration(material));
                 display.moveTo((slot.column() - (rowCounts[slot.row()] - 1) * .5) * 1.1,
                                62 - slot.row(),
                                29.5 + slot.row());
@@ -181,8 +181,8 @@ public final class DemoMedia implements ClientModInitializer {
         }
     }
 
-    private static PotFinish finish(Material material) {
-        return material == Material.NONE ? PotFinish.BARE : new PotFinish(material, PotFinish.MAX_COATS);
+    private static PotDecoration decoration(Material material) {
+        return material == Material.NONE ? PotDecoration.NONE : new PotDecoration(material, PotDecoration.MAX_LEVEL);
     }
 
     private Set<ChunkPos> build(MinecraftServer server) {
@@ -218,10 +218,10 @@ public final class DemoMedia implements ClientModInitializer {
         }
         if (pot == null) {
             try (var image = Screenshot.takeScreenshot(target)) {
-                image.writeToFile(Path.of("finishes.png"));
+                image.writeToFile(Path.of("decorations.png"));
             }
             pot = new PotEntity(PotSledge.POT, mc.level);
-            pot.setFinish(finish(Material.GOLD));
+            pot.setDecoration(decoration(Material.GOLD));
             rider = new RemotePlayer(mc.level, new GameProfile(new UUID(0, 0), "Climber"));
             mc.level.addEntity(pot);
             mc.level.addEntity(rider);

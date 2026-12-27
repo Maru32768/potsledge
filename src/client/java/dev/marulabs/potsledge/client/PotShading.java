@@ -1,7 +1,7 @@
 package dev.marulabs.potsledge.client;
 
-import dev.marulabs.potsledge.PotFinish;
-import dev.marulabs.potsledge.PotFinish.Surface;
+import dev.marulabs.potsledge.PotDecoration;
+import dev.marulabs.potsledge.PotDecoration.Surface;
 import net.minecraft.util.FastColor.ARGB32;
 import org.joml.Vector3f;
 
@@ -12,10 +12,10 @@ final class PotShading {
     private final Surface surface;
     private final int pigment;
 
-    PotShading(PotFinish finish, Vector3f eye, float yaw, float tilt) {
-        coverage = finish.coverage();
-        surface = finish.material().surface;
-        pigment = finish.material().rgb;
+    PotShading(PotDecoration decoration, Vector3f eye, float yaw, float tilt) {
+        coverage = decoration.coverage();
+        surface = decoration.material().surface;
+        pigment = decoration.material().rgb;
         float turn = (float) Math.toRadians(yaw);
         view = new Vector3f(eye).rotateY(turn)
                                 .rotateZ(tilt);

@@ -61,11 +61,12 @@ class MixinAuditTest {
     }
 
     @Test
-    void recipeHolderMixinReplacesOnlyPotFinishRecipe() {
+    void recipeHolderMixinReplacesOnlyPotDecorationRecipe() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        var potFinish = new RecipeHolder<>(PotSledge.id("pot_finish"), new ArmorDyeRecipe(CraftingBookCategory.MISC));
-        assertInstanceOf(PotFinishRecipe.class, potFinish.value());
+        var potDecoration = new RecipeHolder<>(PotSledge.id("pot_decoration"),
+                                               new ArmorDyeRecipe(CraftingBookCategory.MISC));
+        assertInstanceOf(PotDecorationRecipe.class, potDecoration.value());
         var vanillaDye = new RecipeHolder<>(ResourceLocation.withDefaultNamespace("armor_dye"),
                                             new ArmorDyeRecipe(CraftingBookCategory.MISC));
         assertSame(ArmorDyeRecipe.class,

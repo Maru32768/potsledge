@@ -8,10 +8,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 
-public record PotFinish(Material material, int coats) {
-    public static final int MAX_COATS = 50;
-    public static final PotFinish BARE = new PotFinish(Material.NONE, 0);
-    private static final String KEY = "potsledge:finish";
+public record PotDecoration(Material material, int level) {
+    public static final int MAX_LEVEL = 50;
+    public static final PotDecoration NONE = new PotDecoration(Material.NONE, 0);
+    private static final String KEY = "potsledge:decoration";
 
     public enum Surface {
         DYE,
@@ -71,48 +71,48 @@ public record PotFinish(Material material, int coats) {
         }
     }
 
-    public PotFinish {
-        if (material == null || coats < 0 || coats > MAX_COATS || (coats == 0) != (material == Material.NONE)) {
-            throw new IllegalArgumentException("Invalid pot finish");
+    public PotDecoration {
+        if (material == null || level < 0 || level > MAX_LEVEL || (level == 0) != (material == Material.NONE)) {
+            throw new IllegalArgumentException("Invalid pot decoration");
         }
     }
 
     public float coverage() {
-        return (float) coats / MAX_COATS;
+        return (float) level / MAX_LEVEL;
     }
 
     int packed() {
-        return material.id << 8 | coats;
+        return material.id << 8 | level;
     }
 
-    static PotFinish unpack(int packed) {
-        int coats = packed & 255;
-        if (coats == 0 || coats > MAX_COATS) {
-            return BARE;
+    static PotDecoration unpack(int packed) {
+        int level = packed & 255;
+        if (level == 0 || level > MAX_LEVEL) {
+            return NONE;
         }
         for (var material : Material.ALL) {
             if (material != Material.NONE && material.id == packed >>> 8) {
-                return new PotFinish(material, coats);
+                return new PotDecoration(material, level);
             }
         }
-        return BARE;
+        return NONE;
     }
 
-    static PotFinish read(CompoundTag tag) {
-        return tag.contains(KEY, Tag.TAG_INT) ? unpack(tag.getInt(KEY)) : BARE;
+    static PotDecoration read(CompoundTag tag) {
+        return tag.contains(KEY, Tag.TAG_INT) ? unpack(tag.getInt(KEY)) : NONE;
     }
 
     void write(CompoundTag tag) {
-        if (coats == 0) {
+        if (level == 0) {
             tag.remove(KEY);
         } else {
             tag.putInt(KEY, packed());
         }
     }
 
-    public static PotFinish of(ItemStack stack) {
+    public static PotDecoration of(ItemStack stack) {
         var data = stack.get(DataComponents.CUSTOM_DATA);
-        return data == null ? BARE : read(data.copyTag());
+        return data == null ? NONE : read(data.copyTag());
     }
 
     ItemStack applyTo(ItemStack stack) {

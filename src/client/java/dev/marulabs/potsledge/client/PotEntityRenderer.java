@@ -3,8 +3,8 @@ package dev.marulabs.potsledge.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.marulabs.potsledge.PotDecoration;
 import dev.marulabs.potsledge.PotEntity;
-import dev.marulabs.potsledge.PotFinish;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
@@ -111,10 +111,10 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
                                                       (stack, context, pose, buffers, light, overlay) -> {
                                                           pose.pushPose();
                                                           pose.translate(.5, .08, .5);
-                                                          var finish = PotFinish.of(stack);
-                                                          var shading = finish.coats() > 0
+                                                          var decoration = PotDecoration.of(stack);
+                                                          var shading = decoration.level() > 0
                                                                   || context == ItemDisplayContext.GUI
-                                                                          ? new PotShading(finish,
+                                                                          ? new PotShading(decoration,
                                                                                            new Vector3f(0,
                                                                                                         .21f,
                                                                                                         1).normalize(),
@@ -138,12 +138,12 @@ public final class PotEntityRenderer extends EntityRenderer<PotEntity> {
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotation(-tilt));
         PotShading shading = null;
-        if (pot.finish()
-               .coats() > 0) {
+        if (pot.decoration()
+               .level() > 0) {
             var view = entityRenderDispatcher.camera.getPosition()
                                                     .subtract(pot.getPosition(partial)
                                                                  .add(0, .4, 0));
-            shading = new PotShading(pot.finish(),
+            shading = new PotShading(pot.decoration(),
                                      view.normalize()
                                          .toVector3f(),
                                      pot.planeYaw(),

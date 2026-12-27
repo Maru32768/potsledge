@@ -69,7 +69,7 @@ public final class PotEntity extends Entity {
     private Vec3 destination = Vec3.ZERO;
     private int lerpSteps;
     private @Nullable State prediction;
-    private PotFinish finish = PotFinish.BARE;
+    private PotDecoration decoration = PotDecoration.NONE;
 
     public PotEntity(EntityType<? extends PotEntity> type, Level level) {
         super(type, level);
@@ -164,40 +164,40 @@ public final class PotEntity extends Entity {
                          tilt());
     }
 
-    void setFinish(PotFinish finish) {
-        this.finish = finish;
+    void setDecoration(PotDecoration decoration) {
+        this.decoration = decoration;
     }
 
-    public PotFinish finish() {
-        return finish;
+    public PotDecoration decoration() {
+        return decoration;
     }
 
-    // The finish never changes while placed. Older clients already ignore the spawn packet's data field.
+    // The decoration never changes while placed. Older clients already ignore the spawn packet's data field.
     @Override
     public ClientboundAddEntityPacket getAddEntityPacket(ServerEntity tracker) {
-        return new ClientboundAddEntityPacket(this, tracker, finish.packed());
+        return new ClientboundAddEntityPacket(this, tracker, decoration.packed());
     }
 
     @Override
     public void recreateFromPacket(ClientboundAddEntityPacket packet) {
         super.recreateFromPacket(packet);
-        finish = PotFinish.unpack(packet.getData());
+        decoration = PotDecoration.unpack(packet.getData());
     }
 
     @Override
     public ItemStack getPickResult() {
-        return finish.applyTo(new ItemStack(PotSledge.POT_ITEM));
+        return decoration.applyTo(new ItemStack(PotSledge.POT_ITEM));
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putFloat("PlaneYaw", planeYaw());
-        finish.write(tag);
+        decoration.write(tag);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        finish = PotFinish.read(tag);
+        decoration = PotDecoration.read(tag);
         setPlane((float) dev.marulabs.potsledge.physics.PotPhysicsState.normalizeYaw(tag.getFloat("PlaneYaw")));
         // A pot saved while someone rode it leaning would otherwise stand empty at that lean.
         setXRot(0);

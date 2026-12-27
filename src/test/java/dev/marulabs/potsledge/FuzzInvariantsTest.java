@@ -99,12 +99,12 @@ class FuzzInvariantsTest {
     }
 
     @Property(tries = 500)
-    void potFinishUnpackIsAlwaysValidAndRoundTrips(@ForAll int packed) {
-        PotFinish finish = PotFinish.unpack(packed);
-        assertNotNull(finish.material());
-        assertTrue(finish.coats() >= 0 && finish.coats() <= PotFinish.MAX_COATS);
-        assertEquals(finish.coats() == 0, finish.material() == PotFinish.Material.NONE);
-        assertEquals(finish, PotFinish.unpack(finish.packed()));
+    void potDecorationUnpackIsAlwaysValidAndRoundTrips(@ForAll int packed) {
+        PotDecoration decoration = PotDecoration.unpack(packed);
+        assertNotNull(decoration.material());
+        assertTrue(decoration.level() >= 0 && decoration.level() <= PotDecoration.MAX_LEVEL);
+        assertEquals(decoration.level() == 0, decoration.material() == PotDecoration.Material.NONE);
+        assertEquals(decoration, PotDecoration.unpack(decoration.packed()));
     }
 
     @Property(tries = 200)

@@ -339,6 +339,6 @@ tasks.register('demoMedia', Exec) {
 tasks.register('updateReadmeMedia', Copy) {
     dependsOn 'demoMedia'
     from demoMediaDir
-    include 'climb.webp', 'finishes.png'
+    include 'climb.webp', 'decorations.png'
     into 'docs/media'
 }

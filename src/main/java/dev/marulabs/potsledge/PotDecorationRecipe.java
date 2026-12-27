@@ -1,6 +1,6 @@
 package dev.marulabs.potsledge;
 
-import dev.marulabs.potsledge.PotFinish.Material;
+import dev.marulabs.potsledge.PotDecoration.Material;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -10,15 +10,15 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-public final class PotFinishRecipe extends ArmorDyeRecipe {
+public final class PotDecorationRecipe extends ArmorDyeRecipe {
     private final Item potItem;
 
-    public PotFinishRecipe(CraftingBookCategory category, Item potItem) {
+    public PotDecorationRecipe(CraftingBookCategory category, Item potItem) {
         super(category);
         this.potItem = potItem;
     }
 
-    private record Result(ItemStack pot, PotFinish finish) {
+    private record Result(ItemStack pot, PotDecoration decoration) {
     }
 
     private @Nullable Result result(CraftingInput input) {
@@ -48,12 +48,12 @@ public final class PotFinishRecipe extends ArmorDyeRecipe {
         if (pot.isEmpty()) {
             return null;
         }
-        var old = PotFinish.of(pot);
-        int coats = input.ingredientCount() - 1 + (old.material() == material ? old.coats() : 0);
-        if (coats > PotFinish.MAX_COATS) {
+        var old = PotDecoration.of(pot);
+        int level = input.ingredientCount() - 1 + (old.material() == material ? old.level() : 0);
+        if (level > PotDecoration.MAX_LEVEL) {
             return null;
         }
-        return new Result(pot, new PotFinish(material, coats));
+        return new Result(pot, new PotDecoration(material, level));
     }
 
     @Override
@@ -64,6 +64,6 @@ public final class PotFinishRecipe extends ArmorDyeRecipe {
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         var result = result(input);
-        return result == null ? ItemStack.EMPTY : result.finish.applyTo(result.pot.copyWithCount(1));
+        return result == null ? ItemStack.EMPTY : result.decoration.applyTo(result.pot.copyWithCount(1));
     }
 }

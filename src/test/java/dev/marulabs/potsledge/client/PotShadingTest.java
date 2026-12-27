@@ -1,7 +1,7 @@
 package dev.marulabs.potsledge.client;
 
-import dev.marulabs.potsledge.PotFinish;
-import dev.marulabs.potsledge.PotFinish.Material;
+import dev.marulabs.potsledge.PotDecoration;
+import dev.marulabs.potsledge.PotDecoration.Material;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.FastColor.ARGB32;
@@ -18,8 +18,8 @@ class PotShadingTest {
         Bootstrap.bootStrap();
     }
 
-    private static PotShading front(Material material, int coats) {
-        return new PotShading(new PotFinish(material, coats), new Vector3f(0, 0, 1), 0, 0);
+    private static PotShading front(Material material, int level) {
+        return new PotShading(new PotDecoration(material, level), new Vector3f(0, 0, 1), 0, 0);
     }
 
     @Test
@@ -33,7 +33,7 @@ class PotShadingTest {
     }
 
     @Test
-    void everyCoatOfGoldBrightensTheBelly() {
+    void everyLevelOfGoldBrightensTheBelly() {
         int previous = 0;
         for (int i = 1; i <= 50; i++) {
             int color = front(Material.GOLD, i).color(0, 0, 1, 5);
@@ -48,7 +48,7 @@ class PotShadingTest {
 
     @Test
     void aGoldHighlightChangesWithTheViewAndIsBrighterThanYellowDye() {
-        var side = new PotShading(new PotFinish(Material.GOLD, 50), new Vector3f(1, 0, 0), 0, 0);
+        var side = new PotShading(new PotDecoration(Material.GOLD, 50), new Vector3f(1, 0, 0), 0, 0);
         int gold = front(Material.GOLD, 50).color(-.4f, .45f, .798f, 6);
         int yellow = front(Material.YELLOW, 50).color(-.4f, .45f, .798f, 6);
         int turned = side.color(-.4f, .45f, .798f, 6);
