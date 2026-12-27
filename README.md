@@ -1,16 +1,16 @@
 # Pot & Sledge
 
-<img src="src/main/resources/assets/potsledge/icon.png" width="128" alt="Pot &amp; Sledge icon: a sledgehammer sticking out of an iron pot">
+<img src="src/main/resources/assets/potsledge/icon.png" width="128" alt="Pot &amp; Sledge icon: a sledgehammer sticking out of a pot">
 
 English | [日本語](README.ja.md)
 
-Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing physics of [Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/) into Minecraft. Climb into an iron pot, swing your hammer across a 2D plane, and rotate that plane at any angle to scale three-dimensional block terrain.
+Pot & Sledge is a Fabric mod that brings the mouse-driven sledgehammer climbing physics of [Getting Over It with Bennett Foddy](https://store.steampowered.com/app/240720/) into Minecraft. Climb into a pot, swing your hammer from a side view, and rotate the camera and travel direction freely to scale three-dimensional block terrain.
 
-**Pot & Sledge is an unofficial Minecraft mod developed and distributed by Maru32768. It is not an official port of Getting Over It with Bennett Foddy, and it is not approved by or affiliated with Mojang or Microsoft.**
+**Pot & Sledge is an unofficial Minecraft mod developed and distributed by Maru32768. It is not an official port of Getting Over It with Bennett Foddy, and it is neither approved by nor affiliated with Mojang or Microsoft.**
 
 ![An automated replay of a rider climbing the demo course with a sledgehammer.](docs/media/climb.webp)
 
-## Requirements and installation
+## Installation
 
 - Minecraft `1.21.1`
 - Java `21`
@@ -21,36 +21,90 @@ Install Fabric Loader, Fabric API, and the Pot & Sledge mod JAR on both the clie
 
 ## How to play
 
-Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any crafting grid arrangement. In Creative mode, you can find the **Pot** in the **Tools & Utilities** tab.
+Craft a **Pot** from one Cauldron, one Stick, and one Iron Ingot in any arrangement. In Creative mode, you can find the **Pot** in the **Tools & Utilities** tab.
 
-1. Face the direction you want to travel and right-click a block face to place the pot. That direction becomes the right side of your screen.
+1. Hold the pot and right-click a block to place it. The cardinal direction closest to the way you are facing becomes the right side of your screen.
 2. Right-click the pot to climb in. Your **Sledgehammer** appears automatically while your held items stay untouched.
-3. Move the mouse to swing and extend the hammer around your shoulder. Only the pot, your torso, and the hammer head collide with terrain. The shaft passes through blocks, so you can hook the head over a thin railing. Pull the head straight beneath the pot and push down fast to jump. To climb a ledge, raise the hammer high, hook the head over the lip, and pull down and inward.
-4. Hold **Sneak** for 15 ticks (0.75 seconds) to dismount. Attack an empty pot repeatedly to break and pick it up.
+3. Move the mouse to control the hammer's angle and length. Only the pot, your torso, and the hammer head collide with blocks; the shaft passes through blocks, so you can hook the head over a thin railing.
+4. Hold **Sneak** for 0.75 seconds to dismount. Attack an empty pot repeatedly to break and pick it up.
 
 ### Controls
 
 | Input | Action |
 | --- | --- |
-| Mouse movement | Control hammer angle and extension. The head reaches `0.89` to `2.37` blocks from your shoulder. |
-| `W` / `S` or Mouse Wheel | Zoom the side-view camera between `2` and `20` blocks |
-| `A` / `D` | Smoothly rotate the movement plane and camera around your position |
-| `Z` / `C` | Snap the movement plane to `0°`, `90°`, `180°`, or `270°` |
+| Mouse movement | Control hammer angle and length (`0.89` to `2.37` blocks from your shoulder to the head center) |
+| `W` / `S` or Mouse Wheel | Zoom the camera (`2` to `20` blocks) |
+| `A` / `D` | Smoothly rotate your travel direction and camera |
+| `Z` / `C` | Snap your travel direction to `0°`, `90°`, `180°`, or `270°` |
 | `G` | Open **Pot & Sledge Settings** (also in **Options...**, then **Pot & Sledge Settings...**) |
 
-You can also bind a key for **Open Block Friction** in Minecraft's **Key Binds** menu.
+While riding a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use.
 
-While you ride a pot, standard walking, jumping, attacking, using items, dropping items, swapping hands, and changing hotbar slots are disabled. Opening an inventory or menu restores normal mouse cursor control and discards any mouse movement the hammer has yet to use.
+## Pot decoration
 
-## Terrain friction and surfaces
+![All 16 dye colors above a row of undecorated, iron, copper, gold, diamond, emerald, and amethyst pots.](docs/media/decorations.png)
 
-When you push sideways against a wall while grounded, how far the pot slides depends on your push force and the friction under the pot, regardless of what the wall is made of. On stone ground, a gentle push holds firm while a strong push slides you away from the wall. On ice, even a light push slides the pot. When you move the hammer up or down along a wall, the wall's own friction determines grip: the head bites into stone, while ice, packed ice, and blue ice let it slip. The head stays in contact as it slides quickly across flush block seams. It can slip off at a gap or a step. If a blow slides from one material onto another, the head can hit the second block even when it just catches the far edge.
+Craft a **Pot** together with one of the materials below in any arrangement to add color and sheen. Each item adds `+1`, up to `+50`, deepening the color as the level rises. Decorations are purely cosmetic and do not affect mass or friction.
 
-To customize individual blocks, click **Block Friction** in **Pot & Sledge Settings** (or press its bound key). You can search and filter every vanilla and modded block with icons, then adjust its `friction` coefficient and `gripSpeed` threshold. Changes take effect immediately and save under `blockSurfaces` in the world's configuration file.
+| Material | Look |
+| --- | --- |
+| Dyes (all 16 colors) | Matte dyed color with subdued sheen |
+| Iron, Copper, or Gold Ingots | Metallic gloss that reflects along the pot's curve |
+| Diamonds, Emeralds, or Amethyst Shards | Gem-colored finish with the same smooth gloss as metal |
 
-### Built-in ice table and material defaults
+<details>
+<summary>Decoration rules</summary>
 
-Three ice blocks have built-in entries in `blockSurfaces` by default:
+The top two rows above show all 16 dye colors. The bottom row shows the undecorated pot followed by iron, copper, gold, diamond, emerald, and amethyst (all at `+50` except the undecorated pot).
+
+- Placing the same material across multiple crafting slots consumes one item from each slot in a single craft (for example, surrounding a pot with eight Gold Ingots adds `+8` at once).
+- Recipes that exceed `+50` or mix different materials cannot be crafted.
+- **Crafting with a different material replaces the existing decoration, setting the new level to the number of items used.**
+- Hover over a pot item to see its material and level (`+1` to `+50`). Placing and recovering a pot preserves its decoration.
+
+</details>
+
+## Interactive blocks
+
+Strike a block briskly with the hammer head while riding to trigger it. No mouse click is required. Holding the head against a surface, scraping along a face, or landing on a block with the pot does not trigger it.
+
+| Block | Effect |
+| --- | --- |
+| Buttons | A direct hit to the front face presses the button |
+| Levers | Striking the handle from the side it leans toward flips it |
+| Target blocks | Emits a redstone signal whose strength scales with strike speed |
+| Bells | Rings the bell |
+| Note blocks | Plays the current note without changing its pitch |
+| Sculk sensors | Detects vibrations from striking nearby blocks (wool occlusion applies) |
+
+<details>
+<summary>Detailed trigger rules and behavior</summary>
+
+**Per-block behavior**
+
+- **Buttons**: Wooden buttons emit redstone for `30` ticks; stone and polished blackstone buttons emit for `20` ticks. Side hits do not press them. Both the head and the pot collide with buttons so you can hook or perch on them, though resting the pot on a floor button does not press it. Pressing a button shrinks its thickness from `2` pixels to `1` pixel.
+- **Levers**: Wall levers flip up or down; floor and ceiling levers flip east-west or north-south. Hitting the base or striking the handle from other angles does nothing, and a `5`-tick (`0.25` s) cooldown prevents rebound double-flips. Both the head and the pot collide with the base and handle, and the handle's collision shape moves with its angle. To flip an upward-pointing wall lever down to `ON`, launch straight up from its handle: the pot must rise by at least `0.25` blocks in a single tick during the first `4` ticks of the launch (resting on the handle or lifting yourself slowly leaves it in place).
+- **Target blocks**: Emits an `8`-tick redstone signal from `1` to `15` based on strike speed. Further hits are ignored until the signal turns off.
+
+**Shared limits**
+
+- You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it.
+- In multiplayer, blocks trigger only when both the rider's client and the server support hammer interactions.
+
+</details>
+
+## Block friction and customization
+
+Ground material determines how easily the pot slides: on stone, a gentle sideways push holds firm while a strong push slides you away from the wall; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
+
+To customize individual blocks, open **Block Friction** from **Pot & Sledge Settings** (or press the key bound to **Open Block Friction** in **Key Binds**). You can search and filter every vanilla and modded block with icons, and changes take effect immediately.
+
+<details>
+<summary>Default friction table and physics details</summary>
+
+When grounded, how far the pot slides from a sideways wall push depends on push force and the friction under the pot.
+
+Custom `friction` and `gripSpeed` overrides save under `blockSurfaces` in the world's configuration file. Three ice blocks are registered in `blockSurfaces` by default:
 
 | Block | `friction` | `gripSpeed` |
 | --- | --- | --- |
@@ -58,7 +112,7 @@ Three ice blocks have built-in entries in `blockSurfaces` by default:
 | `minecraft:packed_ice` | `0.003` | `1.0` |
 | `minecraft:blue_ice` | `0.00` | `0.5` |
 
-Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` entry. All other unlisted blocks use defaults based on their material:
+Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modded ice) automatically uses the `minecraft:ice` values. All other unlisted blocks use defaults based on their material:
 
 | Material | `friction` | `gripSpeed` |
 | --- | --- | --- |
@@ -82,61 +136,36 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 | Soul sand, cactus | `0.3` | `10` |
 | Slime blocks, honey blocks | `0.4` | `12` |
 
-These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material. Unrecognized blocks fall back directly to the slider values.
+These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material; unrecognized blocks use the slider values directly.
 
-Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Friction on the hammer head is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
+Friction under the pot equals the block's `friction` multiplied by **Pot Grip** (default `4.57`). Hammer head friction is tuned separately through **Head Grip (Slow)** and **Head Grip (Fast)**.
 
-When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies. Blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact. When a push takes weight off the floor or pressure off a wall, the pot or hammer loses grip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
+**Seams and corners**
 
-## Interactive blocks
+- The head stays in contact while sliding quickly across flush block seams, though it can slip off at a gap or step. If a blow slides from one material onto another, the head can trigger a hit on the second block even when it barely catches the far edge.
+- When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies; blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact.
+- Pushing at an angle that reduces pressure on the floor or wall makes the pot or head more likely to slip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
 
-Strike a block briskly with the hammer head while riding to trigger it. No mouse click is required. Pressing the head statically against a surface, scraping along a face, or landing on a block with the pot does not trigger an interaction.
-
-| Block | Hammer strike effect |
-| --- | --- |
-| Buttons | A direct hit to the front face presses the button, emitting redstone for `30` ticks on wooden buttons or `20` ticks on stone and polished blackstone buttons. Side hits have no effect. |
-| Levers | Striking the handle from the side it leans toward flips it to the opposite side (up or down on walls, and east-west or north-south on floors and ceilings). Hitting the base or striking the handle from other angles does nothing. A `5`-tick (`0.25` s) cooldown prevents rebound double-flips. |
-| Target blocks | Emits an `8`-tick redstone signal from `1` to `15` proportional to strike speed. Further hits are ignored until the signal turns off. |
-| Bells | Rings the bell. |
-| Note blocks | Plays the current note without changing its pitch. |
-| Sculk sensors | Striking nearby blocks emits vibrations that sculk sensors detect, respecting wool occlusion. |
-
-Both the hammer head and the pot collide with buttons and with lever bases and handles, so you can hook them or perch the pot on top of them. Pressing a button shrinks its thickness from `2` pixels to `1` pixel. Resting the pot on a floor button does not press it.
-
-A lever's collision shape moves with its handle angle. To flip an upward-pointing wall lever down to `ON`, launch straight up from its handle. The pot must rise by at least `0.25` blocks in a single tick during the first `4` ticks of the launch. Resting on the handle or lifting yourself slowly leaves it in place.
-
-You cannot activate blocks on the far side of a wall even if the hammer shaft passes through it. In multiplayer, hammer block interactions require support on both the server and the rider's client.
-
-## Pot finishes
-
-![All 16 dye colors above a row of bare, iron, copper, gold, diamond, emerald, and amethyst pots.](docs/media/finishes.png)
-
-The top two rows show all 16 dye colors. The bottom row shows the bare pot followed by iron, copper, gold, diamond, emerald, and amethyst. Each finished pot has `50` coats.
-
-Craft a **Pot** together with one of the materials below in any arrangement to apply a finish. Each item adds `1` coat, up to `50` coats, deepening the color with every coat.
-
-| Material | Finish |
-| --- | --- |
-| Dyes (all 16 colors) | Matte dyed color with subdued sheen |
-| Iron, Copper, or Gold Ingots | Metallic finish with directional specular highlights along the pot's curve |
-| Diamonds, Emeralds, or Amethyst Shards | Gem-colored finish with smooth gold-like specular gloss |
-
-Placing the same material across multiple crafting slots consumes one item from each slot in a single craft. For example, surrounding a pot with eight Gold Ingots applies `8` coats at once. The recipe rejects totals above `50` coats and mixed materials.
-
-**Crafting with a different material replaces the existing finish.** The new coat count equals the number of new items used. Hover over a pot item to inspect its material and coat count. Placing and recovering a pot preserves its finish, and finishes are purely cosmetic with no effect on mass or friction.
+</details>
 
 ## Settings and multiplayer
+
+**Mouse Sensitivity** and **Sound Volume** are personal settings that affect only yourself. All other physics settings and **Block Friction** overrides are world settings synchronized by the server to all connected players. World settings can be edited by the world owner in singleplayer or LAN, and by players with permission level `2` or higher (server operators, or everyone when LAN cheats are enabled); other players can still view them in read-only mode.
+
+<details>
+<summary>Configuration files and synchronization</summary>
 
 | Setting group | Who can edit | Where it is saved |
 | --- | --- | --- |
 | **Mouse Sensitivity**, **Sound Volume** | Every player (affects only yourself) | Client `config/potsledge.json` |
-| All other physics settings and **Block Friction** overrides | The world owner in singleplayer or LAN, and players with permission level `2` or higher (server operators, or everyone when LAN cheats are enabled) | World folder `potsledge.json` |
+| All other physics settings and **Block Friction** overrides | World owner and players with permission level `2` or higher | World folder `potsledge.json` |
 
-The server owns the world settings and synchronizes them to every connected player. Edits broadcast to all players when you release a slider, apply a change, or close the settings screen. Players without edit permission can inspect world settings in read-only mode.
+- Changes broadcast to all players when you release a slider, apply an edit, or close the settings screen.
+- Because `potsledge.json` lives inside the world folder, copying or distributing a world carries its settings along automatically.
+- Opening a world without `potsledge.json` initializes it from the server's `config/potsledge.json`, or from built-in defaults if neither file exists.
+- When connected to an older server that does not synchronize settings, the client runs with its local `config/potsledge.json` values and allows editing only **Mouse Sensitivity** and **Sound Volume**.
 
-Because `potsledge.json` lives inside the world folder, copying or distributing a world carries its settings along automatically. Opening a world that does not yet have `potsledge.json` initializes it from the server's `config/potsledge.json`, or from built-in defaults if neither file exists.
-
-When connected to an older server that does not synchronize settings, the client runs with its local `config/potsledge.json` values and allows editing only **Mouse Sensitivity** and **Sound Volume**.
+</details>
 
 ## Support and bug reports
 
