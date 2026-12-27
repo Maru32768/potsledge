@@ -226,6 +226,25 @@ class PacketValidationTest {
     }
 
     @Test
+    void aDiagonalStepUsesThePreviousPositionAndOnlyTheNormalDrift() {
+        for (double offset : new double[]{0, 29_999_900, -29_999_900}) {
+            double x = offset, y = 80, z = -offset;
+            for (int side : new int[]{-1, 1}) {
+                float yaw = side * 45;
+                for (double drift : new double[]{-.011, -.009, 0, .009, .011}) {
+                    double dx = (3 - side * drift) / Math.sqrt(2);
+                    double dz = (side * 3 + drift) / Math.sqrt(2);
+                    var step = new State(x + dx, y + 5, z + dz, yaw, 0, 1, 0, 0, 0, 0);
+                    assertEquals(Math.abs(drift) < .01,
+                                 PacketValidation.valid(step, true, x, y, z, yaw),
+                                 step::toString);
+                    assertTrue(PacketValidation.valid(step, true, x, y, z, yaw - 6), step::toString);
+                }
+            }
+        }
+    }
+
+    @Test
     void impactAndScrapeIncludeTheSpeedCapAndRejectTheNextFloat() {
         assertTrue(valid(new State(0, 0, 0, 0, 0, 1, 0, 0, 160, 160)));
         for (float outside : new float[]{Math.nextDown(0f), Math.nextUp(160f)}) {
@@ -238,7 +257,7 @@ class PacketValidationTest {
     void anEarlyStrikeMustMatchThePlaneBeforeOrAfterASnapAcrossTheYawWrap() {
         var end = new State(0, 0, 0, -95, 0, 1, 0, 0, 0, 0);
         for (int step : new int[]{1, HammerPhysics.STEPS - 1}) {
-            for (float yaw : new float[]{179, -175, -101, -95, -89}) {
+            for (float yaw : new float[]{179, 180, -180, -175, -101, -95, -89}) {
                 assertTrue(new Strike(0, 1, 0, yaw, step).matchesPose(179, end), "yaw=" + yaw);
             }
             for (float yaw : new float[]{181, -181, -174.98f, -135, -101.02f, -88.98f, Float.NaN}) {
@@ -273,9 +292,23 @@ class PacketValidationTest {
         assertFalse(new Strike(x - .026, y, z, 37, last).matchesPose(34, end));
         assertFalse(new Strike(x, y + .026, z, 37, last).matchesPose(34, end));
         assertFalse(new Strike(x, y, z - .026, 37, last).matchesPose(34, end));
-        var level = new State(0, 0, 0, 0, 0, 1, 0, 0, 0, 0);
-        assertTrue(new Strike(1, PotPhysicsState.SHOULDER, Math.nextDown(.025), 0, last).matchesPose(0, level));
-        assertFalse(new Strike(1, PotPhysicsState.SHOULDER, .025, 0, last).matchesPose(0, level));
+    }
+
+    @Test
+    void finalStrikeToleranceIsExclusiveAlongAllThreeAxes() {
+        // Directly below the shoulder, all three offsets stay small enough to distinguish adjacent doubles.
+        var state = new PotPhysicsState(0, 0, 0, 0);
+        state.angle = (float) (-Math.PI / 2);
+        state.length = (float) PotPhysicsState.SHOULDER;
+        int last = HammerPhysics.STEPS;
+        var head = Strike.at(state, last);
+        var end = new PotDrive(state).pose();
+        for (double delta : new double[]{Math.nextDown(.025), .025}) {
+            boolean inside = delta < .025;
+            assertEquals(inside, new Strike(head.x() + delta, head.y(), head.z(), 0, last).matchesPose(0, end));
+            assertEquals(inside, new Strike(head.x(), head.y() + delta, head.z(), 0, last).matchesPose(0, end));
+            assertEquals(inside, new Strike(head.x(), head.y(), head.z() + delta, 0, last).matchesPose(0, end));
+        }
     }
 
     @Test

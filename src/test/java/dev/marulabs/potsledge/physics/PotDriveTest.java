@@ -493,15 +493,25 @@ class PotDriveTest {
 
     @Test
     void overlapRecoveryUsesOnlyTheDistanceLeftAfterTheVerticalSweep() {
-        var wall = new Box(-1, 1.4, -TORSO_WIDTH / 2 + .018, 2, 0, 4, 1);
-        var state = new PotPhysicsState(0, 0, 0, 0);
-        state.setHeadOffset(1.5, 0);
-        state.aim(1.5, 0);
-        state.vv = HammerPhysics.MAX_POT_SPEED;
-        HammerPhysics.substep(state, List.of(wall), 0, 0, FAST_COAST);
-        assertTrue(state.u > 0 && state.u < .018, "push " + state.u);
-        assertEquals((HammerPhysics.MAX_POT_SPEED - FAST_COAST.gravity() * STEP_DT) * STEP_DT, state.v, 1e-12);
-        assertEquals(HammerPhysics.MAX_POT_SPEED * STEP_DT, Math.hypot(state.u, state.v), 1e-12);
+        for (int side : new int[]{-1, 1}) {
+            for (double offset : new double[]{0, 32}) {
+                double u = -offset, v = 2 * offset;
+                double edge = TORSO_WIDTH / 2 - .018;
+                var wall = new Box(u + (side > 0 ? -1 : edge), v + 1.4, u + (side > 0 ? -edge : 1), v + 2, 0, 4, 1);
+                var state = new PotPhysicsState(0, v, 0, 0);
+                state.u = u;
+                state.setHeadOffset(side * 1.5, 0);
+                state.aim(side * 1.5, 0);
+                state.vv = HammerPhysics.MAX_POT_SPEED;
+                HammerPhysics.substep(state, List.of(wall), 0, 0, FAST_COAST);
+                double push = side * (state.u - u);
+                assertTrue(push > 0 && push < .018, "push " + push);
+                assertEquals((HammerPhysics.MAX_POT_SPEED - FAST_COAST.gravity() * STEP_DT) * STEP_DT,
+                             state.v - v,
+                             1e-12);
+                assertEquals(HammerPhysics.MAX_POT_SPEED * STEP_DT, Math.hypot(push, state.v - v), 1e-12);
+            }
+        }
     }
 
     @Test
