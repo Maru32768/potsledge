@@ -1,9 +1,12 @@
 package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.PotStateSyncC2SPayload.Layout;
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
+import dev.marulabs.potsledge.physics.PacketValidation;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PacketValidation.Strike;
+import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import io.netty.buffer.Unpooled;
@@ -569,6 +572,35 @@ class HammerStrikeTest {
         assertEquals(Direction.DOWN, HammerStrike.contact(EAST, corner, BLOCK));
         assertEquals(Direction.DOWN, HammerStrike.contact(EAST, corner.add(.001, 0, 0), BLOCK));
         assertEquals(Direction.WEST, HammerStrike.contact(EAST, corner.add(0, .001, 0), BLOCK));
+    }
+
+    @Test
+    void aFastBlowAcrossAFlushSeamStillNamesABlockAtTheReportedHead() {
+        var stone = Blocks.STONE.defaultBlockState();
+        var target = Blocks.TARGET.defaultBlockState();
+        var first = new BlockPos(1, 0, 0);
+        var last = first.east();
+        var level = blocks(Map.of(first, stone, last, target));
+        var p = PhysicsParams.DEFAULT;
+        var terrain = List.of(new Box(1, 0, 2, 1, p.stoneFriction(), p.gripSpeed(), Block.getId(stone)),
+                              new Box(2, 0, 3, 1, p.stoneFriction(), p.gripSpeed(), Block.getId(target)));
+        for (var order : List.of(terrain, terrain.reversed())) {
+            var state = new PotPhysicsState(0, 1 + PotPhysicsState.HEAD + .012 - PotPhysicsState.SHOULDER, .5, 0);
+            state.setHeadOffset(1.85, 0);
+            state.aim(1.85, 0);
+            state.vu = 110;
+            state.vv = -5;
+            var blow = HammerPhysics.substep(state, order, 0, 0, p);
+            var strike = Strike.at(state, 1);
+            var head = new Vec3(strike.x(), strike.y(), strike.z());
+            assertTrue(blow.speed() >= PacketValidation.STRIKE_THRESHOLD, blow.toString());
+            assertTrue(head.x > 2 + PotPhysicsState.HEAD + .025, head.toString());
+            var hit = HammerStrike.find(level, pos -> true, CollisionContext.empty(), EAST, head, blow.strikeBlock());
+            assertNotNull(hit, () -> blow + " at " + head);
+            assertEquals(last, hit.pos());
+            assertEquals(Direction.UP, hit.face());
+            assertEquals(Block.getId(target), blow.scrapeBlock());
+        }
     }
 
     @Test

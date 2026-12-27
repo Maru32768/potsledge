@@ -2,6 +2,7 @@ package dev.marulabs.potsledge.physics;
 
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -64,9 +65,9 @@ final class Solver {
     private final double[] pairImpulse = new double[4];
     private final double[] gap = new double[8], depth = new double[8];
     final double[] friction = new double[8];
-    private final int[] block = new int[8];
-    // The block of the box that last cut a sweep short.
-    private int swept;
+    private final Box[] contactBox = new Box[8];
+    // The head can slide onto another tile after the first axis stops, so keep the box until both axes settle.
+    private @Nullable Box swept;
     // How far along the face the mass has to travel, backwards or forwards, to be past the end of it.
     private final double[] clearBack = new double[8], clearAhead = new double[8];
     final double[] normalImpulse = new double[8], tangentImpulse = new double[8];
@@ -256,7 +257,8 @@ final class Solver {
         capPotSpeed();
 
         double hit = 0, scrape = 0, pot = 0;
-        int strikeBlock = 0, scrapeBlock = 0;
+        Box strikeBox = null, scrapeBox = null;
+        int strikeDir = 0, scrapeDir = 0;
         for (int slot = 0; slot < 8; slot++) {
             if (normalImpulse[slot] <= 0) {
                 continue;
@@ -270,11 +272,13 @@ final class Solver {
             double strike = -(approachX * nx + approachY * ny), rub = abs(vy[HAMMER] * nx - vx[HAMMER] * ny);
             if (strike > hit) {
                 hit = strike;
-                strikeBlock = block[slot];
+                strikeBox = contactBox[slot];
+                strikeDir = dirOf(slot);
             }
             if (rub > scrape) {
                 scrape = rub;
-                scrapeBlock = block[slot];
+                scrapeBox = contactBox[slot];
+                scrapeDir = dirOf(slot);
             }
         }
         for (int mass = BODY; mass <= HAMMER; mass++) {
@@ -282,10 +286,10 @@ final class Solver {
             // instead of catching on it.
             double wantX = vx[mass] * dt, wantY = vy[mass] * dt;
             double freeY = sweep(mass, wantY, true);
-            int blockY = swept;
+            Box blockY = swept;
             py[mass] += freeY;
             double freeX = sweep(mass, wantX, false);
-            int blockX = swept;
+            Box blockX = swept;
             if (freeY != wantY || freeX != wantX) {
                 // Sideways first is the other way round a corner: it lets a mass run off the end of a face
                 // it would otherwise land on.
@@ -310,7 +314,8 @@ final class Solver {
                     pot = max(pot, speed);
                 } else if (speed > hit) {
                     hit = speed;
-                    strikeBlock = blockY;
+                    strikeBox = blockY;
+                    strikeDir = dirOf(slotY);
                 }
                 stop(mass, 0, 1);
             }
@@ -321,7 +326,8 @@ final class Solver {
                     pot = max(pot, speed);
                 } else if (speed > hit) {
                     hit = speed;
-                    strikeBlock = blockX;
+                    strikeBox = blockX;
+                    strikeDir = dirOf(slotX);
                 }
                 stop(mass, 1, 0);
             }
@@ -371,8 +377,8 @@ final class Solver {
         support();
         impact = new Impact((float) min(160, hit),
                             (float) min(160, scrape),
-                            strikeBlock,
-                            scrapeBlock,
+                            impactBlock(strikeBox, strikeDir),
+                            impactBlock(scrapeBox, scrapeDir),
                             (float) min(160, pot));
     }
 
@@ -460,6 +466,45 @@ final class Solver {
         }
     }
 
+    private static double surface(Box box, int direction) {
+        if (NORMAL_X[direction] != 0) {
+            return direction == LEFT ? box.right() : box.left();
+        }
+        return direction == FLOOR ? box.top() : box.bottom();
+    }
+
+    private static double sideGap(Box box, boolean wall, double centre) {
+        return wall ? max(box.bottom() - centre, centre - box.top()) : max(box.left() - centre, centre - box.right());
+    }
+
+    private int impactBlock(@Nullable Box source, int direction) {
+        if (source == null) {
+            return 0;
+        }
+        // The server checks the block against the final head pose. The box that supplied the grip
+        // can be a whole tile behind the head by then.
+        boolean wall = NORMAL_X[direction] != 0;
+        double centre = wall ? py[HAMMER] : px[HAMMER];
+        double face = surface(source, direction);
+        double headFace = wall ? px[HAMMER] - NORMAL_X[direction] * HEAD : py[HAMMER] - NORMAL_Y[direction] * HEAD;
+        if (sideGap(source, wall, centre) <= HEAD || abs(headFace - face) > TOUCH) {
+            return source.block();
+        }
+        double closest = POSITIVE_INFINITY;
+        int block = source.block();
+        for (var box : terrain) {
+            double gap = sideGap(box, wall, centre);
+            if (gap >= HEAD || abs(surface(box, direction) - face) > TOUCH) {
+                continue;
+            }
+            if (gap < closest || (gap == closest && box.block() < block)) {
+                closest = gap;
+                block = box.block();
+            }
+        }
+        return block;
+    }
+
     private boolean passesEdge(int slot, double along) {
         double covered = along > 0 ? clearAhead[slot] : clearBack[slot];
         double distance = abs(along);
@@ -480,9 +525,7 @@ final class Solver {
         }
         var spans = new ArrayList<Span>();
         for (var box : terrain) {
-            double surface = wall ? (dir == LEFT ? box.right() : box.left())
-                    : (dir == FLOOR ? box.top() : box.bottom());
-            if (abs(surface - face) > TOUCH) {
+            if (abs(surface(box, dir) - face) > TOUCH) {
                 continue;
             }
             double low = wall ? box.bottom() : box.left();
@@ -586,14 +629,14 @@ final class Solver {
                 if (distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0) {
                     seen |= 1 << slot;
                     friction[slot] = rub;
-                    block[slot] = box.block();
+                    contactBox[slot] = box;
                     clearBack[slot] = back;
                     clearAhead[slot] = ahead;
                 } else {
                     narrowed |= distance < gap[slot];
                     // Blocks at the same distance are one face, as long as the longest of them.
                     if (rub > friction[slot]) {
-                        block[slot] = box.block();
+                        contactBox[slot] = box;
                     }
                     friction[slot] = max(friction[slot], rub);
                     clearBack[slot] = max(clearBack[slot], back);
@@ -663,7 +706,7 @@ final class Solver {
 
     // How far the mass can move along one axis before a shape meets a block it is beside.
     private double sweep(int mass, double move, boolean vertical) {
-        swept = 0;
+        swept = null;
         for (double[] shape : SHAPES[mass]) {
             double left = px[mass] + shape[0], bottom = py[mass] + shape[1];
             double right = px[mass] + shape[2], top = py[mass] + shape[3];
@@ -679,7 +722,7 @@ final class Solver {
                         : move < 0 && low >= boxHigh - TOUCH ? min(0, boxHigh - low) : move;
                 if (abs(limit) < abs(move)) {
                     move = limit;
-                    swept = box.block();
+                    swept = box;
                 }
             }
         }

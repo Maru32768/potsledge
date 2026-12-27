@@ -19,9 +19,13 @@ class PhysicsMetamorphicTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
 
     private static Box face(boolean wall, double low, double high, double plane, int side) {
+        return face(wall, low, high, plane, side, 11);
+    }
+
+    private static Box face(boolean wall, double low, double high, double plane, int side, int block) {
         double bottom = side > 0 ? plane : plane - 1;
-        return wall ? new Box(bottom, low, bottom + 1, high, P.stoneFriction(), P.gripSpeed(), 11)
-                : new Box(low, bottom, high, bottom + 1, P.stoneFriction(), P.gripSpeed(), 11);
+        return wall ? new Box(bottom, low, bottom + 1, high, P.stoneFriction(), P.gripSpeed(), block)
+                : new Box(low, bottom, high, bottom + 1, P.stoneFriction(), P.gripSpeed(), block);
     }
 
     @Test
@@ -62,10 +66,44 @@ class PhysicsMetamorphicTest {
             assertEquals(hit, HammerPhysics.substep(tiled, order, 0, 0, P), order.toString());
             assertStatesClose(reference, tiled, 1e-9, order.toString());
         }
+        var other = direction > 0 ? face(wall, joint, high, plane, side, 12) : face(wall, low, joint, plane, side, 12);
+        var mixed = List.of(initial, bridge, other);
+        for (var order : List.of(mixed, mixed.reversed())) {
+            var tiled = start.copy();
+            var blow = HammerPhysics.substep(tiled, order, 0, 0, P);
+            assertEquals(new HammerPhysics.Impact(hit.speed(), hit.scrape(), 12, 12, hit.potSpeed()),
+                         blow,
+                         order.toString());
+            assertStatesClose(reference, tiled, 1e-9, order.toString());
+        }
         var inset = face(wall, Math.min(cut, joint), Math.max(cut, joint), plane + side * .05, side);
         for (var split : List.of(List.of(initial, last), List.of(initial, inset, last))) {
             var released = HammerPhysics.substep(start.copy(), split, 0, 0, P);
             assertEquals(0, released.scrape(), split.toString());
+        }
+    }
+
+    @Test
+    void aBlowEndingOnANewSeamChoosesTheSameFlushTileInEitherOrder() {
+        var start = new PotPhysicsState(0, 0, 0, 0);
+        start.setHeadOffset(1.85, 0);
+        start.aim(1.85, 0);
+        start.vu = 110;
+        start.vv = -5;
+        double floor = start.headV() - HEAD;
+        var ref = start.copy();
+        var hit = HammerPhysics.substep(ref, List.of(face(false, 1, 3, floor, -1)), 0, 0, P);
+        double cut = ref.headU();
+        assertTrue(cut > 2 + HEAD);
+        var tiles = List.of(face(false, 1, 2, floor, -1, 11),
+                            face(false, 2, cut, floor, -1, 14),
+                            face(false, cut, 3, floor, -1, 12),
+                            face(false, 2, 3, floor - .01, -1, 1));
+        for (var order : List.of(tiles, tiles.reversed())) {
+            var tiled = start.copy();
+            var blow = HammerPhysics.substep(tiled, order, 0, 0, P);
+            assertEquals(new HammerPhysics.Impact(hit.speed(), hit.scrape(), 12, 12, hit.potSpeed()), blow);
+            assertStatesClose(ref, tiled, 1e-9, order.toString());
         }
     }
 

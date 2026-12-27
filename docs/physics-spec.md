@@ -17,7 +17,7 @@ Target behaviors and measurements in this document are verified against `Accepta
   - Mouse sensitivity multiplies the raw counts by `params.mouseSensitivity()`. Doubling sensitivity produces the exact same result as doubling raw counts.
   - The returned `Impact` reports contact speeds for that substep, driving sound effects, water splashes, and hammer-triggered block interactions:
     - `speed` is the normal closing speed at which the hammer head struck terrain, and `scrape` is the peak tangential sliding speed of the head along terrain.
-    - `strikeBlock` is the `block` ID of the box that produced `speed`, and `scrapeBlock` is the `block` ID of the box that produced `scrape`. Each is `0` when no strike or scrape occurred.
+    - `strikeBlock` is the `block` ID of the box that produced `speed`, and `scrapeBlock` is the `block` ID of the box that produced `scrape`. Each is `0` when no strike or scrape occurred. If the head has cleared that box by the end of the substep but still touches the same face, report a box under the final head position so the server can confirm the contact. Prefer the closest box along the face and break ties by the lower block ID.
     - `potSpeed` is the peak normal closing speed at which the pot or torso struck terrain. A pot resting on the ground stays near `0`.
     - Every speed in `Impact` is clamped to `[0, 160]`.
   - `terrain` is the list of 2D axis-aligned boxes (`CollisionWorld.Box`) sliced along the movement plane. Each box carries `friction`, `gripSpeed` (same meaning as `params.gripSpeed()`), and an opaque integer `block`. The physics package ignores `block` except to echo it in `Impact`; the mod passes `Block.getId(state)`.
