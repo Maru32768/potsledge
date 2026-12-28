@@ -56,7 +56,7 @@ Pushing a version tag matching `version` in `gradle.properties` (for example `v1
 
 Java formatting uses Spotless with [config/eclipse-formatter.xml](../config/eclipse-formatter.xml) and a custom brace pass (`JavaBraces`) that adds braces to single-statement `if`, `else`, `for`, `while`, and `do` blocks while keeping `else if` chains intact.
 
-Error Prone runs on both mod and test compilation with `-Werror`. A custom BugChecker (`DefaultInEnumSwitch`) forbids `default` branches in enum switches so adding an enum constant fails compilation wherever a case is missing, and `PhysicsBoundary` keeps `dev.marulabs.potsledge.physics` free of Minecraft, Fabric, Mixin, and outer mod dependencies. NullAway enforces null safety across `main` and `client` source sets.
+Error Prone runs on both mod and test compilation with `-Werror`. A custom BugChecker (`DefaultInEnumSwitch`) forbids `default` branches in enum switches so adding an enum constant fails compilation wherever a case is missing. `PhysicsBoundary` flags game and mod dependencies in `dev.marulabs.potsledge.physics`. As part of `check`, `compileIsolatedPhysics` also compiles the main physics package with only the JDK, Gson and JetBrains annotations. Keep game-specific code in the adapters. NullAway enforces null safety across `main` and `client` source sets.
 
 `check` and `build` run:
 

@@ -44,7 +44,7 @@ Run Gradle with JDK `25`; compilation, tests, and Minecraft use JDK `21`. On Win
 
 | Rule | Mechanical check |
 | --- | --- |
-| `dev.marulabs.potsledge.physics` has zero dependencies on Minecraft, Fabric, Mixin, or outer mod packages | Error Prone `PhysicsBoundary` |
+| Keep game and mod adapters outside `dev.marulabs.potsledge.physics` | `compileIsolatedPhysics` compiles the main physics sources with only the JDK, Gson and JetBrains annotations. Error Prone `PhysicsBoundary` also checks imports and inferred types in tests. |
 | Enum `switch` statements list every constant without `default` | Error Prone `DefaultInEnumSwitch` and `MissingCasesInEnumSwitch`, `javac` |
 | Treat compiler warnings as errors; enforce control-flow braces and uniform Java formatting | `-Werror`, Error Prone `MissingBraces`, Spotless `JavaBraces` and Eclipse formatter |
 | Annotate nullable types in `main` and `client` with `@Nullable` (`org.jetbrains.annotations`) | NullAway |

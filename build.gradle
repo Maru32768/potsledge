@@ -202,7 +202,21 @@ tasks.register('releaseNotes') {
     }
 }
 
+// javac can introduce game types through inferred casts, lambda signatures and varargs arrays.
+def compileIsolatedPhysics = tasks.register('compileIsolatedPhysics', JavaCompile) {
+    javaCompiler = javaToolchains.compilerFor(java.toolchain)
+    source sourceSets.main.java.matching { include 'dev/marulabs/potsledge/physics/**' }
+    classpath = configurations.compileClasspath.incoming.artifactView {
+        componentFilter { id ->
+            id instanceof ModuleComponentIdentifier &&
+                    id.moduleIdentifier.toString() in ['com.google.code.gson:gson', 'org.jetbrains:annotations']
+        }
+    }.files
+    destinationDirectory = layout.buildDirectory.dir('classes/isolatedPhysics')
+}
+
 tasks.named('check') {
+    dependsOn compileIsolatedPhysics
     dependsOn tasks.named('knotTest'), tasks.named('compileJmhJava'), tasks.named('clientSmokeClasses'), tasks.named('releaseNotes')
 }
 jar { from('LICENSE') }
