@@ -4,6 +4,10 @@ All notable changes to Pot & Sledge are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- **Contact.** The contact forms are now anonymous: they no longer require Google sign-in or record your email address. If you need a reply, send a direct message to [@Maru32768](https://x.com/Maru32768) on X.
+
 ## [1.0.0] - 2026-12-28
 
 The first public release. Everything below is new.
