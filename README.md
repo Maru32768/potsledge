@@ -172,9 +172,11 @@ Friction under the pot equals the block's `friction` multiplied by **Pot Grip** 
 
 ## Support and bug reports
 
+Do not include personal information in any of the channels below.
+
 - Contact Maru32768 via Google Forms ([English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en&usp=pp_url&entry.466085249=Pot%20%26%20Sledge) / [日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge)). The forms are anonymous and do not record your email address, so Maru32768 cannot reply to them.
 - If you need a reply, send a direct message to [@Maru32768](https://x.com/Maru32768) on X.
-- Report bugs on [GitHub Issues](https://github.com/Maru32768/potsledge/issues) with the mod version and reproduction steps. Do not include personal information in issue reports.
+- Report bugs on [GitHub Issues](https://github.com/Maru32768/potsledge/issues) with the mod version and reproduction steps.
 
 ## Development and physics specification
 
