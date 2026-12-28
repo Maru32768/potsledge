@@ -249,7 +249,9 @@ class DocsConsistencyTest {
         String anchor = hash >= 0 ? URLDecoder.decode(raw.substring(hash + 1), StandardCharsets.UTF_8) : null;
         Path target = pathPart.isEmpty() ? source : (source.getParent() == null ? Path.of(pathPart) : source.getParent()
                                                                                                             .resolve(pathPart)).normalize();
-        assertTrue(Files.exists(target), source + " links to missing file: " + raw + " (resolved: " + target + ")");
+        assertTrue(Files.exists(target),
+                   source + " links to missing file: " + raw + " (resolved: " + target
+                           + "). Check the link and the testFiles includes in build.gradle.");
         if (anchor != null && !anchor.isEmpty()) {
             assertTrue(anchors(target).contains(anchor),
                        source + " links to missing heading anchor '#" + anchor + "' in " + target);

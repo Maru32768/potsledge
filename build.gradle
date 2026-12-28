@@ -151,7 +151,22 @@ tasks.withType(ProcessResources).configureEach {
 processClientResources {
     from('demo/stage.txt') { into 'dev/marulabs/potsledge/stage' }
 }
+
+// Tests reading the checkout directly could pass with files missing from Gradle's input snapshot.
+def testFiles = fileTree(projectDir) {
+    include '*.md', 'gradle.properties', 'docs/**', 'demo/**', 'config/**', '.github/workflows/**'
+    include 'src/main/java/**', 'src/client/java/**', 'src/main/resources/**'
+}
+def testWorkspace = layout.buildDirectory.dir('test-work')
+def prepareTestWorkspace = tasks.register('prepareTestWorkspace', Sync) {
+    from testFiles
+    into testWorkspace
+}
+
 test {
+    dependsOn prepareTestWorkspace
+    inputs.files(testFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    workingDir testWorkspace
     useJUnitPlatform()
     maxHeapSize = '384m'
     jvmArgs '-Xshare:off'
@@ -159,17 +174,6 @@ test {
     systemProperty 'potsledge.stress', providers.systemProperty('potsledge.stress').getOrElse('false')
     systemProperty 'junit.jupiter.testmethod.order.default', 'org.junit.jupiter.api.MethodOrderer$Random'
     systemProperty 'junit.jupiter.testclass.order.default', 'org.junit.jupiter.api.ClassOrderer$Random'
-    inputs.dir('docs')
-    inputs.dir('.github/workflows')
-    inputs.files('README.md',
-            'README.ja.md',
-            'CHANGELOG.md',
-            'CHANGELOG.ja.md',
-            'AGENTS.md',
-            'gradle.properties',
-            'config/eclipse-formatter.xml',
-            'demo/stage.txt',
-            'demo/climb.txt')
 }
 
 tasks.register('knotTest', Test) {
