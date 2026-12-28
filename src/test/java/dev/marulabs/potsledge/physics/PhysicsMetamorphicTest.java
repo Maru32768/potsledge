@@ -102,7 +102,32 @@ class PhysicsMetamorphicTest {
         for (var order : List.of(tiles, tiles.reversed())) {
             assertEquals(impact,
                          HammerPhysics.substep(start.copy(), order, 0, 0, FREE_SLIDE),
-                         "head=" + start.headU() + " speed=" + start.vu + " " + order);
+                         () -> "head=" + start.headU() + " speed=" + start.vu + " " + order);
+        }
+    }
+
+    @Test
+    void strikeAndScrapeFollowTheSameMaterialAcrossSubdividedOverlaps() {
+        // The head starts at zero and travels five sixteenths. The lower ID wins an initial tie,
+        // but a later overlap alone cannot take the contact from a material still under the head.
+        for (int end = 1; end <= 6; end++) {
+            for (int begin = -2; begin <= end; begin++) {
+                var whole = List.of(face(false, -1, end / 16.0, 1, -1, 14), face(false, begin / 16.0, 1, 1, -1, 12));
+                var pieces = new ArrayList<Box>();
+                for (int i = -16; i < 16; i++) {
+                    if (i < end) {
+                        pieces.add(face(false, i / 16.0, (i + 1) / 16.0, 1, -1, 14));
+                    }
+                    if (i >= begin) {
+                        pieces.add(face(false, i / 16.0, (i + 1) / 16.0, 1, -1, 12));
+                    }
+                }
+                int expected = begin <= 0 || end / 16.0 < 100 * HammerPhysics.STEP_DT - HEAD ? 12 : 14;
+                for (var tiles : List.of(whole, pieces)) {
+                    assertSlideMaterial(floorBlow(-2, 100), tiles, expected);
+                    assertSlideMaterial(floorBlow(-2, -100), mirrorBoxes(tiles), expected);
+                }
+            }
         }
     }
 
