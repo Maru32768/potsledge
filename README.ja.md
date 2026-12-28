@@ -172,7 +172,8 @@ Modを導入すれば、上の動画のコースをすぐに登れます。
 
 ## お問い合わせと不具合報告
 
-- Maru32768へはGoogleフォーム([日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge) / [English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en&usp=pp_url&entry.466085249=Pot%20%26%20Sledge))から連絡できます。送信にはGoogleへのログインが必要で、返信先としてGoogleアカウントの確認済みメールアドレスが記録されます。
+- Maru32768へはGoogleフォーム([日本語](https://docs.google.com/forms/d/e/1FAIpQLSdgfRss7sVtDRWDtao-zDIfPV3f_jzb_b5umTL6CDnu2GB4Qw/viewform?hl=ja&usp=pp_url&entry.1319282868=Pot%20%26%20Sledge) / [English](https://docs.google.com/forms/d/e/1FAIpQLSeUrPUiFC22YfD1WM-jhuP8qKXAvvHuHuJCGFc76T_AFvKn0g/viewform?hl=en&usp=pp_url&entry.466085249=Pot%20%26%20Sledge))から連絡できます。フォームは匿名で、メールアドレスを記録しないため、フォームへの返信はできません。
+- 返信が必要なときは、Xの[@Maru32768](https://x.com/Maru32768)にDMを送ってください。
 - 不具合は[GitHub Issues](https://github.com/Maru32768/potsledge/issues)に、Modのバージョンと再現手順を添えて報告してください。個人情報は書き込まないでください。
 
 ## 開発と物理仕様(英語)
