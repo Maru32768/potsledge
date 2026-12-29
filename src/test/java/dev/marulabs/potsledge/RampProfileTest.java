@@ -154,6 +154,42 @@ class RampProfileTest {
     }
 
     @Test
+    void parallelBeltsUseTheCloserLaneDespiteRoundoffInTheClippedNormals() {
+        var plane = new PlaneBasis(5);
+        var profile = new RampProfile(Direction.EAST, false, 0, .25);
+        var faces = new ArrayList<Box>();
+        for (var pos : List.of(BlockPos.ZERO.north(), BlockPos.ZERO)) {
+            profile.slice(pos, plane, .05, -.35, new Surface(.6, 12), 10 - pos.getZ(), (whole, box) -> {
+                if (box.inclined()) {
+                    var belt = new Belt(Belt.Face.TOP, pos.getZ() < 0 ? 2 : -2);
+                    faces.add(box.withBelt(belt));
+                }
+            });
+        }
+        assertEquals(2, faces.size());
+        assertEquals(faces.getFirst()
+                          .upperGrade(),
+                     faces.getLast()
+                          .upperGrade(),
+                     1e-12);
+        assertTrue(faces.getFirst()
+                        .left() < 0
+                && faces.getLast()
+                        .left() > 0);
+        var s = new PotPhysicsState(.05, .25 * (.05 + HALF), -.35, 5);
+        s.setHeadOffset(-1, .95);
+        s.aim(-1, .95);
+        var expected = s.copy();
+        var reversed = s.copy();
+        HammerPhysics.substep(expected, List.of(faces.getFirst()), 0, 0, PhysicsParams.DEFAULT);
+        HammerPhysics.substep(s, faces, 0, 0, PhysicsParams.DEFAULT);
+        HammerPhysics.substep(reversed, faces.reversed(), 0, 0, PhysicsParams.DEFAULT);
+        assertTrue(expected.vu > 0);
+        assertEquals(expected.vu, s.vu, EPS);
+        assertEquals(expected.vu, reversed.vu, EPS);
+    }
+
+    @Test
     void aConveyorDoesNotDriveTheHorizontalCapAtTheEndOfItsSlope() {
         var ramp = new RampProfile(Direction.EAST, false, 0, 1);
         for (int yaw : new int[]{45, 135}) {

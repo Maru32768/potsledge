@@ -87,7 +87,7 @@ Find these in the Building Blocks tab in Creative mode. To edit an Adjustable Pl
   - The steepest ramp needs an extra empty cell above it (below it for ceilings). Breaking either half removes both.
 - **Conveyor belts.** Place a Conveyor Belt facing the direction of travel and ride it in the pot. Place a Vertical Conveyor Belt against a wall and press the hammer head against the arrows to move it up or down.
   - The arrows show which way the belt runs. Each yellow bar means one block per second. In Creative mode, right-click with empty hands to cycle through `1` to `4` blocks per second (default `2`). Sneak and right-click to reverse the belt.
-  - Conveyor Ramps fit floors and ceilings at the same four grades as stone ramps. Only the sloping face carries you. If the pot touches a moving belt and a stationary surface with the same grip at a crest, the moving belt takes over. Speed is measured along the slope. Matching ramps carry you across the joins even on a diagonal. Cross at right angles to avoid being carried. Both halves of the steepest belt share a speed and direction when you right-click either half. Use the debug stick to set `section` on a shallow belt.
+  - Conveyor Ramps fit floors and ceilings at the same four grades as stone ramps. Only the sloping face carries you. If the pot touches a moving belt and a stationary surface with the same grip at a crest, the moving belt takes over. Speed is measured along the slope. Matching ramps carry you across the joins even on a diagonal. Cross at right angles to avoid being carried. Where parallel belts meet, the closer surface takes you. Both halves of the steepest belt share a speed and direction when you right-click either half. Use the debug stick to set `section` on a shallow belt.
 
 The mod registers course blocks on both sides. Older clients without these blocks cannot join a server running this version.
 
@@ -160,6 +160,7 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 | Wool, carpets, beds, sponges, mud, clay | `0.27` | `9` |
 | Soul sand, cactus | `0.3` | `10` |
 | Honey blocks | `0.4` | `12` |
+| Conveyor belts and conveyor ramps | `0.6` | `12` |
 
 These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally within each setting's bounds when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material; unrecognized blocks use the slider values directly.
 

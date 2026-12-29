@@ -928,8 +928,8 @@ final class Solver {
                 boolean fresh = distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0;
                 seen |= 1 << slot;
                 narrowed |= !fresh && distance < gap[slot];
-                if (fresh || rub > friction[slot] || (rub == friction[slot] && (abs(nx) > abs(normalX[slot])
-                        || (nx == normalX[slot] && preferContact(mass, box, slot, nx, ny))))) {
+                if (fresh || rub > friction[slot]
+                        || (rub == friction[slot] && preferContact(mass, box, slot, nx, ny))) {
                     selectFace(slot, box, nx, ny, back, ahead);
                 }
                 friction[slot] = fresh ? rub : max(friction[slot], rub);
@@ -945,6 +945,14 @@ final class Solver {
     }
 
     private boolean preferContact(int mass, Box box, int slot, double nx, double ny) {
+        // Slicing the same plane at different widths can change the reconstructed normal by a few ulps.
+        // Quantize once per face so three nearly parallel faces still have a transitive ordering.
+        if (nx != normalX[slot]) {
+            long steepness = round(abs(nx) / TOUCH), previous = round(abs(normalX[slot]) / TOUCH);
+            if (steepness != previous) {
+                return steepness > previous;
+            }
+        }
         boolean active = box.beltSpeed(nx, ny) != 0;
         // At the crest the next belt overlaps the pot before its center leaves the stationary end cap.
         return active != (beltSpeed[slot] != 0) ? active : nearerBox(mass, box, contactBox[slot], ny != 0);
