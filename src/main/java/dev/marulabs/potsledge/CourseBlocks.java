@@ -37,17 +37,28 @@ public final class CourseBlocks {
                                                                                                      PLATFORM)
                                                                                                  .build(null);
 
-    public static final Map<RampBlock.Grade, RampBlock> STONE_RAMPS = ramps(Blocks.STONE);
-    public static final Map<RampBlock.Grade, RampBlock> ICE_RAMPS = ramps(Blocks.PACKED_ICE);
+    public static final ConveyorBlock CONVEYOR = new ConveyorBlock(beltProperties(), false);
+    public static final ConveyorBlock WALL_CONVEYOR = new ConveyorBlock(beltProperties(), true);
 
-    private static Map<RampBlock.Grade, RampBlock> ramps(Block material) {
+    private static Properties beltProperties() {
+        return Properties.ofFullCopy(Blocks.IRON_BLOCK)
+                         .forceSolidOn()
+                         .noOcclusion();
+    }
+
+    public static final Map<RampBlock.Grade, RampBlock> STONE_RAMPS = ramps(Blocks.STONE, false);
+    public static final Map<RampBlock.Grade, RampBlock> ICE_RAMPS = ramps(Blocks.PACKED_ICE, false);
+    public static final Map<RampBlock.Grade, RampBlock> CONVEYOR_RAMPS = ramps(Blocks.IRON_BLOCK, true);
+
+    private static Map<RampBlock.Grade, RampBlock> ramps(Block material, boolean conveyor) {
         var blocks = new EnumMap<RampBlock.Grade, RampBlock>(RampBlock.Grade.class);
         for (var grade : RampBlock.Grade.values()) {
             blocks.put(grade,
                        RampBlock.create(grade,
                                         Properties.ofFullCopy(material)
                                                   .forceSolidOn()
-                                                  .noOcclusion()));
+                                                  .noOcclusion(),
+                                        conveyor));
         }
         return Collections.unmodifiableMap(blocks);
     }
@@ -61,6 +72,9 @@ public final class CourseBlocks {
         register("crumbling_platform", CRUMBLING_PLATFORM);
         STONE_RAMPS.forEach((grade, block) -> register("stone_ramp_" + grade.suffix, block));
         ICE_RAMPS.forEach((grade, block) -> register("ice_ramp_" + grade.suffix, block));
+        register("conveyor", CONVEYOR);
+        register("wall_conveyor", WALL_CONVEYOR);
+        CONVEYOR_RAMPS.forEach((grade, block) -> register("conveyor_ramp_" + grade.suffix, block));
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                           PotSledge.id("crumbling_platform"),
                           CRUMBLING_PLATFORM_ENTITY);
@@ -81,8 +95,12 @@ public final class CourseBlocks {
     }
 
     static boolean canEdit(ServerPlayer player, BlockPos pos) {
-        var level = player.serverLevel();
         return player.isAlive() && player.isCreative() && player.mayBuild() && player.canInteractWithBlock(pos, 0)
-                && level.isLoaded(pos) && level.mayInteract(player, pos) && player.mayInteract(level, pos);
+                && mayInteract(player, pos);
+    }
+
+    static boolean mayInteract(ServerPlayer player, BlockPos pos) {
+        var level = player.serverLevel();
+        return level.isLoaded(pos) && level.mayInteract(player, pos) && player.mayInteract(level, pos);
     }
 }

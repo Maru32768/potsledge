@@ -47,6 +47,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 public final class ClientSmokeMod implements ClientModInitializer {
     private static final boolean ENABLED = Boolean.getBoolean("potsledge.clientSmokeTest");
@@ -66,6 +67,8 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private float initialClientTargetU;
     private volatile Throwable serverError;
     private int tick;
+    private int conveyorTick;
+    private int rampBeltTick;
     private int waitTicks;
     private boolean creatingWorld;
 
@@ -90,6 +93,19 @@ public final class ClientSmokeMod implements ClientModInitializer {
         watchdog.start();
 
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+    }
+
+    private void onServer(Minecraft mc, Consumer<ServerPlayer> action) {
+        var server = mc.getSingleplayerServer();
+        server.execute(() -> {
+            try {
+                action.accept(server.getPlayerList()
+                                    .getPlayers()
+                                    .getFirst());
+            } catch (Throwable t) {
+                serverError = t;
+            }
+        });
     }
 
     private void onTick(Minecraft mc) {
@@ -141,16 +157,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                                  .orElseThrow()
                                  .value() instanceof PotDecorationRecipe),
                         "client armor_dye must stay vanilla");
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> {
-                    try {
-                        setupPot(server.getPlayerList()
-                                       .getPlayers()
-                                       .getFirst());
-                    } catch (Throwable t) {
-                        serverError = t;
-                    }
-                });
+                onServer(mc, this::setupPot);
             } else if (tick == 15) {
                 require(setupDone, "integrated server setup did not finish");
                 require(mc.player.getVehicle() instanceof PotEntity pot && pot.getId() == potId,
@@ -174,25 +181,17 @@ public final class ClientSmokeMod implements ClientModInitializer {
                                                                                          .targetU()
                         - initialClientTargetU) > 1e-3, "client pose did not respond to aiming");
                 saveScreenshot(mc, "riding.png");
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> {
-                    try {
-                        var player = server.getPlayerList()
-                                           .getPlayers()
-                                           .getFirst();
-                        require(player.getVehicle() instanceof PotEntity serverPot && serverPot.getId() == potId,
-                                "server player must still be riding");
-                        var serverPot = (PotEntity) player.getVehicle();
-                        require(serverPot.generation() == initialGen,
-                                "runaway PotCorrection detected: " + initialGen + " -> " + serverPot.generation());
-                        require(Math.abs(serverPot.angle() - initialServerAngle) > 1e-3 || Math.abs(serverPot.snapshot()
-                                                                                                             .targetU()
-                                - initialServerTargetU) > 1e-3 || Math.abs(serverPot.getX() - initialServerX) > 1e-3,
-                                "server pose did not respond to client aiming");
-                        serverVerified = true;
-                    } catch (Throwable t) {
-                        serverError = t;
-                    }
+                onServer(mc, player -> {
+                    require(player.getVehicle() instanceof PotEntity serverPot && serverPot.getId() == potId,
+                            "server player must still be riding");
+                    var serverPot = (PotEntity) player.getVehicle();
+                    require(serverPot.generation() == initialGen,
+                            "runaway PotCorrection detected: " + initialGen + " -> " + serverPot.generation());
+                    require(Math.abs(serverPot.angle() - initialServerAngle) > 1e-3 || Math.abs(serverPot.snapshot()
+                                                                                                         .targetU()
+                            - initialServerTargetU) > 1e-3 || Math.abs(serverPot.getX() - initialServerX) > 1e-3,
+                            "server pose did not respond to client aiming");
+                    serverVerified = true;
                 });
             } else if (tick == 50) {
                 mc.setScreen(new PhysicsTuningScreen(null));
@@ -228,17 +227,9 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 ClientPlayNetworking.send(new PotDismountC2SPayload(potId));
             } else if (tick == 72) {
                 require(mc.player.getVehicle() == null, "client should have dismounted cleanly");
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> {
-                    try {
-                        var player = server.getPlayerList()
-                                           .getPlayers()
-                                           .getFirst();
-                        CourseBlockSmoke.place(player);
-                        CrumbleSmoke.place(player.serverLevel());
-                    } catch (Throwable t) {
-                        serverError = t;
-                    }
+                onServer(mc, player -> {
+                    CourseBlockSmoke.place(player);
+                    CrumbleSmoke.place(player.serverLevel());
                 });
             } else if (tick == 82) {
                 CourseBlockSmoke.edit(mc);
@@ -246,25 +237,26 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 require(serverVerified, "integrated server pose verification did not complete");
                 CourseBlockSmoke.verify(mc);
                 var strike = CrumbleSmoke.predict((PotEntity) mc.level.getEntity(potId));
-                var server = mc.getSingleplayerServer();
-                server.execute(() -> {
-                    try {
-                        var rider = server.getPlayerList()
-                                          .getPlayers()
-                                          .getFirst();
-                        CrumbleSmoke.confirm(rider, strike);
-                        RampSmoke.place(rider);
-                    } catch (Throwable t) {
-                        serverError = t;
-                    }
+                onServer(mc, rider -> {
+                    CrumbleSmoke.confirm(rider, strike);
+                    RampSmoke.place(rider);
                 });
-            } else if (tick > 96 && crumble.recovered(mc.level)) {
+            } else if (tick > 96 && conveyorTick == 0 && crumble.recovered(mc.level)) {
                 RampSmoke.verify(mc);
+                conveyorTick = tick;
+                onServer(mc, ConveyorSmoke::place);
+            } else if (conveyorTick > 0 && rampBeltTick == 0 && tick > conveyorTick + 20 && ConveyorSmoke.ready(mc)) {
+                ConveyorSmoke.verify(mc);
+                rampBeltTick = tick;
+                onServer(mc, ConveyorSmoke::placeRamps);
+            } else if (rampBeltTick > 0 && tick > rampBeltTick + 20 && ConveyorSmoke.rampsReady(mc)) {
+                ConveyorSmoke.verifyRamps(mc);
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();
-            } else if (tick > 240) {
-                throw new AssertionError("crumbling platform confirmation and recovery missing");
+            } else if (conveyorTick == 0 ? tick > 240 : tick > Math.max(conveyorTick, rampBeltTick) + 100) {
+                throw new AssertionError(conveyorTick == 0 ? "crumbling platform confirmation and recovery missing"
+                        : "conveyor states not received");
             }
         } catch (Throwable t) {
             finished.set(true);

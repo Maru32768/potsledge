@@ -73,7 +73,7 @@ final class Solver {
     private double sweptSpeed;
     private int sweptDirection;
     private @Nullable Box sweptSource;
-    private final double[] gap, depth;
+    private final double[] gap, depth, beltSpeed;
     final double[] friction;
     private final Box[] contactBox;
     // The head can slide onto another tile after the first axis stops, so keep the box until both axes settle.
@@ -94,6 +94,7 @@ final class Solver {
         normalY = slots == AXES ? FLAT_Y : Arrays.copyOf(FLAT_Y, slots);
         gap = new double[slots];
         depth = new double[slots];
+        beltSpeed = new double[slots];
         friction = new double[slots];
         contactBox = new Box[slots];
         clearBack = new double[slots];
@@ -275,7 +276,7 @@ final class Solver {
                     swingSpeed += wallWeight * (cos * hold - sin * push - swingSpeed);
                     extendSpeed += wallWeight * (sin * hold + cos * push - extendSpeed);
                     // With no motion along the wall, even a tiny grip impulse can change when the head lets go.
-                    if (wall < AXES && wallWeight == 1 && abs(approachY) <= TOUCH) {
+                    if (wall < AXES && wallWeight == 1 && beltSpeed[wall] == 0 && abs(approachY) <= TOUCH) {
                         friction[wall] = 0;
                     }
                 }
@@ -334,7 +335,8 @@ final class Solver {
                 pot = max(pot, -(bodyX * nx + bodyY * ny));
                 continue;
             }
-            double strike = -(approachX * nx + approachY * ny), rub = abs(vy[HAMMER] * nx - vx[HAMMER] * ny);
+            double strike = -(approachX * nx + approachY * ny),
+                    rub = abs(vy[HAMMER] * nx - vx[HAMMER] * ny - beltSpeed[slot]);
             if (strike > hit) {
                 hit = strike;
                 strikeBox = contactBox[slot];
@@ -592,8 +594,8 @@ final class Solver {
         return direction == FLOOR ? box.top() : box.bottom();
     }
 
-    private boolean nearerHead(Box candidate, Box current, boolean vertical) {
-        return candidate.nearerThan(current, !vertical, vertical ? px[HAMMER] : py[HAMMER]);
+    private boolean nearerBox(int mass, Box candidate, Box current, boolean vertical) {
+        return candidate.nearerThan(current, !vertical, vertical ? px[mass] : py[mass]);
     }
 
     private int impactBlock(@Nullable Box source, int direction) {
@@ -681,7 +683,8 @@ final class Solver {
                        source.block(),
                        source.springy()).withRises((right - left) * source.lowerGrade(),
                                                    (right - left) * source.upperGrade())
-                                        .clipSides(sideLeft, sideRight);
+                                        .clipSides(sideLeft, sideRight)
+                                        .withBelt(source.belt());
     }
 
     private int inclineMaterial(Box source, int direction) {
@@ -695,7 +698,7 @@ final class Solver {
         Box best = null;
         for (Box box : terrain) {
             if (x >= box.left() - TOUCH && x <= box.right() + TOUCH && sameIncline(source, box, upper)
-                    && (best == null || nearerHead(box, best, true))) {
+                    && (best == null || nearerBox(HAMMER, box, best, true))) {
                 best = box;
             }
         }
@@ -910,7 +913,7 @@ final class Solver {
                     // A head that arrives skimming a face slides along it almost freely and only bites once it
                     // has slowed, so a hammer swung under the pot grazes the floor instead of stopping dead on it.
                     // Each block's own grip speed decides this before the blocks of one face are compared.
-                    double sliding = abs(approachY * nx - approachX * ny);
+                    double sliding = abs(approachY * nx - approachX * ny - box.beltSpeed(nx, ny));
                     double skim = clamp(sliding / box.gripSpeed() - 1, 0, 1);
                     rub = box.friction() * (params.headGrip() + skim * (params.headSlip() - params.headGrip()));
                 }
@@ -925,8 +928,8 @@ final class Solver {
                 boolean fresh = distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0;
                 seen |= 1 << slot;
                 narrowed |= !fresh && distance < gap[slot];
-                if (fresh || rub > friction[slot] || (rub == friction[slot] && (abs(nx) > abs(normalX[slot])
-                        || (nx == normalX[slot] && mass == HAMMER && nearerHead(box, contactBox[slot], vertical))))) {
+                if (fresh || rub > friction[slot]
+                        || (rub == friction[slot] && preferContact(mass, box, slot, nx, ny))) {
                     selectFace(slot, box, nx, ny, back, ahead);
                 }
                 friction[slot] = fresh ? rub : max(friction[slot], rub);
@@ -941,8 +944,23 @@ final class Solver {
         return narrowed;
     }
 
+    private boolean preferContact(int mass, Box box, int slot, double nx, double ny) {
+        // Slicing the same plane at different widths can change the reconstructed normal by a few ulps.
+        // Quantize once per face so three nearly parallel faces still have a transitive ordering.
+        if (nx != normalX[slot]) {
+            long steepness = round(abs(nx) / TOUCH), previous = round(abs(normalX[slot]) / TOUCH);
+            if (steepness != previous) {
+                return steepness > previous;
+            }
+        }
+        boolean active = box.beltSpeed(nx, ny) != 0;
+        // At the crest the next belt overlaps the pot before its center leaves the stationary end cap.
+        return active != (beltSpeed[slot] != 0) ? active : nearerBox(mass, box, contactBox[slot], ny != 0);
+    }
+
     private void selectFace(int slot, Box box, double nx, double ny, double back, double ahead) {
         contactBox[slot] = box;
+        beltSpeed[slot] = box.beltSpeed(nx, ny);
         if (slot >= AXES) {
             normalX[slot] = nx;
             normalY[slot] = ny;
@@ -982,7 +1000,7 @@ final class Solver {
             vx[point] += normal * inverse[mass][point] * nx;
             vy[point] += normal * inverse[mass][point] * ny;
         }
-        double sliding = vy[mass] * nx - vx[mass] * ny;
+        double sliding = vy[mass] * nx - vx[mass] * ny - beltSpeed[slot];
         // With no retries left, the grip may only decrease. Following increases in the normal load
         // here would let coupled wall and floor friction feed on each other.
         if (lastSolve) {
@@ -1104,8 +1122,8 @@ final class Solver {
                 }
                 double limit = move > 0 && high <= boxLow + TOUCH ? max(0, boxLow - high)
                         : move < 0 && low >= boxHigh - TOUCH ? min(0, boxHigh - low) : move;
-                if (abs(limit) < abs(free)
-                        || (mass == HAMMER && swept != null && limit == free && nearerHead(box, swept, vertical))) {
+                if (abs(limit) < abs(free) || (mass == HAMMER && swept != null && limit == free
+                        && nearerBox(HAMMER, box, swept, vertical))) {
                     free = limit;
                     swept = box;
                 }

@@ -96,7 +96,7 @@ final class RampSmoke {
         require(ramps == 1, "expected a single incline " + state);
     }
 
-    private static Vec3 vertex(BakedQuad quad, int index) {
+    static Vec3 vertex(BakedQuad quad, int index) {
         int[] data = quad.getVertices();
         int off = index * data.length / 4;
         return new Vec3(Float.intBitsToFloat(data[off]),

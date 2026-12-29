@@ -1,4 +1,12 @@
 {
+  "block.potsledge.conveyor_ramp_1_4": "傾斜ベルトコンベア(1/4、14°)",
+  "block.potsledge.conveyor_ramp_1_2": "傾斜ベルトコンベア(1/2、27°)",
+  "block.potsledge.conveyor_ramp_1": "傾斜ベルトコンベア(1、45°)",
+  "block.potsledge.conveyor_ramp_2": "傾斜ベルトコンベア(2、63°)",
+  "block.potsledge.conveyor": "ベルトコンベア",
+  "block.potsledge.wall_conveyor": "壁掛けベルトコンベア",
+  "message.potsledge.conveyor.forward": "ベルトを正転(毎秒%sブロック)",
+  "message.potsledge.conveyor.reverse": "ベルトを逆転(毎秒%sブロック)",
   "block.potsledge.stone_ramp_1_4": "石の坂(1/4、14°)",
   "block.potsledge.stone_ramp_1_2": "石の坂(1/2、27°)",
   "block.potsledge.stone_ramp_1": "石の坂(1、45°)",

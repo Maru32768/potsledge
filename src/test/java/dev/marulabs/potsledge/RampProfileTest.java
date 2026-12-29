@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge;
 
+import dev.marulabs.potsledge.physics.CollisionWorld.Belt;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PhysicsParams;
@@ -150,6 +151,107 @@ class RampProfileTest {
             }
         }
         return boxes;
+    }
+
+    @Test
+    void parallelBeltsUseTheCloserLaneDespiteRoundoffInTheClippedNormals() {
+        var plane = new PlaneBasis(5);
+        var profile = new RampProfile(Direction.EAST, false, 0, .25);
+        var faces = new ArrayList<Box>();
+        for (var pos : List.of(BlockPos.ZERO.north(), BlockPos.ZERO)) {
+            profile.slice(pos, plane, .05, -.35, new Surface(.6, 12), 10 - pos.getZ(), (whole, box) -> {
+                if (box.inclined()) {
+                    var belt = new Belt(Belt.Face.TOP, pos.getZ() < 0 ? 2 : -2);
+                    faces.add(box.withBelt(belt));
+                }
+            });
+        }
+        assertEquals(2, faces.size());
+        assertEquals(faces.getFirst()
+                          .upperGrade(),
+                     faces.getLast()
+                          .upperGrade(),
+                     1e-12);
+        assertTrue(faces.getFirst()
+                        .left() < 0
+                && faces.getLast()
+                        .left() > 0);
+        var s = new PotPhysicsState(.05, .25 * (.05 + HALF), -.35, 5);
+        s.setHeadOffset(-1, .95);
+        s.aim(-1, .95);
+        var expected = s.copy();
+        var reversed = s.copy();
+        HammerPhysics.substep(expected, List.of(faces.getFirst()), 0, 0, PhysicsParams.DEFAULT);
+        HammerPhysics.substep(s, faces, 0, 0, PhysicsParams.DEFAULT);
+        HammerPhysics.substep(reversed, faces.reversed(), 0, 0, PhysicsParams.DEFAULT);
+        assertTrue(expected.vu > 0);
+        assertEquals(expected.vu, s.vu, EPS);
+        assertEquals(expected.vu, reversed.vu, EPS);
+    }
+
+    @Test
+    void aConveyorDoesNotDriveTheHorizontalCapAtTheEndOfItsSlope() {
+        var ramp = new RampProfile(Direction.EAST, false, 0, 1);
+        for (int yaw : new int[]{45, 135}) {
+            var belt = new Belt(Belt.Face.TOP, copySign(2, cos(toRadians(yaw))));
+            var boxes = slice(ramp, yaw, .5, .5).stream()
+                                                .map(b -> b.inclined() ? b.withBelt(belt) : b)
+                                                .toList();
+            assertEquals(2, boxes.size());
+            var incline = boxes.stream()
+                               .filter(Box::inclined)
+                               .findFirst()
+                               .orElseThrow();
+            var s = new PotPhysicsState(.5, 1, .5, yaw);
+            s.u = incline.upperRise() > 0 ? incline.right() : incline.left();
+            s.setHeadOffset(0, 1.1);
+            s.aim(0, 1.1);
+            var reversed = s.copy();
+            HammerPhysics.substep(s, boxes, 0, 0, PhysicsParams.DEFAULT);
+            HammerPhysics.substep(reversed, boxes.reversed(), 0, 0, PhysicsParams.DEFAULT);
+            assertEquals(s.vu, reversed.vu, 1e-10);
+            assertEquals(0, s.vu, 1e-10);
+            assertTrue(s.load > 0);
+        }
+    }
+
+    @Test
+    void skimmingAFlatCapOnAConveyorRampDoesNotInterruptTheRide() {
+        var rubber = new Surface(.6, 12);
+        for (int yaw : new int[]{2, 10, 15, 17, 23, 45, 74, 109, 163, 178}) {
+            double cosine = cos(toRadians(yaw));
+            for (double rise : new double[]{.25, .5, 1, 2}) {
+                double grade = rise * cosine;
+                var pieces = placedRun(rise, yaw, rubber);
+                var surface = new Box(-10,
+                                      -21,
+                                      10,
+                                      10 * abs(grade) + (rise - abs(grade)) * HALF,
+                                      .6,
+                                      12,
+                                      11).withRises(0, 20 * grade);
+                for (int sign : new int[]{-1, 1}) {
+                    var belt = new Belt(Belt.Face.TOP, sign * 4 * cosine * hypot(1, rise) / hypot(1, grade));
+                    var tiles = pieces.stream()
+                                      .map(box -> box.inclined() ? box.withBelt(belt) : box)
+                                      .toList();
+                    var continuous = List.of(surface.withBelt(belt));
+                    var pose = new PotPhysicsState(0, rise * HALF, .5, yaw);
+                    pose.setHeadOffset(grade < 0 ? 1 : -1, 1);
+                    pose.aim(pose.headRelU(), 1);
+                    var expected = pose.copy();
+                    String context = "yaw=" + yaw + " rise=" + rise + " sign=" + sign;
+                    for (int i = 0; i < 240; i++) {
+                        HammerPhysics.substep(expected, continuous, 0, 0, PhysicsParams.DEFAULT);
+                        HammerPhysics.substep(pose, tiles, 0, 0, PhysicsParams.DEFAULT);
+                        assertEquals(expected.u, pose.u, 1e-7, context);
+                        assertEquals(expected.v, pose.v, 1e-7, context);
+                        assertEquals(expected.vu, pose.vu, 1e-7, context);
+                        assertEquals(expected.vv, pose.vv, 1e-7, context);
+                    }
+                }
+            }
+        }
     }
 
     @Test

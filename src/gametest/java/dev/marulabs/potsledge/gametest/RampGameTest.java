@@ -38,7 +38,7 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
 
 public final class RampGameTest implements FabricGameTest {
-    private static boolean place(ServerPlayer player, Block block, BlockPos pos, Direction face) {
+    static boolean place(ServerPlayer player, Block block, BlockPos pos, Direction face) {
         return place(player, new ItemStack(block), pos, face);
     }
 
