@@ -73,6 +73,7 @@ final class Solver {
     private final double[] normalX, normalY;
     private final TerrainClip clip = new TerrainClip();
     private double sweptSpeed;
+    private int squeezed;
     private int sweptDirection;
     private @Nullable Box sweptSource;
     private final double[] gap, depth, tangentSpeed, normalSpeed;
@@ -189,6 +190,9 @@ final class Solver {
         Arrays.fill(gap, POSITIVE_INFINITY);
         collect(BODY, approachX, approachY, params);
         collect(HAMMER, approachX, approachY, params);
+        if (moving) {
+            limitClosingFaces();
+        }
 
         // The projection after the sweep owns any length outside the travel; correcting it through the
         // velocity as well would add energy.
@@ -482,6 +486,25 @@ final class Solver {
                             impactBlock(strikeBox, strikeDir),
                             impactBlock(scrapeBox, scrapeDir),
                             (float) min(160, pot));
+    }
+
+    // Opposite contacts can demand incompatible speeds. Iterating that pair would keep
+    // adding pressure and grip even when the mass has no room to move with the deck.
+    private void limitClosingFaces() {
+        for (int slot = 0; slot < slots; slot++) {
+            if (normalSpeed[slot] <= 0) {
+                continue;
+            }
+            // Opposite axes are adjacent. Opposite quadrants differ in both sign bits.
+            int other = slot ^ (slot < AXES ? 1 : 3);
+            if ((normalSpeed[slot] + normalSpeed[other]) * dt <= gap[slot] + gap[other]
+                    || abs(normalX[slot] + normalX[other]) > TOUCH || abs(normalY[slot] + normalY[other]) > TOUCH) {
+                continue;
+            }
+            normalSpeed[slot] = max(0, -normalSpeed[other]);
+            depth[slot] = 0;
+            squeezed |= 1 << slot;
+        }
     }
 
     private void rebound(double bodyX, double bodyY, double approachX, double approachY, PhysicsParams params) {
@@ -1117,7 +1140,7 @@ final class Solver {
         sweptSpeed = 0;
         sweptSource = null;
         double remaining = moving && resolve ? dt : 0;
-        double elapsed = 0;
+        double elapsed = 0, lastX = 0, lastY = 0;
         var obstacles = resolve ? traces : terrain;
         for (int pass = 0; pass < 6 && (dx != 0 || dy != 0 || remaining > 0); pass++) {
             if (mass == BODY && (!resolve || moving)) {
@@ -1137,23 +1160,33 @@ final class Solver {
             elapsed += remaining * clip.time;
             remaining *= 1 - clip.time;
             double surfaceNormalSpeed = block.normalSpeed(nx, ny);
-            // At a grazing angle the line of intersection can outrun either mass. It may
-            // overtake us, but it cannot grant extra travel or hide the next fixed obstacle.
+            int direction = direction(nx, ny);
+            int slot = slot(mass, direction);
             if (resolve && surfaceNormalSpeed > 0) {
+                // Retrying a pushing face against its opposite would spend every pass at
+                // time zero, losing the rest of the motion along the stationary surface.
+                boolean pinned = ((squeezed & (1 << slot)) != 0 && block == contactBox[slot])
+                        || (clip.time <= TOUCH && abs(nx + lastX) <= TOUCH && abs(ny + lastY) <= TOUCH);
+                // A grazing intersection can outrun either mass. The deck may overtake us,
+                // but it cannot grant extra travel or hide the next fixed obstacle.
                 double outward = remaining * surfaceNormalSpeed - dx * nx - dy * ny;
-                if (surfaceNormalSpeed > HammerPhysics.MAX_POT_SPEED
+                if (pinned || surfaceNormalSpeed > HammerPhysics.MAX_POT_SPEED
                         || (mass == BODY && reachableFraction(dx + nx * outward, dy + ny * outward) < 1)) {
                     obstacles = obstacles.stream()
                                          .filter(candidate -> candidate != block)
                                          .toList();
+                    if (pinned) {
+                        continue;
+                    }
                     surfaceNormalSpeed = min(surfaceNormalSpeed, HammerPhysics.MAX_POT_SPEED);
                 }
             }
+            lastX = nx;
+            lastY = ny;
             double inward = dx * nx + dy * ny - remaining * surfaceNormalSpeed;
             dx -= nx * inward;
             dy -= ny * inward;
-            int direction = direction(nx, ny);
-            if (resolve && !(normalImpulse[slot(mass, direction)] > 0 && abs(inward) <= TOUCH)) {
+            if (resolve && !(normalImpulse[slot] > 0 && abs(inward) <= TOUCH)) {
                 double speed = surfaceNormalSpeed - (vx[mass] * nx + vy[mass] * ny);
                 if (speed > sweptSpeed) {
                     sweptSpeed = speed;

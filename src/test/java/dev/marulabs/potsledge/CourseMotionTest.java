@@ -4,6 +4,7 @@ import dev.marulabs.potsledge.CourseMotion.Cleats;
 import dev.marulabs.potsledge.CourseMotion.Travel;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
+import dev.marulabs.potsledge.physics.PacketValidation;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
@@ -62,6 +63,22 @@ class CourseMotionTest {
         }
         assertEquals(0, travel.offset(-120, -120, 0));
         assertEquals(3.75, travel.offset(-120, -102, .25), 1e-10);
+    }
+
+    @Test
+    void theServerTravelAllowanceCoversTheFastestDeckAndBelt() {
+        var fastest = new Travel(Travel.MAX_AMPLITUDE, Travel.MIN_PERIOD);
+        double deck = fastest.offset(0, 0, .5) - fastest.offset(0, 0, -.5);
+        double belt = ConveyorBlock.SPEED.getPossibleValues()
+                                         .stream()
+                                         .mapToInt(Integer::intValue)
+                                         .max()
+                                         .orElseThrow() / 20.0;
+        for (double travel : new double[]{deck, belt}) {
+            var state = new PacketValidation.State(PacketValidation.MAX_STEP_DIST + travel, 0, 0, 0, 0, 1, 1, 0, 0, 0);
+            assertFalse(PacketValidation.valid(state, true, 0, 0, 0, 0));
+            assertTrue(PacketValidation.valid(state, true, 0, 0, 0, 0, () -> travel));
+        }
     }
 
     private record Strip(double from, double to) {

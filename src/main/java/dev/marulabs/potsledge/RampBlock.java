@@ -222,6 +222,11 @@ public class RampBlock extends HorizontalDirectionalBlock {
                       .isAir()
                     || !level.setBlockAndUpdate(other, withSection(state, 1 - section(state)))) {
                 level.removeBlock(pos, false);
+            } else if (this instanceof CleatedBelt && level.getBlockEntity(pos) instanceof CourseMotionEntity first
+                    && level.getBlockEntity(other) instanceof CourseMotionEntity second && !first.motion()
+                                                                                                 .equals(second.motion())) {
+                // BlockItem restores copied block entity data only on the cell the player clicked.
+                second.update(first.motion());
             }
         }
     }

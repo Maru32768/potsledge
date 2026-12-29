@@ -42,7 +42,7 @@ public final class RampGameTest implements FabricGameTest {
         return place(player, new ItemStack(block), pos, face);
     }
 
-    private static boolean place(ServerPlayer player, ItemStack item, BlockPos pos, Direction face) {
+    static boolean place(ServerPlayer player, ItemStack item, BlockPos pos, Direction face) {
         var support = pos.relative(face.getOpposite());
         player.serverLevel()
               .setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());

@@ -166,6 +166,28 @@ public final class MotionGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void copyingAnEditedSteepBeltRestoresBothHalves(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var lower = helper.absolutePos(new BlockPos(3, 2, 3));
+        var player = builder(helper, lower);
+        var block = CourseBlocks.CLEATED_RAMPS.get(RampBlock.Grade.DOUBLE);
+        for (var face : List.of(Direction.UP, Direction.DOWN)) {
+            var first = face == Direction.UP ? lower : lower.above();
+            helper.assertTrue(RampGameTest.place(player, block, first, face), "original belt");
+            var spacing = new Cleats(37);
+            new MotionEdit(first, spacing).apply(player);
+            var copy = new ItemStack(block);
+            motion(helper, first).saveToItem(copy, level.registryAccess());
+            level.removeBlock(first, false);
+            helper.assertTrue(RampGameTest.place(player, copy, first, face), "copied belt");
+            helper.assertValueEqual(motion(helper, first).motion(), spacing, "item lost spacing");
+            helper.assertValueEqual(motion(helper, first.relative(face)).motion(), spacing, "partner lost spacing");
+            level.removeBlock(first, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void aDeckCanCrossThePlayPlaneFromOutsideTheBlockScan(GameTestHelper helper) {
         var level = helper.getLevel();
         var base = helper.absolutePos(new BlockPos(3, 2, 1));

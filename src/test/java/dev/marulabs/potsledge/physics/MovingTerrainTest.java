@@ -125,6 +125,49 @@ final class MovingTerrainTest {
     }
 
     @Test
+    void closingGapsDoNotMultiplyPressureOrPreventSidewaysEscape() {
+        for (boolean lift : new boolean[]{true, false}) {
+            for (int mass : new int[]{BODY, HAMMER}) {
+                double bottom = mass == BODY ? 0 : SHOULDER - HEAD;
+                double top = mass == BODY ? TORSO_TOP : SHOULDER + HEAD;
+                double x = mass == BODY ? 0 : 1.4;
+                for (double clearance : new double[]{0, .005}) {
+                    var floor = new Box(x - .5,
+                                        bottom - .125,
+                                        x + .5,
+                                        bottom - (lift ? clearance : 0),
+                                        .6,
+                                        12,
+                                        17).withVelocity(0, lift ? 4 : 0);
+                    var roof = new Box(x - .5,
+                                       top + (lift ? 0 : clearance),
+                                       x + .5,
+                                       top + .125,
+                                       .6,
+                                       12,
+                                       13).withVelocity(0, lift ? 0 : -4);
+                    for (var terrain : List.of(List.of(floor, roof), List.of(roof, floor))) {
+                        var solver = new Solver(terrain, P.bodyMass(), 1, 0, STEP_DT);
+                        solver.place(BODY, 0, 0, 3, 0);
+                        solver.place(HAMMER, 1.4, SHOULDER, 3, 0);
+                        solver.step(1, 0, 1.4, 0, 0, 0, 0, 0, 0, P);
+                        var context = "lift " + lift + " mass " + mass + " gap " + clearance;
+                        assertTrue(solver.totalPasses < 32, context + " passes " + solver.totalPasses);
+                        double pressure = solver.normalImpulse[slot(mass, FLOOR)]
+                                + solver.normalImpulse[slot(mass, CEILING)];
+                        assertTrue(pressure <= P.bodyMass() * P.gravity() * STEP_DT + 1e-7, context);
+                        assertEquals(mass == BODY ? 0 : SHOULDER, solver.py[mass], 1e-7, context);
+                        assertEquals(0, solver.vy[mass], 1e-7, context);
+                        assertTrue(solver.vx[mass] > 2, context);
+                        assertEquals(x + STEP_DT * solver.vx[mass], solver.px[mass], 1e-7, context);
+                        SolverTest.assertFrictionWithinCoulombCone(solver, context);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void aMovingInclineHasTheSameResponseWhenCutIntoPiecesOrReordered() {
         for (double grade : new double[]{-1, -.5, .25, 2}) {
             for (int sign : new int[]{-1, 1}) {
