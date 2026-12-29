@@ -476,12 +476,12 @@ public final class PotEntity extends Entity {
     }
 
     static HeadEffects resolveHeadEffects(State state,
-                                          boolean hasOrigin,
+                                          boolean hasHit,
                                           int tickCount,
                                           long lastStrike,
                                           long lastScrape) {
         boolean strike = state.impact() >= STRIKE;
-        boolean applyStrike = strike && hasOrigin;
+        boolean applyStrike = strike && hasHit;
         if (strike) {
             if (tickCount - lastStrike >= STRIKE_GAP) {
                 return new HeadEffects(applyStrike, true, tickCount, lastScrape);
