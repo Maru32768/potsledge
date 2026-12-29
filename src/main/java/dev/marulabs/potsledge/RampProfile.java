@@ -65,8 +65,7 @@ public record RampProfile(Direction facing, boolean ceiling, double base, double
         // A chord shorter than the pot still has distinct entry and exit positions.
         // Collapsing it to a point creates a ledge across a continuous slope.
         double left = chord.enter() + half, right = chord.exit() - half, mid = (left + right) * .5;
-        var bounds = chord.box(pos.getY(), pos.getY() + 1, half, surface.friction(), surface.gripSpeed(), block)
-                          .clipSides(left, right);
+        var bounds = chord.box(pos.getY(), pos.getY() + 1, half, surface.friction(), surface.gripSpeed(), block);
         int sx = facing.getStepX(), sz = facing.getStepZ();
         double cosine = plane.project(sx, sz);
         // The solver already accounts for half a pot along the slice. Its square world footprint
@@ -77,6 +76,7 @@ public record RampProfile(Direction facing, boolean ceiling, double base, double
         double h = base + rise * q, grade = cosine * rise;
         double low = height(0), high = height(1);
         if (abs(grade) >= 1e-12) {
+            bounds = bounds.clipSides(left, right);
             // When a footprint exits through the side of the cell, its uphill corner keeps
             // gaining height until the trailing corner has left. Stop at the actual end height.
             double cap = mid + ((ceiling ? low : high) - h) / grade;
@@ -130,8 +130,8 @@ public record RampProfile(Direction facing, boolean ceiling, double base, double
                               bounds.friction(),
                               bounds.gripSpeed(),
                               bounds.block());
+        section = section.withRises(ceiling ? b - a : 0, ceiling ? 0 : b - a);
         consumer.accept(whole,
-                        section.withRises(ceiling ? b - a : 0, ceiling ? 0 : b - a)
-                               .clipSides(bounds.sideLeft(), bounds.sideRight()));
+                        bounds.sides() == null ? section : section.clipSides(bounds.sideLeft(), bounds.sideRight()));
     }
 }

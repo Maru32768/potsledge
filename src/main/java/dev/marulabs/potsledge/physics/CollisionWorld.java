@@ -1,12 +1,17 @@
 package dev.marulabs.potsledge.physics;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 @FunctionalInterface
 public interface CollisionWorld {
+    record Span(double left, double right) {
+    }
+
     // block is a tag the caller picks to tell its blocks apart, handed back in HammerPhysics.Impact; 0 is none.
     record Box(double left, double bottom, double right, double top, double friction, double gripSpeed, int block,
-            boolean springy, double lowerRise, double upperRise, double sideLeft, double sideRight) {
+            boolean springy, double lowerRise, double upperRise, @Nullable Span sides) {
         public Box {
             if ((lowerRise != 0 || upperRise != 0) && !(right > left)) {
                 throw new IllegalArgumentException("An incline must have positive width");
@@ -21,7 +26,7 @@ public interface CollisionWorld {
                    double gripSpeed,
                    int block,
                    boolean springy) {
-            this(left, bottom, right, top, friction, gripSpeed, block, springy, 0, 0, left, right);
+            this(left, bottom, right, top, friction, gripSpeed, block, springy, 0, 0, null);
         }
 
         public Box(double left, double bottom, double right, double top, double friction, double gripSpeed, int block) {
@@ -29,34 +34,12 @@ public interface CollisionWorld {
         }
 
         public Box asSpringy() {
-            return new Box(left,
-                           bottom,
-                           right,
-                           top,
-                           friction,
-                           gripSpeed,
-                           block,
-                           true,
-                           lowerRise,
-                           upperRise,
-                           sideLeft,
-                           sideRight);
+            return new Box(left, bottom, right, top, friction, gripSpeed, block, true, lowerRise, upperRise, sides);
         }
 
         // Keeping the vertical extrema as bounds also covers a plate whose two edges coincide.
         public Box withRises(double lower, double upper) {
-            return new Box(left,
-                           bottom,
-                           right,
-                           top,
-                           friction,
-                           gripSpeed,
-                           block,
-                           springy,
-                           lower,
-                           upper,
-                           sideLeft,
-                           sideRight);
+            return new Box(left, bottom, right, top, friction, gripSpeed, block, springy, lower, upper, sides);
         }
 
         // In an oblique cut, the corner touching the incline can pass the end of the chord
@@ -72,12 +55,21 @@ public interface CollisionWorld {
                            springy,
                            lowerRise,
                            upperRise,
-                           Math.max(from, left),
-                           Math.min(to, right));
+                           new Span(Math.max(from, left), Math.min(to, right)));
+        }
+
+        public double sideLeft() {
+            return sides == null ? left : sides.left();
+        }
+
+        public double sideRight() {
+            return sides == null ? right : sides.right();
         }
 
         boolean needsClip() {
-            return inclined() || sideLeft != left || sideRight != right;
+            // Even a flat cap at the end of an oblique section shares a corner with a slope.
+            // A predicted wall impulse there would slow the pot before it reaches the seam.
+            return inclined() || sides != null;
         }
 
         public boolean inclined() {

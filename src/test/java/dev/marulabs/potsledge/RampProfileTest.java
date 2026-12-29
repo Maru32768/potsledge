@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import static java.lang.Math.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -70,6 +71,9 @@ class RampProfileTest {
                     }
                     if (angle == 90) {
                         assertFalse(hasSlope);
+                        for (var box : initial) {
+                            assertNull(box.sides());
+                        }
                     } else if (rise <= 1 && abs(cos(toRadians(angle))) >= .5) {
                         assertTrue(hasSlope, east + " at " + angle);
                     }
@@ -135,7 +139,7 @@ class RampProfileTest {
 
     @Test
     void aRunOfPlacedRampsFollowsTheSameLineAcrossEverySection() {
-        for (int yaw : new int[]{0, 20, 45, 65, 80, 90, 115, 135, 160, 180}) {
+        for (int yaw : new int[]{0, 20, 34, 45, 62, 65, 80, 90, 115, 118, 135, 146, 160, 180}) {
             for (double rise : new double[]{.25, .5, 1, 2}) {
                 var run = iceRun(rise, yaw);
                 double grade = rise * cos(toRadians(yaw));
@@ -160,6 +164,41 @@ class RampProfileTest {
                         if (abs(pose.u - reference.u) > 1e-6 || abs(pose.v - reference.v) > 1e-6) {
                             fail("grade=" + rise + " yaw=" + yaw + " direction=" + sign + " step=" + step + " expected "
                                     + reference.u + "," + reference.v + " got " + pose.u + "," + pose.v);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void everySectionMatchesTheExtremeCornerOfTheSquareFootprint() {
+        var random = new Random(7473);
+        for (var grade : RampBlock.Grade.values()) {
+            for (int section = 0; section < grade.sections; section++) {
+                double base = grade == RampBlock.Grade.DOUBLE ? -section : section * grade.rise;
+                for (boolean ceiling : new boolean[]{false, true}) {
+                    for (Direction dir : Direction.Plane.HORIZONTAL) {
+                        var profile = new RampProfile(dir, ceiling, base, grade.rise);
+                        for (int i = 0; i < 48; i++) {
+                            double x = random.nextDouble(-HALF, 1 + HALF), z = random.nextDouble(-HALF, 1 + HALF);
+                            double yaw = random.nextDouble(-180, 180);
+                            double q = .5 + (x - .5) * dir.getStepX() + (z - .5) * dir.getStepZ()
+                                    + (ceiling ? -HALF : HALF);
+                            double expected = profile.height(clamp(q, 0, 1)), actual = ceiling ? 1 : 0;
+                            for (var cut : slice(profile, yaw, x, z)) {
+                                if (cut.sideLeft() > HALF || cut.sideRight() < -HALF) {
+                                    continue;
+                                }
+                                if (ceiling) {
+                                    double corner = cut.lowerGrade() > 0 ? -HALF : HALF;
+                                    actual = min(actual, cut.bottomAt(clamp(corner, cut.left(), cut.right())));
+                                } else {
+                                    double corner = cut.upperGrade() > 0 ? HALF : -HALF;
+                                    actual = max(actual, cut.topAt(clamp(corner, cut.left(), cut.right())));
+                                }
+                            }
+                            assertEquals(expected, actual, EPS, () -> profile + " at " + x + ", " + z + ", yaw=" + yaw);
                         }
                     }
                 }
