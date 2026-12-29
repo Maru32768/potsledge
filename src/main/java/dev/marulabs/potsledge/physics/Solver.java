@@ -594,8 +594,8 @@ final class Solver {
         return direction == FLOOR ? box.top() : box.bottom();
     }
 
-    private boolean nearerHead(Box candidate, Box current, boolean vertical) {
-        return candidate.nearerThan(current, !vertical, vertical ? px[HAMMER] : py[HAMMER]);
+    private boolean nearerBox(int mass, Box candidate, Box current, boolean vertical) {
+        return candidate.nearerThan(current, !vertical, vertical ? px[mass] : py[mass]);
     }
 
     private int impactBlock(@Nullable Box source, int direction) {
@@ -698,7 +698,7 @@ final class Solver {
         Box best = null;
         for (Box box : terrain) {
             if (x >= box.left() - TOUCH && x <= box.right() + TOUCH && sameIncline(source, box, upper)
-                    && (best == null || nearerHead(box, best, true))) {
+                    && (best == null || nearerBox(HAMMER, box, best, true))) {
                 best = box;
             }
         }
@@ -928,9 +928,8 @@ final class Solver {
                 boolean fresh = distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0;
                 seen |= 1 << slot;
                 narrowed |= !fresh && distance < gap[slot];
-                if (fresh || rub > friction[slot]
-                        || (rub == friction[slot] && (abs(nx) > abs(normalX[slot]) || (nx == normalX[slot]
-                                && box.nearerThan(contactBox[slot], !vertical, vertical ? px[mass] : py[mass]))))) {
+                if (fresh || rub > friction[slot] || (rub == friction[slot] && (abs(nx) > abs(normalX[slot])
+                        || (nx == normalX[slot] && nearerBox(mass, box, contactBox[slot], vertical))))) {
                     selectFace(slot, box, nx, ny, back, ahead);
                 }
                 friction[slot] = fresh ? rub : max(friction[slot], rub);
@@ -1109,8 +1108,8 @@ final class Solver {
                 }
                 double limit = move > 0 && high <= boxLow + TOUCH ? max(0, boxLow - high)
                         : move < 0 && low >= boxHigh - TOUCH ? min(0, boxHigh - low) : move;
-                if (abs(limit) < abs(free)
-                        || (mass == HAMMER && swept != null && limit == free && nearerHead(box, swept, vertical))) {
+                if (abs(limit) < abs(free) || (mass == HAMMER && swept != null && limit == free
+                        && nearerBox(HAMMER, box, swept, vertical))) {
                     free = limit;
                     swept = box;
                 }
