@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
@@ -197,6 +198,21 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 mc.setScreen(new PhysicsTuningScreen(null));
             } else if (tick == 55) {
                 require(mc.screen instanceof PhysicsTuningScreen, "PhysicsTuningScreen did not open");
+                String label = PhysicsTuningScreen.text("param.slimeBounce")
+                                                  .getString();
+                AbstractSliderButton slider = mc.screen.children()
+                                                       .stream()
+                                                       .filter(AbstractSliderButton.class::isInstance)
+                                                       .map(AbstractSliderButton.class::cast)
+                                                       .filter(button -> button.getMessage()
+                                                                               .getString()
+                                                                               .contains(label))
+                                                       .findFirst()
+                                                       .orElseThrow();
+                require(slider.visible && slider.getX() >= 0 && slider.getY() >= 0
+                        && slider.getRight() <= mc.screen.width && slider.getBottom() <= mc.screen.height
+                        && mc.font.width(slider.getMessage()) + 8 <= slider.getWidth(),
+                        "Slime bounce setting is clipped");
                 saveScreenshot(mc, "tuning.png");
                 mc.setScreen(new BlockSurfaceScreen(null));
             } else if (tick == 60) {

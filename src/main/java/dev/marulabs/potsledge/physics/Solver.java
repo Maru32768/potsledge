@@ -373,6 +373,10 @@ final class Solver {
             double impulse = (min(limit, -bodyY * params.slimeBounce()) - vy[BODY]) / inverse[BODY][BODY];
             vy[BODY] += impulse * inverse[BODY][BODY];
             vy[HAMMER] += impulse * inverse[BODY][HAMMER];
+            // A planted head reacts immediately. Carrying its downward speed forward would report another strike.
+            if (vy[HAMMER] < 0 && sweep(HAMMER, -TOUCH, true) > -TOUCH) {
+                stop(HAMMER, 0, 1);
+            }
             capPotSpeed();
         }
         impact = new Impact((float) min(160, hit),

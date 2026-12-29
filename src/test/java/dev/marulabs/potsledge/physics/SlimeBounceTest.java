@@ -130,6 +130,28 @@ class SlimeBounceTest {
     }
 
     @Test
+    void aHeadAlreadyOnAnotherBlockDoesNotStrikeItAgainWhenThePotBounces() {
+        var slime = new Box(-4, -1, .6, 0, .17, 6.5, 1).onSlime();
+        var platform = new Box(.6, -1, 4, 0, .15, 6, 2);
+        for (boolean resting : new boolean[]{true, false}) {
+            var state = drop(0, 20);
+            state.setHeadOffset(1.2, HEAD - SHOULDER);
+            state.aim(state.headRelU(), state.headRelV());
+            if (resting) {
+                state.omega = -state.vv * Math.cos(state.angle) / state.length;
+                state.extensionSpeed = -state.vv * Math.sin(state.angle);
+            }
+            var terrain = List.of(slime, platform);
+            var first = HammerPhysics.substep(state, terrain, 0, 0, P);
+            assertEquals(resting ? 0 : 20, first.speed(), 1e-6);
+            assertTrue(state.vv > 0);
+            assertEquals(HEAD, state.headV(), 1e-8);
+            var next = HammerPhysics.substep(state, terrain, 0, 0, P);
+            assertEquals(0, next.speed(), 1e-6, "the rebound alone should not activate the platform");
+        }
+    }
+
+    @Test
     void landingTheHeadOnSlimeHasExactlyTheSameResponseAsOrdinaryGround() {
         var floor = new Box(1, -1, 2, 0, .17, 6.5, 1);
         var plain = drop(HEAD + .01 - SHOULDER, 20);
