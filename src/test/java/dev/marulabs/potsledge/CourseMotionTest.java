@@ -1,0 +1,183 @@
+package dev.marulabs.potsledge;
+
+import dev.marulabs.potsledge.CourseMotion.Cleats;
+import dev.marulabs.potsledge.CourseMotion.Travel;
+import dev.marulabs.potsledge.physics.HammerPhysics;
+import dev.marulabs.potsledge.physics.PlaneBasis;
+import dev.marulabs.potsledge.physics.Surface;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import static java.lang.Math.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CourseMotionTest {
+    private static final double EPS = 1e-7;
+
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    @Test
+    void aPlatformUsesTheServerEpochAndItsVelocitySpansOneWholeSubstep() {
+        var travel = new Travel(375, 73);
+        long start = Long.MAX_VALUE - 500;
+        for (var axis : Direction.Axis.values()) {
+            for (int i = 0; i <= 73 * 4; i++) {
+                double f = .37;
+                var part = travel.plate(axis, start, start + i, f);
+                var next = travel.plate(axis, start, start + i, f + 1.0 / HammerPhysics.STEPS);
+                for (var dir : Direction.Axis.values()) {
+                    double base = dir == Direction.Axis.Y ? .5 : 0;
+                    double offset = dir == axis ? 3.75 * sin((i + f) * 2 * PI / 73) : 0;
+                    assertEquals(base + offset,
+                                 part.box()
+                                     .min(dir),
+                                 1e-10);
+                    assertEquals(next.box()
+                                     .min(dir),
+                                 part.box()
+                                     .min(dir)
+                                         + part.velocity()
+                                               .get(dir) * HammerPhysics.STEP_DT,
+                                 1e-10);
+                }
+                assertEquals(part, travel.plate(axis, 0, i, f));
+            }
+        }
+        assertEquals(0, travel.offset(-120, -120, 0));
+        assertEquals(3.75, travel.offset(-120, -102, .25), 1e-10);
+    }
+
+    private record Strip(double from, double to) {
+    }
+
+    @Test
+    void independentBlocksGiveOneUnbrokenWorldPatternAtAllGradesAndOrientations() {
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            for (double rise : new double[]{0, .25, .5, 1, 2}) {
+                for (int side : new int[]{1, -1, 0}) {
+                    if ((side == 0 && rise != 0) || (side < 0 && rise == 0)) {
+                        continue;
+                    }
+                    for (int speed : new int[]{-4, -1, 1, 4}) {
+                        for (int spacing : new int[]{20, 37, 70, 163}) {
+                            var cleats = new Cleats(spacing);
+                            var pieces = strips(cleats, direction, rise, side, speed, Long.MAX_VALUE - 49, .125);
+                            var repeat = strips(cleats,
+                                                direction,
+                                                rise,
+                                                side,
+                                                speed,
+                                                floorMod(Long.MAX_VALUE - 49, spacing),
+                                                .125);
+                            assertEquals(repeat, pieces);
+                            assertTrue(pieces.size() >= 3);
+                            for (int i = 1; i < pieces.size() - 1; i++) {
+                                var current = pieces.get(i);
+                                assertEquals(Cleats.WIDTH, current.to - current.from, EPS);
+                                if (i > 1) {
+                                    assertEquals(spacing / 100.0, current.from - pieces.get(i - 1).from, EPS);
+                                }
+                            }
+                            var shifted = strips(cleats, direction, rise, side, speed, Long.MAX_VALUE - 49, .1875);
+                            var target = pieces.get(1).from + speed * HammerPhysics.STEP_DT;
+                            assertTrue(shifted.stream()
+                                              .anyMatch(strip -> abs(strip.from - target) < EPS));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static List<Strip> strips(Cleats cleats,
+                                      Direction direction,
+                                      double rise,
+                                      int side,
+                                      int speed,
+                                      long tick,
+                                      double f) {
+        boolean wall = side == 0;
+        var result = new ArrayList<Strip>();
+        var origin = new BlockPos(-29999970, -13, 29999970);
+        double norm = hypot(1, rise);
+        for (int i = 0; i < 8; i++) {
+            int base = (int) floor(rise * i);
+            for (int part = 0; part < (rise == 2 ? 2 : 1); part++) {
+                var pos = wall ? origin.above(i) : origin.relative(direction, i)
+                                                         .above(base + part);
+                var profile = new RampProfile(direction, side < 0, rise == 0 ? .25 : rise * i - base - part, rise);
+                var pieces = new ArrayList<MovingPart>();
+                cleats.sample(profile, wall, speed, pos, tick, f, pieces::add);
+                for (var piece : pieces) {
+                    var box = piece.box();
+                    assertEquals(abs(speed),
+                                 piece.velocity()
+                                      .length(),
+                                 1e-8);
+                    var axis = direction.getAxis();
+                    boolean forward = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+                    double a = wall ? box.minY : forward ? box.min(axis) : 1 - box.max(axis);
+                    double b = wall ? box.maxY : forward ? box.max(axis) : 1 - box.min(axis);
+                    assertTrue(0 <= a && a < b && b <= 1);
+                    if (wall) {
+                        assertEquals(Cleats.HEIGHT, box.max(axis) - box.min(axis), EPS);
+                    } else {
+                        assertEquals(Cleats.HEIGHT, box.getYsize(), EPS);
+                        assertEquals(profile.height(forward ? a : b), side > 0 ? box.minY : box.maxY, EPS);
+                    }
+                    result.add(new Strip((i + a) * norm, (i + b) * norm));
+                }
+            }
+        }
+        result.sort(Comparator.comparingDouble(Strip::from));
+        var merged = new ArrayList<Strip>();
+        for (var strip : result) {
+            if (!merged.isEmpty() && abs(strip.from - merged.getLast().to) < EPS) {
+                merged.add(new Strip(merged.removeLast().from, strip.to));
+            } else {
+                merged.add(strip);
+            }
+        }
+        return merged;
+    }
+
+    @Test
+    void collidingWithTheRenderedEdgeUsesItsActualHeightAndVelocity() {
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            double angle = toDegrees(atan2(direction.getStepZ(), direction.getStepX()));
+            var plane = new PlaneBasis(angle);
+            for (double rise : new double[]{0, .25, .5, 1, 2}) {
+                for (boolean ceiling : new boolean[]{true, false}) {
+                    var ramp = new RampProfile(direction, ceiling, rise == 0 ? .25 : 0, rise);
+                    var bars = new ArrayList<MovingPart>();
+                    var pos = new BlockPos(-12, 115, 7);
+                    Cleats.DEFAULT.sample(ramp, false, -2, pos, 457, .25, bars::add);
+                    assertFalse(bars.isEmpty());
+                    for (var bar : bars) {
+                        var cut = bar.slice(pos, plane, pos.getX() + .5, pos.getZ() + .5, Surface.BASE, 7);
+                        assertNotNull(cut);
+                        for (double u : new double[]{cut.left(), cut.right()}) {
+                            double y = pos.getY() + ramp.height(.5 + u);
+                            assertEquals(y, ceiling ? cut.topAt(u) : cut.bottomAt(u), EPS);
+                            assertEquals(Cleats.HEIGHT, cut.topAt(u) - cut.bottomAt(u), EPS);
+                        }
+                        assertEquals(-2 / hypot(1, rise), cut.velocityU(), EPS);
+                        assertEquals(-2 * rise / hypot(1, rise), cut.velocityV(), EPS);
+                    }
+                }
+            }
+        }
+    }
+}

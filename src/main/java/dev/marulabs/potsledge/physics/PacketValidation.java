@@ -2,9 +2,13 @@ package dev.marulabs.potsledge.physics;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.DoubleSupplier;
+
 public final class PacketValidation {
     public static final double MAX_STEP_DIST = HammerPhysics.MAX_POT_SPEED * .05 + .2;
     private static final double MAX_STEP_DIST_SQ = MAX_STEP_DIST * MAX_STEP_DIST;
+    // A platform moving four blocks from its center in a 20-tick cycle travels at most 1.26 per tick.
+    private static final double MAX_CARRIED_STEP = MAX_STEP_DIST + 1.26;
     // The weakest blow of the head, in blocks per second, that counts as a strike and not a scrape.
     public static final float STRIKE_THRESHOLD = 4f;
     // A tick of smooth turning, with room for the rounding of yaws sent as floats.
@@ -94,14 +98,29 @@ public final class PacketValidation {
     }
 
     public static boolean valid(State s, boolean driver, double x, double y, double z, float yaw) {
+        return valid(s, driver, x, y, z, yaw, () -> 0);
+    }
+
+    public static boolean valid(State s,
+                                boolean driver,
+                                double x,
+                                double y,
+                                double z,
+                                float yaw,
+                                DoubleSupplier surfaceTravel) {
         if (!driver || !s.finite()) {
             return false;
         }
         double dx = s.x - x, dy = s.y - y, dz = s.z - z;
+        double distanceSq = dx * dx + dy * dy + dz * dz;
+        double limit = MAX_STEP_DIST;
+        if (distanceSq > MAX_STEP_DIST_SQ && distanceSq <= MAX_CARRIED_STEP * MAX_CARRIED_STEP) {
+            limit = Math.min(MAX_CARRIED_STEP, limit + surfaceTravel.getAsDouble());
+        }
         double turn = Math.abs(Math.IEEEremainder(s.yaw - yaw, 360));
         PlaneBasis plane = new PlaneBasis(s.yaw);
         boolean inPlane = turn > 1e-4 || Math.abs(dx * plane.nx() + dz * plane.nz()) < .01;
-        return Math.abs(s.yaw) <= 180 && turn <= 105 && inPlane && dx * dx + dy * dy + dz * dz <= MAX_STEP_DIST_SQ
+        return Math.abs(s.yaw) <= 180 && turn <= 105 && inPlane && distanceSq <= limit * limit
                 && Math.abs(s.angle) <= (float) Math.PI && s.length >= (float) PotPhysicsState.MIN
                 && s.length <= (float) PotPhysicsState.MAX
                 && Math.hypot(s.targetU, s.targetV - PotPhysicsState.CONTROL_CENTER_V) <= PotPhysicsState.CONTROL + 1e-6

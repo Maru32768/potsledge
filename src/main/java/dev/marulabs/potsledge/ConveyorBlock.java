@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -27,7 +28,13 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-public final class ConveyorBlock extends HorizontalDirectionalBlock {
+public class ConveyorBlock extends HorizontalDirectionalBlock {
+    static final class Cleated extends ConveyorBlock implements CleatedBelt {
+        Cleated(Properties properties, boolean wall) {
+            super(properties, wall);
+        }
+    }
+
     public static final IntegerProperty SPEED = IntegerProperty.create("speed", 1, 4);
     public static final BooleanProperty REVERSED = BooleanProperty.create("reversed");
     public static final double THICKNESS = .25;
@@ -46,7 +53,8 @@ public final class ConveyorBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected MapCodec<ConveyorBlock> codec() {
-        return simpleCodec(properties -> new ConveyorBlock(properties, wall));
+        return simpleCodec(properties -> this instanceof CleatedBelt ? new Cleated(properties, wall)
+                : new ConveyorBlock(properties, wall));
     }
 
     @Override
@@ -126,6 +134,10 @@ public final class ConveyorBlock extends HorizontalDirectionalBlock {
                                        BlockPos pos,
                                        Player player,
                                        @Nullable BlockPos partner) {
+        if (state.getBlock() instanceof CleatedBelt && player.getMainHandItem()
+                                                             .is(Items.STICK)) {
+            return MotionEdit.open(player, level, pos);
+        }
         if (!player.isCreative() || !player.getMainHandItem()
                                            .isEmpty()) {
             return InteractionResult.PASS;

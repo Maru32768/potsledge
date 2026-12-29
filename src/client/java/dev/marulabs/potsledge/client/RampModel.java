@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge.client;
 
+import dev.marulabs.potsledge.CleatedBelt;
 import dev.marulabs.potsledge.ConveyorBlock;
 import dev.marulabs.potsledge.CourseBlocks;
 import dev.marulabs.potsledge.RampBlock;
@@ -40,16 +41,18 @@ final class RampModel extends ForwardingBakedModel {
     private final @Nullable Mesh mesh;
     private final List<BakedQuad> quads;
 
-    private record Model(RampProfile profile, boolean wall, int speed) {
+    private record Model(RampProfile profile, boolean wall, int speed, boolean cleated) {
         static Model of(BlockState state) {
+            boolean cleated = state.getBlock() instanceof CleatedBelt;
             if (state.getBlock() instanceof RampBlock ramp) {
-                return new Model(ramp.profile(state), false, ramp.conveyor() ? ConveyorBlock.speed(state) : 0);
+                return new Model(ramp.profile(state), false, ramp.conveyor() ? ConveyorBlock.speed(state) : 0, cleated);
             }
             var belt = (ConveyorBlock) state.getBlock();
             var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
             return new Model(new RampProfile(facing, false, ConveyorBlock.THICKNESS, 0),
                              belt.wall(),
-                             ConveyorBlock.speed(state));
+                             ConveyorBlock.speed(state),
+                             cleated);
         }
     }
 
@@ -64,6 +67,10 @@ final class RampModel extends ForwardingBakedModel {
                                        .forEach(block -> register(context, profiles, block, "iron_block"));
             register(context, profiles, CourseBlocks.CONVEYOR, "iron_block");
             register(context, profiles, CourseBlocks.WALL_CONVEYOR, "iron_block");
+            CourseBlocks.CLEATED_RAMPS.values()
+                                      .forEach(block -> register(context, profiles, block, "iron_block"));
+            register(context, profiles, CourseBlocks.CLEATED_CONVEYOR, "iron_block");
+            register(context, profiles, CourseBlocks.CLEATED_WALL_CONVEYOR, "iron_block");
             context.modifyModelAfterBake()
                    .register(ModelModifier.WRAP_PHASE, (model, bake) -> {
                        var key = bake.topLevelId();
@@ -89,7 +96,7 @@ final class RampModel extends ForwardingBakedModel {
             profiles.put(BlockModelShaper.stateToModelLocation(state), Model.of(state));
         }
         var id = BuiltInRegistries.BLOCK.getKey(block);
-        var direction = block == CourseBlocks.WALL_CONVEYOR ? Direction.SOUTH : Direction.EAST;
+        var direction = block instanceof ConveyorBlock belt && belt.wall() ? Direction.SOUTH : Direction.EAST;
         profiles.put(ModelResourceLocation.inventory(id),
                      Model.of(block.defaultBlockState()
                                    .setValue(BlockStateProperties.HORIZONTAL_FACING, direction)));
@@ -114,7 +121,8 @@ final class RampModel extends ForwardingBakedModel {
                      sprite,
                      builder == null ? null : builder.getEmitter(),
                      faces,
-                     item && model.profile.rise() > 1).build();
+                     item && model.profile.rise() > 1,
+                     item && model.cleated).build();
         mesh = builder == null ? null : builder.build();
         if (mesh != null) {
             mesh.forEach(quad -> faces.add(quad.toBakedQuad(sprite)));
@@ -154,7 +162,7 @@ final class RampModel extends ForwardingBakedModel {
     }
 
     private record Geometry(RampProfile profile, boolean wall, int speed, TextureAtlasSprite sprite,
-            @Nullable QuadEmitter emitter, List<BakedQuad> fallback, boolean tallItem) {
+            @Nullable QuadEmitter emitter, List<BakedQuad> fallback, boolean tallItem, boolean cleatedItem) {
         private static final int RUBBER = 0xFF343F4D;
         private static final int HOUSING = 0xFF7F909E;
         private static final int RAIL = 0xFFBACDD8;
@@ -164,21 +172,21 @@ final class RampModel extends ForwardingBakedModel {
         void build() {
             if (profile.rise() == 0) {
                 double height = wall ? 1 : ConveyorBlock.THICKNESS;
-                strip(0, wall ? ConveyorBlock.THICKNESS : 1, 0, 0, height, height);
+                strip(0, wall ? ConveyorBlock.THICKNESS : 1, 0, 0, height, height, false);
                 markings();
                 return;
             }
             double start = profile.start(), end = profile.end();
             if (profile.ceiling() && start > 0) {
-                strip(0, start, 0, 0, 1, 1);
+                strip(0, start, 0, 0, 1, 1, false);
             }
             double a = profile.height(start), b = profile.height(end);
             if (profile.ceiling()) {
-                strip(start, end, a, b, 1, 1);
+                strip(start, end, a, b, 1, 1, false);
             } else {
-                strip(start, end, 0, 0, a, b);
+                strip(start, end, 0, 0, a, b, false);
                 if (!tallItem && end < 1) {
-                    strip(end, 1, 0, 0, 1, 1);
+                    strip(end, 1, 0, 0, 1, 1, false);
                 }
             }
             if (speed != 0) {
@@ -191,7 +199,10 @@ final class RampModel extends ForwardingBakedModel {
                            double lowLeft,
                            double lowRight,
                            double highLeft,
-                           double highRight) {
+                           double highRight,
+                           boolean cleat) {
+            int edge = cleat ? BAR : speed == 0 ? -1 : HOUSING;
+            int tread = cleat ? BAR : RUBBER;
             var a = new Point(left, lowLeft, 0);
             var b = new Point(left, highLeft, 0);
             var c = new Point(right, highRight, 0);
@@ -202,24 +213,20 @@ final class RampModel extends ForwardingBakedModel {
             var h = new Point(right, lowRight, 1);
             var forward = profile.facing();
             face(Direction.UP,
-                 speed != 0 && !wall && (highRight > highLeft || profile.rise() == 0) ? RUBBER : casing(),
+                 speed != 0 && !wall && (highRight > highLeft || profile.rise() == 0) ? tread : edge,
                  b,
                  f,
                  g,
                  c);
-            face(Direction.DOWN, speed != 0 && lowRight > lowLeft ? RUBBER : casing(), a, d, h, e);
-            face(forward.getCounterClockWise(), casing(), a, b, c, d);
-            face(forward.getClockWise(), casing(), h, g, f, e);
-            if (left == 0 && highLeft > lowLeft) {
-                face(forward.getOpposite(), casing(), a, e, f, b);
+            face(Direction.DOWN, speed != 0 && lowRight > lowLeft ? tread : edge, a, d, h, e);
+            face(forward.getCounterClockWise(), edge, a, b, c, d);
+            face(forward.getClockWise(), edge, h, g, f, e);
+            if ((cleat || left == 0) && highLeft > lowLeft) {
+                face(forward.getOpposite(), edge, a, e, f, b);
             }
-            if ((right == 1 || tallItem || wall) && highRight > lowRight) {
-                face(forward, wall ? RUBBER : casing(), h, d, c, g);
+            if ((cleat || right == 1 || tallItem || wall) && highRight > lowRight) {
+                face(forward, wall ? tread : edge, h, d, c, g);
             }
-        }
-
-        private int casing() {
-            return speed == 0 ? -1 : HOUSING;
         }
 
         private void markings() {
@@ -233,6 +240,24 @@ final class RampModel extends ForwardingBakedModel {
             for (int i = 0; i < count; i++) {
                 double across = .5 + .15 * (i - (count - 1) * .5);
                 paint(BAR, .07, .20, across - .055, across + .055, 0);
+            }
+            if (cleatedItem) {
+                for (double start : new double[]{.20, .64}) {
+                    if (wall) {
+                        strip(ConveyorBlock.THICKNESS,
+                              ConveyorBlock.THICKNESS + .25,
+                              start,
+                              start,
+                              start + .125,
+                              start + .125,
+                              true);
+                    } else {
+                        double length = profile.rise() == 0 ? 1 : profile.end();
+                        double a = start * length, b = (start + .125) * length;
+                        double low = profile.height(a), high = profile.height(b);
+                        strip(a, b, low, high, low + .22, high + .22, true);
+                    }
+                }
             }
         }
 

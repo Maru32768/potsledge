@@ -33,6 +33,27 @@ class PacketValidationTest {
     }
 
     @Test
+    void aNearbyMovingPartCanOnlyExtendTheDistanceBudgetByItsOwnTravel() {
+        double x = PacketValidation.MAX_STEP_DIST + .19;
+        var state = new State(x, 0, 0, 0, 0, 1, 0, 0, 0, 0);
+        assertFalse(valid(state));
+        assertTrue(PacketValidation.valid(state, true, 0, 0, 0, 0, () -> .2));
+        assertFalse(PacketValidation.valid(state, true, 0, 0, 0, 0, () -> .18));
+        assertFalse(PacketValidation.valid(state, false, 0, 0, 0, 0, () -> .2));
+        assertFalse(PacketValidation.valid(state, true, 0, 0, .1, 0, () -> .2));
+        assertFalse(PacketValidation.valid(state, true, 0, 0, 0, 150, () -> .2));
+        var invalid = new State(x, 0, 0, 0, 0, 3, 0, 0, 0, 0);
+        assertFalse(PacketValidation.valid(invalid, true, 0, 0, 0, 0, () -> .2));
+        var n = new AtomicInteger();
+        for (double distance : new double[]{0, PacketValidation.MAX_STEP_DIST
+                + 1.27, Double.NaN, Double.POSITIVE_INFINITY}) {
+            var far = new State(distance, 0, 0, 0, 0, 1, 0, 0, 0, 0);
+            assertEquals(distance == 0, PacketValidation.valid(far, true, 0, 0, 0, 0, n::incrementAndGet));
+        }
+        assertEquals(0, n.get());
+    }
+
+    @Test
     void rejectsInvalidMotionAndEffects() {
         assertFalse(valid(new State(Double.NaN, 0, 0, 0, 0, 1, 0, 0, 0, 0)));
         assertFalse(valid(new State(0, 0, 0, 0, Float.NaN, 1, 0, 0, 0, 0)));
