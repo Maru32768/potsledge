@@ -929,7 +929,7 @@ final class Solver {
                 seen |= 1 << slot;
                 narrowed |= !fresh && distance < gap[slot];
                 if (fresh || rub > friction[slot] || (rub == friction[slot] && (abs(nx) > abs(normalX[slot])
-                        || (nx == normalX[slot] && nearerBox(mass, box, contactBox[slot], vertical))))) {
+                        || (nx == normalX[slot] && preferContact(mass, box, slot, nx, ny))))) {
                     selectFace(slot, box, nx, ny, back, ahead);
                 }
                 friction[slot] = fresh ? rub : max(friction[slot], rub);
@@ -942,6 +942,12 @@ final class Solver {
             }
         }
         return narrowed;
+    }
+
+    private boolean preferContact(int mass, Box box, int slot, double nx, double ny) {
+        boolean active = box.beltSpeed(nx, ny) != 0;
+        // At the crest the next belt overlaps the pot before its center leaves the stationary end cap.
+        return active != (beltSpeed[slot] != 0) ? active : nearerBox(mass, box, contactBox[slot], ny != 0);
     }
 
     private void selectFace(int slot, Box box, double nx, double ny, double back, double ahead) {

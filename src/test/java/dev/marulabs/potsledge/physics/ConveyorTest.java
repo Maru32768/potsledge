@@ -103,6 +103,36 @@ class ConveyorTest {
         }
     }
 
+    @Test
+    void aLevelBeltTakesOverAsSoonAsThePotClearsTheTopOfAnIncline() {
+        for (double grade : new double[]{.25, .5, 1, 2}) {
+            for (int sign : new int[]{1, -1}) {
+                for (int speed : new int[]{1, 2, 4}) {
+                    var ramp = new Box(sign > 0 ? -3
+                            : 0, -3 * grade, sign > 0 ? 0 : 3, 0, .6, 12, 1).withRises(0, sign * 3 * grade)
+                                                                            .withBelt(new Belt(Face.TOP, sign * speed));
+                    var deck = floor(sign > 0 ? 0 : -6, sign > 0 ? 6 : 0, 2, sign * speed);
+                    var world = List.of(ramp, deck);
+                    var pose = riding(-sign * (WIDTH / 2 + .25));
+                    pose.v = -.25 * grade;
+                    pose.setHeadOffset(-sign, .95);
+                    pose.aim(-sign, .95);
+                    var reversed = pose.copy();
+                    var reverseOrder = world.reversed();
+                    for (int i = 0; i < 416; i++) {
+                        step(pose, world);
+                        step(reversed, reverseOrder);
+                        assertEquals(pose.u, reversed.u, 1e-8);
+                        assertEquals(pose.v, reversed.v, 1e-8);
+                    }
+                    assertTrue(sign * pose.u > 0, "stuck at grade=" + grade + " speed=" + speed);
+                    assertEquals(0, pose.v, 1e-8);
+                    assertEquals(sign * speed, pose.vu, 1e-7);
+                }
+            }
+        }
+    }
+
     private static Solver skim(double initial, double speed) {
         var ledge = new Box(.5, 0, 3, SHOULDER - HEAD, .6, 1, 37).withBelt(new Belt(Face.TOP, speed));
         Solver solver = new Solver(List.of(ledge), P.bodyMass(), 1, 0, STEP_DT);
