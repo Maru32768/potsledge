@@ -136,7 +136,7 @@ class RampProfileTest {
         }
     }
 
-    private static List<Box> iceRun(double grade, int yaw) {
+    private static List<Box> placedRun(double grade, int yaw, Surface surface) {
         var plane = new PlaneBasis(yaw);
         var boxes = new ArrayList<Box>();
         for (int x = -6; x < 6; x++) {
@@ -145,7 +145,7 @@ class RampProfileTest {
                 for (int section = 0; section < (grade == 2 ? 2 : 1); section++) {
                     var pos = new BlockPos(x, floor + section, z);
                     var profile = new RampProfile(Direction.EAST, false, x * grade - pos.getY(), grade);
-                    profile.slice(pos, plane, 0, .5, new Surface(0, 2), 11, (whole, cut) -> boxes.add(cut));
+                    profile.slice(pos, plane, 0, .5, surface, 11, (whole, cut) -> boxes.add(cut));
                 }
             }
         }
@@ -154,31 +154,51 @@ class RampProfileTest {
 
     @Test
     void aRunOfPlacedRampsFollowsTheSameLineAcrossEverySection() {
+        compareRun(false, new Surface(0, 2));
+    }
+
+    @Test
+    void theHammerSlidesAcrossObliqueJoinsWithOrWithoutGrip() {
+        compareRun(true, new Surface(0, 2));
+        compareRun(true, Surface.BASE);
+    }
+
+    private static void compareRun(boolean head, Surface surface) {
         for (int yaw : new int[]{0, 20, 34, 45, 62, 65, 80, 90, 115, 118, 135, 146, 160, 180}) {
             for (double rise : new double[]{.25, .5, 1, 2}) {
-                var run = iceRun(rise, yaw);
+                var run = placedRun(rise, yaw, surface);
                 double grade = rise * cos(toRadians(yaw));
                 double offset = (rise - abs(grade)) * HALF;
                 var continuous = List.of(new Box(-10,
                                                  -21,
                                                  10,
                                                  10 * abs(grade) + offset,
-                                                 0,
-                                                 2,
+                                                 surface.friction(),
+                                                 surface.gripSpeed(),
                                                  11).withRises(0, 20 * grade));
                 for (int sign : new int[]{-1, 1}) {
                     var pose = new PotPhysicsState(0, rise * HALF, .5, yaw);
-                    pose.setHeadOffset(grade < 0 ? 1 : -1, 1);
-                    pose.aim(pose.headRelU(), 1);
+                    if (head) {
+                        pose.v += .5;
+                        double x = grade < 0 ? -1.15 : 1.15;
+                        double y = x * grade + offset + (abs(grade) + 1) * PotPhysicsState.HEAD;
+                        pose.setHeadOffset(x, y - pose.v - PotPhysicsState.SHOULDER);
+                    } else {
+                        pose.setHeadOffset(grade < 0 ? 1 : -1, 1);
+                    }
+                    pose.aim(pose.headRelU(), pose.headRelV());
                     pose.vu = sign * 11;
                     pose.vv = pose.vu * grade;
                     var reference = pose.copy();
                     for (int step = 0; step < 80; step++) {
                         HammerPhysics.substep(reference, continuous, 0, 0, PhysicsParams.DEFAULT);
                         HammerPhysics.substep(pose, run, 0, 0, PhysicsParams.DEFAULT);
-                        if (abs(pose.u - reference.u) > 1e-6 || abs(pose.v - reference.v) > 1e-6) {
-                            fail("grade=" + rise + " yaw=" + yaw + " direction=" + sign + " step=" + step + " expected "
-                                    + reference.u + "," + reference.v + " got " + pose.u + "," + pose.v);
+                        if (abs(pose.u - reference.u) > 1e-6 || abs(pose.v - reference.v) > 1e-6
+                                || abs(pose.headU() - reference.headU()) > 1e-6
+                                || abs(pose.headV() - reference.headV()) > 1e-6) {
+                            fail("head=" + head + " surface=" + surface + " grade=" + rise + " yaw=" + yaw
+                                    + " direction=" + sign + " step=" + step + " expected " + reference.u + ","
+                                    + reference.v + " got " + pose.u + "," + pose.v);
                         }
                     }
                 }
