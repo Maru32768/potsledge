@@ -1,4 +1,8 @@
 {
+  "block.potsledge.conveyor_ramp_1_4": "Conveyor Ramp (1/4, 14°)",
+  "block.potsledge.conveyor_ramp_1_2": "Conveyor Ramp (1/2, 27°)",
+  "block.potsledge.conveyor_ramp_1": "Conveyor Ramp (1, 45°)",
+  "block.potsledge.conveyor_ramp_2": "Conveyor Ramp (2, 63°)",
   "block.potsledge.conveyor": "Conveyor Belt",
   "block.potsledge.wall_conveyor": "Vertical Conveyor Belt",
   "message.potsledge.conveyor.forward": "Belt running forward at %s blocks/s",

@@ -67,6 +67,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private volatile Throwable serverError;
     private int tick;
     private int conveyorTick;
+    private int rampBeltTick;
     private int waitTicks;
     private boolean creatingWorld;
 
@@ -272,8 +273,21 @@ public final class ClientSmokeMod implements ClientModInitializer {
                         serverError = t;
                     }
                 });
-            } else if (conveyorTick > 0 && tick > conveyorTick + 20 && ConveyorSmoke.ready(mc)) {
+            } else if (conveyorTick > 0 && rampBeltTick == 0 && tick > conveyorTick + 20 && ConveyorSmoke.ready(mc)) {
                 ConveyorSmoke.verify(mc);
+                rampBeltTick = tick;
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    try {
+                        ConveyorSmoke.placeRamps(server.getPlayerList()
+                                                       .getPlayers()
+                                                       .getFirst());
+                    } catch (Throwable t) {
+                        serverError = t;
+                    }
+                });
+            } else if (rampBeltTick > 0 && tick > rampBeltTick + 20 && ConveyorSmoke.rampsReady(mc)) {
+                ConveyorSmoke.verifyRamps(mc);
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();

@@ -1,6 +1,8 @@
 package dev.marulabs.potsledge;
 
 import com.mojang.serialization.MapCodec;
+import dev.marulabs.potsledge.physics.CollisionWorld.Belt;
+import dev.marulabs.potsledge.physics.PlaneBasis;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -27,6 +29,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -48,6 +51,14 @@ public class RampBlock extends HorizontalDirectionalBlock {
             this.rise = rise;
             this.sections = sections;
         }
+
+        private @Nullable IntegerProperty sectionProperty() {
+            return switch (this) {
+                case QUARTER -> FOUR;
+                case HALF, DOUBLE -> TWO;
+                case FULL -> null;
+            };
+        }
     }
 
     private static final IntegerProperty TWO = IntegerProperty.create("section", 0, 1);
@@ -56,39 +67,39 @@ public class RampBlock extends HorizontalDirectionalBlock {
     private final Map<BlockState, VoxelShape> stairs;
 
     // Block builds the state definition in its constructor, before this instance has a grade.
-    static RampBlock create(Grade grade, Properties properties) {
-        return switch (grade) {
-            case FULL -> new RampBlock(grade, properties);
-            case HALF, DOUBLE ->
-                new RampBlock(grade, grade == Grade.DOUBLE ? properties.pushReaction(PushReaction.BLOCK) : properties) {
-                    @Override
-                    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-                        super.createBlockStateDefinition(builder);
-                        builder.add(TWO);
-                    }
-                };
-            case QUARTER -> new RampBlock(grade, properties) {
-                @Override
-                protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-                    super.createBlockStateDefinition(builder);
-                    builder.add(FOUR);
+    static RampBlock create(Grade kind, Properties properties, boolean conveyor) {
+        if (kind == Grade.DOUBLE) {
+            properties.pushReaction(PushReaction.BLOCK);
+        }
+        var property = kind.sectionProperty();
+        return new RampBlock(kind, properties) {
+            @Override
+            protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+                super.createBlockStateDefinition(builder);
+                if (property != null) {
+                    builder.add(property);
                 }
-            };
+                if (conveyor) {
+                    builder.add(ConveyorBlock.SPEED, ConveyorBlock.REVERSED);
+                }
+            }
         };
     }
 
-    RampBlock(Grade grade, Properties properties) {
+    private RampBlock(Grade grade, Properties properties) {
         super(properties);
         this.grade = grade;
-        registerDefaultState(withSection(defaultBlockState().setValue(FACING, Direction.NORTH)
-                                                            .setValue(HALF, Half.BOTTOM),
-                                         0));
-        stairs = getShapeForEachState(state -> profile(state).stairs());
+        var initial = withSection(defaultBlockState().setValue(FACING, Direction.NORTH)
+                                                     .setValue(HALF, Half.BOTTOM),
+                                  0);
+        registerDefaultState(conveyor() ? ConveyorBlock.defaults(initial) : initial);
+        var shapes = new HashMap<RampProfile, VoxelShape>();
+        stairs = getShapeForEachState(state -> shapes.computeIfAbsent(profile(state), RampProfile::stairs));
     }
 
     @Override
     protected MapCodec<? extends RampBlock> codec() {
-        return simpleCodec(properties -> create(grade, properties));
+        return simpleCodec(properties -> create(grade, properties, conveyor()));
     }
 
     @Override
@@ -101,11 +112,26 @@ public class RampBlock extends HorizontalDirectionalBlock {
     }
 
     public int section(BlockState state) {
-        return grade == Grade.FULL ? 0 : state.getValue(grade == Grade.QUARTER ? FOUR : TWO);
+        var property = grade.sectionProperty();
+        return property == null ? 0 : state.getValue(property);
     }
 
     public BlockState withSection(BlockState state, int part) {
-        return grade == Grade.FULL ? state : state.setValue(grade == Grade.QUARTER ? FOUR : TWO, part);
+        var property = grade.sectionProperty();
+        return property == null ? state : state.setValue(property, part);
+    }
+
+    public final boolean conveyor() {
+        return defaultBlockState().hasProperty(ConveyorBlock.SPEED);
+    }
+
+    Belt belt(BlockState state, PlaneBasis plane) {
+        var facing = state.getValue(FACING);
+        double cosine = plane.project(facing.getStepX(), facing.getStepZ());
+        // Project the unit belt vector onto the unit tangent of the cut, including the rise of both.
+        double along = cosine * Math.hypot(1, grade.rise) / Math.hypot(1, cosine * grade.rise);
+        var face = state.getValue(HALF) == Half.TOP ? Belt.Face.BOTTOM : Belt.Face.TOP;
+        return new Belt(face, ConveyorBlock.speed(state) * along);
     }
 
     public RampProfile profile(BlockState state) {
@@ -191,11 +217,15 @@ public class RampBlock extends HorizontalDirectionalBlock {
                                      LevelAccessor level,
                                      BlockPos pos,
                                      BlockPos neighborPos) {
-        if (grade == Grade.DOUBLE && face == partner(state)
-                && (!neighbor.is(this) || section(neighbor) == section(state)
-                        || neighbor.getValue(HALF) != state.getValue(HALF)
-                        || neighbor.getValue(FACING) != state.getValue(FACING))) {
-            return Blocks.AIR.defaultBlockState();
+        if (grade == Grade.DOUBLE && face == partner(state)) {
+            if (!neighbor.is(this) || section(neighbor) == section(state)
+                    || neighbor.getValue(HALF) != state.getValue(HALF)
+                    || neighbor.getValue(FACING) != state.getValue(FACING)) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            if (conveyor()) {
+                return withSection(neighbor, section(state));
+            }
         }
         return super.updateShape(state, face, neighbor, level, pos, neighborPos);
     }
@@ -206,6 +236,13 @@ public class RampBlock extends HorizontalDirectionalBlock {
                                                BlockPos pos,
                                                Player player,
                                                BlockHitResult hit) {
+        if (conveyor()) {
+            if (grade == Grade.DOUBLE && player instanceof ServerPlayer server
+                    && !CourseBlocks.canEdit(server, pos.relative(partner(state)))) {
+                return InteractionResult.FAIL;
+            }
+            return ConveyorBlock.configure(state, level, pos, player);
+        }
         if (grade.rise >= 1 || !player.isCreative() || !player.getMainHandItem()
                                                               .isEmpty()) {
             return InteractionResult.PASS;

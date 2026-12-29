@@ -3,6 +3,7 @@ package dev.marulabs.potsledge.gametest;
 import dev.marulabs.potsledge.CourseBlocks;
 import dev.marulabs.potsledge.LevelCollisionAdapter;
 import dev.marulabs.potsledge.PotSledge;
+import dev.marulabs.potsledge.RampBlock;
 import dev.marulabs.potsledge.physics.CollisionWorld.Belt;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
@@ -145,6 +146,137 @@ public final class ConveyorGameTest implements FabricGameTest {
                         helper.assertTrue(abs(belt.speed() - speed(state) * cos(toRadians(yaw))) < 1e-10,
                                           "projected speed " + state);
                     }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void conveyorRampSpeedIsTheDotProductWithTheCutTangent(GameTestHelper helper) {
+        for (var ramp : CourseBlocks.CONVEYOR_RAMPS.values()) {
+            double grade = ramp.grade().rise;
+            for (var state : ramp.getStateDefinition()
+                                 .getPossibleStates()) {
+                var profile = ramp.profile(state);
+                var facing = profile.facing();
+                var direction = toDegrees(atan2(facing.getStepZ(), facing.getStepX()));
+                var velocity = new Vec3(facing.getStepX(), grade, facing.getStepZ()).normalize()
+                                                                                    .scale(speed(state));
+                var face = profile.ceiling() ? Belt.Face.BOTTOM : Belt.Face.TOP;
+                for (int yaw : new int[]{0, 30, 55, 90, 120, 180}) {
+                    double angle = direction + yaw;
+                    var cuts = slice(helper, state, angle);
+                    int surfaces = 0;
+                    for (var cut : cuts) {
+                        var belt = cut.belt();
+                        if (!cut.inclined()) {
+                            helper.assertTrue(belt == null, "flat cap or transverse cut has traction " + state);
+                            continue;
+                        }
+                        surfaces++;
+                        var tangent = new Vec3(cos(toRadians(angle)),
+                                               profile.ceiling() ? cut.lowerGrade() : cut.upperGrade(),
+                                               sin(toRadians(angle))).normalize();
+                        helper.assertValueEqual(belt.face(), face, "wrong side of belt");
+                        helper.assertTrue(abs(velocity.dot(tangent) - belt.speed()) < 1e-9,
+                                          "wrong projected speed " + state + " yaw=" + yaw);
+                        helper.assertValueEqual(belt.tangent(1, 0), 0.0, "vertical side should not drive");
+                        helper.assertValueEqual(belt.tangent(0, profile.ceiling() ? 1 : -1),
+                                                0.0,
+                                                "back should not drive");
+                    }
+                    if (yaw == 0 || yaw == 180) {
+                        helper.assertValueEqual(surfaces, 1, "missing belt section");
+                    } else if (yaw == 90) {
+                        helper.assertValueEqual(surfaces, 0, "sideways incline");
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void theTwoHalvesOfASteepBeltStayInStep(GameTestHelper helper) {
+        var block = CourseBlocks.CONVEYOR_RAMPS.get(RampBlock.Grade.DOUBLE);
+        var lower = helper.absolutePos(new BlockPos(3, 2, 3));
+        var player = TestPlayers.spawn(helper, GameType.CREATIVE);
+        player.setPos(Vec3.atCenterOf(lower.south(2)));
+        var level = helper.getLevel();
+        player.setYRot(-90);
+        for (boolean ceiling : new boolean[]{true, false}) {
+            var first = ceiling ? lower.above() : lower;
+            helper.assertTrue(RampGameTest.place(player, block, first, ceiling ? Direction.DOWN : Direction.UP),
+                              "placement");
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            use(player, lower.above(), true);
+            helper.assertValueEqual(speed(level.getBlockState(lower)), -2, "bottom did not reverse");
+            use(player, lower, false);
+            helper.assertValueEqual(speed(level.getBlockState(lower.above())), -3, "top did not accelerate");
+            helper.assertValueEqual(block.section(level.getBlockState(lower)), 0, "bottom changed shape");
+            helper.assertValueEqual(block.section(level.getBlockState(lower.above())), 1, "top changed shape");
+            level.removeBlock(first, false);
+            helper.assertTrue(level.getBlockState(ceiling ? lower : lower.above())
+                                   .isAir(),
+                              "orphaned belt");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void aBeltCarriesTheRiderAcrossEveryInclinedJoin(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(1, 1, 3));
+        var player = TestPlayers.spawn(helper);
+        for (var ramp : CourseBlocks.CONVEYOR_RAMPS.values()) {
+            var grade = ramp.grade();
+            boolean tall = grade == RampBlock.Grade.DOUBLE;
+            for (int sign : new int[]{1, -1}) {
+                var state = ramp.defaultBlockState()
+                                .setValue(HORIZONTAL_FACING, Direction.EAST)
+                                .setValue(REVERSED, sign < 0);
+                var blocks = new ArrayList<BlockPos>();
+                for (int i = 0; i < 3; i++) {
+                    var pos = base.offset(i, (int) (grade.rise * i), 0);
+                    level.setBlockAndUpdate(pos, ramp.withSection(state, tall ? 0 : i % grade.sections));
+                    blocks.add(pos);
+                    if (tall) {
+                        level.setBlockAndUpdate(pos.above(), ramp.withSection(state, 1));
+                        blocks.add(pos.above());
+                    }
+                }
+                double dx = sign > 0 ? .2 : 1.7;
+                var pot = helper.spawn(PotSledge.POT,
+                                       new Vec3(1 + dx, 1 + grade.rise * (dx + PotPhysicsState.WIDTH / 2), 3.5));
+                helper.assertTrue(player.startRiding(pot, true), "mount " + grade);
+                int generation = pot.generation();
+                var pose = new PotPhysicsState(pot.getX(), pot.getY(), pot.getZ(), 0);
+                pose.setHeadOffset(-1, .95);
+                pose.aim(-1, .95);
+                var drive = new PotDrive(pose);
+                var adapter = new LevelCollisionAdapter(level, pot, P, Surface.DEFAULTS);
+                var events = new PotDrive.Events() {
+                    @Override
+                    public void onSyncTick(State synced) {
+                        pot.accept(player, generation, synced);
+                        pot.tick();
+                        helper.assertValueEqual(pot.generation(), generation, "rejected " + grade + " sign=" + sign);
+                        double height = base.getY()
+                                + grade.rise * (pot.getX() - base.getX() + PotPhysicsState.WIDTH / 2);
+                        helper.assertTrue(abs(pot.getY() - height) < 1e-6, "left the slope " + grade);
+                    }
+                };
+                for (int i = 0; i < 13; i++) {
+                    drive.advance(.05, true, 0, adapter.forFrame(), P, events);
+                }
+                helper.assertTrue(sign * pose.u * hypot(1, grade.rise) > .95,
+                                  "failed to ride " + grade + " sign=" + sign);
+                helper.assertTrue(abs(sign * pose.vu * hypot(1, grade.rise) - 2) < 1e-6, "lost speed " + grade);
+                player.stopRiding();
+                pot.discard();
+                for (var pos : blocks) {
+                    level.removeBlock(pos, false);
                 }
             }
         }

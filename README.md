@@ -87,6 +87,7 @@ Find these in the Building Blocks tab in Creative mode. To edit an Adjustable Pl
   - The steepest ramp needs an extra empty cell above it (below it for ceilings). Breaking either half removes both.
 - **Conveyor belts.** Place a Conveyor Belt facing the direction of travel and ride it in the pot. Place a Vertical Conveyor Belt against a wall and press the hammer head against the arrows to move it up or down.
   - The arrows show which way the belt runs. Each yellow bar means one block per second. In Creative mode, right-click with empty hands to cycle through `1` to `4` blocks per second (default `2`). Sneak and right-click to reverse the belt.
+  - Conveyor Ramps fit floors and ceilings at the same four grades as stone ramps. Speed is measured along the slope. Cross it at right angles to avoid being carried. Both halves of the steepest belt share a speed and direction when you right-click either half. Use the debug stick to set `section` on a shallow belt.
 
 The mod registers course blocks on both sides. Older clients without these blocks cannot join a server running this version.
 

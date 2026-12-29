@@ -43,7 +43,7 @@ final class RampModel extends ForwardingBakedModel {
     private record Model(RampProfile profile, boolean wall, int speed) {
         static Model of(BlockState state) {
             if (state.getBlock() instanceof RampBlock ramp) {
-                return new Model(ramp.profile(state), false, 0);
+                return new Model(ramp.profile(state), false, ramp.conveyor() ? ConveyorBlock.speed(state) : 0);
             }
             var belt = (ConveyorBlock) state.getBlock();
             var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
@@ -60,6 +60,8 @@ final class RampModel extends ForwardingBakedModel {
                                     .forEach(block -> register(context, profiles, block, "stone"));
             CourseBlocks.ICE_RAMPS.values()
                                   .forEach(block -> register(context, profiles, block, "packed_ice"));
+            CourseBlocks.CONVEYOR_RAMPS.values()
+                                       .forEach(block -> register(context, profiles, block, "iron_block"));
             register(context, profiles, CourseBlocks.CONVEYOR, "iron_block");
             register(context, profiles, CourseBlocks.WALL_CONVEYOR, "iron_block");
             context.modifyModelAfterBake()
@@ -178,6 +180,9 @@ final class RampModel extends ForwardingBakedModel {
                 if (!tallItem && end < 1) {
                     strip(end, 1, 0, 0, 1, 1);
                 }
+            }
+            if (speed != 0) {
+                markings();
             }
         }
 

@@ -46,17 +46,19 @@ public final class CourseBlocks {
                          .noOcclusion();
     }
 
-    public static final Map<RampBlock.Grade, RampBlock> STONE_RAMPS = ramps(Blocks.STONE);
-    public static final Map<RampBlock.Grade, RampBlock> ICE_RAMPS = ramps(Blocks.PACKED_ICE);
+    public static final Map<RampBlock.Grade, RampBlock> STONE_RAMPS = ramps(Blocks.STONE, false);
+    public static final Map<RampBlock.Grade, RampBlock> ICE_RAMPS = ramps(Blocks.PACKED_ICE, false);
+    public static final Map<RampBlock.Grade, RampBlock> CONVEYOR_RAMPS = ramps(Blocks.IRON_BLOCK, true);
 
-    private static Map<RampBlock.Grade, RampBlock> ramps(Block material) {
+    private static Map<RampBlock.Grade, RampBlock> ramps(Block material, boolean conveyor) {
         var blocks = new EnumMap<RampBlock.Grade, RampBlock>(RampBlock.Grade.class);
         for (var grade : RampBlock.Grade.values()) {
             blocks.put(grade,
                        RampBlock.create(grade,
                                         Properties.ofFullCopy(material)
                                                   .forceSolidOn()
-                                                  .noOcclusion()));
+                                                  .noOcclusion(),
+                                        conveyor));
         }
         return Collections.unmodifiableMap(blocks);
     }
@@ -72,6 +74,7 @@ public final class CourseBlocks {
         ICE_RAMPS.forEach((grade, block) -> register("ice_ramp_" + grade.suffix, block));
         register("conveyor", CONVEYOR);
         register("wall_conveyor", WALL_CONVEYOR);
+        CONVEYOR_RAMPS.forEach((grade, block) -> register("conveyor_ramp_" + grade.suffix, block));
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                           PotSledge.id("crumbling_platform"),
                           CRUMBLING_PLATFORM_ENTITY);

@@ -77,6 +77,32 @@ class ConveyorTest {
         }
     }
 
+    @Test
+    void theSameSurfaceSpeedCarriesThePotUpAndDownEachGradeWithoutLiftingIt() {
+        for (double g : new double[]{.25, .5, 1, 2}) {
+            for (int speed : new int[]{-4, -2, 2, 4}) {
+                for (int sign : new int[]{1, -1}) {
+                    var belt = new Belt(Face.TOP, speed * sign);
+                    var slope = new Box(-20, -42, 20, 20 * g, .6, 12, 71).withBelt(belt)
+                                                                         .withRises(0, 40 * g * sign)
+                                                                         .clipSides(-20, 20);
+                    var s = new PotPhysicsState(0, g * WIDTH / 2, 0, 0);
+                    s.setHeadOffset(-sign, .95);
+                    s.aim(-sign, .95);
+                    var terrain = List.of(slope);
+                    String context = "grade=" + g + " speed=" + speed + " sign=" + sign;
+                    for (int i = 0; i < 320; i++) {
+                        step(s, terrain);
+                        assertEquals(g * (sign * s.u + WIDTH / 2), s.v, 1e-8, context);
+                    }
+                    assertEquals(speed, sign * s.vu * hypot(1, g), 1e-7, context);
+                    assertTrue(sign * signum(speed) * s.u * hypot(1, g) > .7 * abs(speed), context);
+                    assertTrue(sign * s.tilt < 0, context);
+                }
+            }
+        }
+    }
+
     private static Solver skim(double initial, double speed) {
         var ledge = new Box(.5, 0, 3, SHOULDER - HEAD, .6, 1, 37).withBelt(new Belt(Face.TOP, speed));
         Solver solver = new Solver(List.of(ledge), P.bodyMass(), 1, 0, STEP_DT);

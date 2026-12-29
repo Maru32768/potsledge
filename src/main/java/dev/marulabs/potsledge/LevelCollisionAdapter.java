@@ -146,8 +146,16 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                   Surface surface,
                                   BiConsumer<AABB, Box> consumer) {
         if (block.getBlock() instanceof RampBlock ramp) {
+            var belt = ramp.conveyor() ? ramp.belt(block, plane) : null;
             ramp.profile(block)
-                .slice(pos, plane, originX, originZ, surface, Block.getId(block), consumer);
+                .slice(pos,
+                       plane,
+                       originX,
+                       originZ,
+                       surface,
+                       Block.getId(block),
+                       belt == null ? consumer
+                               : (whole, cut) -> consumer.accept(whole, cut.inclined() ? cut.withBelt(belt) : cut));
             return;
         }
         for (var local : boxes(blocks, pos, block, context)) {

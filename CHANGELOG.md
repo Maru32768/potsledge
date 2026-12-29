@@ -9,7 +9,7 @@ All notable changes to Pot & Sledge are recorded here. The format follows [Keep 
 - **Course blocks.** Right-click an Adjustable Platform in Creative mode to set its position and size within one block. Steep Stairs have three inclines and gaps for the hammer head.
 - **Crumbling Platform.** A hammer strike that reaches the configured power threshold breaks the platform for everyone. It returns after three seconds or as soon as the space clears after that.
 - **Stone and ice ramps.** Four grades are available for both floors and ceilings. The pot and hammer follow the incline, and the pot leans downhill.
-- **Conveyor belts.** Horizontal and wall belts carry the pot or hammer by friction. Set each belt's speed and direction in Creative mode.
+- **Conveyor belts.** Horizontal, vertical and sloping belts carry the pot or hammer by friction. Set each belt's speed and direction in Creative mode.
 
 ### Changed
 
