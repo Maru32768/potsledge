@@ -163,6 +163,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                          surface.gripSpeed(),
                                          Block.getId(block));
             if (sliced != null) {
+                if (block.getBlock() instanceof ConveyorBlock conveyor) {
+                    sliced = conveyor.surface(block, pos, plane, originX, originZ, sliced);
+                }
                 consumer.accept(box, BlockMaterials.springy(block.getBlock()) ? sliced.asSpringy() : sliced);
             }
         }

@@ -37,6 +37,15 @@ public final class CourseBlocks {
                                                                                                      PLATFORM)
                                                                                                  .build(null);
 
+    public static final ConveyorBlock CONVEYOR = new ConveyorBlock(beltProperties(), false);
+    public static final ConveyorBlock WALL_CONVEYOR = new ConveyorBlock(beltProperties(), true);
+
+    private static Properties beltProperties() {
+        return Properties.ofFullCopy(Blocks.IRON_BLOCK)
+                         .forceSolidOn()
+                         .noOcclusion();
+    }
+
     public static final Map<RampBlock.Grade, RampBlock> STONE_RAMPS = ramps(Blocks.STONE);
     public static final Map<RampBlock.Grade, RampBlock> ICE_RAMPS = ramps(Blocks.PACKED_ICE);
 
@@ -61,6 +70,8 @@ public final class CourseBlocks {
         register("crumbling_platform", CRUMBLING_PLATFORM);
         STONE_RAMPS.forEach((grade, block) -> register("stone_ramp_" + grade.suffix, block));
         ICE_RAMPS.forEach((grade, block) -> register("ice_ramp_" + grade.suffix, block));
+        register("conveyor", CONVEYOR);
+        register("wall_conveyor", WALL_CONVEYOR);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                           PotSledge.id("crumbling_platform"),
                           CRUMBLING_PLATFORM_ENTITY);

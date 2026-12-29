@@ -66,6 +66,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private float initialClientTargetU;
     private volatile Throwable serverError;
     private int tick;
+    private int conveyorTick;
     private int waitTicks;
     private boolean creatingWorld;
 
@@ -258,13 +259,27 @@ public final class ClientSmokeMod implements ClientModInitializer {
                         serverError = t;
                     }
                 });
-            } else if (tick > 96 && crumble.recovered(mc.level)) {
+            } else if (tick > 96 && conveyorTick == 0 && crumble.recovered(mc.level)) {
                 RampSmoke.verify(mc);
+                conveyorTick = tick;
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    try {
+                        ConveyorSmoke.place(server.getPlayerList()
+                                                  .getPlayers()
+                                                  .getFirst());
+                    } catch (Throwable t) {
+                        serverError = t;
+                    }
+                });
+            } else if (conveyorTick > 0 && tick > conveyorTick + 20 && ConveyorSmoke.ready(mc)) {
+                ConveyorSmoke.verify(mc);
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();
             } else if (tick > 240) {
-                throw new AssertionError("crumbling platform confirmation and recovery missing");
+                throw new AssertionError(conveyorTick == 0 ? "crumbling platform confirmation and recovery missing"
+                        : "conveyor states not received");
             }
         } catch (Throwable t) {
             finished.set(true);

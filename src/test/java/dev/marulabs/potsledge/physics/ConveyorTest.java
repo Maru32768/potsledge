@@ -1,0 +1,134 @@
+package dev.marulabs.potsledge.physics;
+
+import dev.marulabs.potsledge.physics.CollisionWorld.Belt;
+import dev.marulabs.potsledge.physics.CollisionWorld.Belt.Face;
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
+import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
+import static dev.marulabs.potsledge.physics.Solver.*;
+import static java.lang.Math.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ConveyorTest {
+    private static final PhysicsParams P = PhysicsParams.DEFAULT;
+
+    private static Box floor(double left, double right, int id, double speed) {
+        return new Box(left, -1, right, 0, .6, 12, id).withBelt(new Belt(Face.TOP, speed));
+    }
+
+    private static PotPhysicsState riding(double u) {
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.u = u;
+        s.setHeadOffset(0, 1.25);
+        s.aim(0, 1.25);
+        return s;
+    }
+
+    private static Solver step(PotPhysicsState s, List<Box> world) {
+        Solver solver = HammerPhysics.substepWithSolver(s, world, 0, 0, P);
+        SolverTest.assertWithinBudget(solver, "conveyor");
+        SolverTest.assertFrictionWithinCoulombCone(solver, "conveyor");
+        return solver;
+    }
+
+    @Test
+    void thePotAcceleratesByFrictionUntilItMatchesTheBelt() {
+        for (int speed : new int[]{-4, -1, 1, 4}) {
+            var belt = floor(-12, 12, 1, speed);
+            var s = riding(0);
+            var terrain = List.of(belt);
+            step(s, terrain);
+            assertTrue(s.vu * speed > 0 && abs(s.vu) < abs(speed));
+            for (int i = 1; i < 240; i++) {
+                step(s, terrain);
+                assertEquals(0, s.v, 1e-9);
+                assertTrue(abs(s.vu) <= abs(speed) + 1e-8);
+            }
+            assertEquals(speed, s.vu, 1e-8);
+            assertTrue(s.u * signum(speed) > .6 * abs(speed));
+            var frictionless = riding(0);
+            var ice = new Box(-12, -1, 12, 0, 0, 12, 1).withBelt(belt.belt());
+            for (int i = 0; i < 80; i++) {
+                step(frictionless, List.of(ice));
+            }
+            assertEquals(0, frictionless.u, 1e-9);
+        }
+    }
+
+    @Test
+    void equalGripAtAJoinUsesTheTileUnderThePotRegardlessOfOrder() {
+        var left = floor(-3, 0, 2, -2);
+        var right = floor(0, 3, 1, 2);
+        var pieces = List.of(left, right);
+        for (double u : new double[]{-.2, 0, .2}) {
+            var s = riding(u);
+            var reverse = s.copy();
+            var whole = s.copy();
+            step(s, pieces);
+            step(reverse, pieces.reversed());
+            step(whole, List.of(u < 0 ? left : right));
+            assertTrue(u < 0 ? s.vu < 0 : s.vu > 0);
+            assertEquals(s.vu, reverse.vu);
+            assertEquals(s.vu, whole.vu);
+        }
+    }
+
+    private static Solver skim(double initial, double speed) {
+        var ledge = new Box(.5, 0, 3, SHOULDER - HEAD, .6, 1, 37).withBelt(new Belt(Face.TOP, speed));
+        Solver solver = new Solver(List.of(ledge), P.bodyMass(), 1, 0, STEP_DT);
+        solver.place(BODY, 0, 0, 0, 0);
+        solver.place(HAMMER, 1.25, SHOULDER, initial, 0);
+        solver.step(1, 0, 1.25, 0, 0, 0, 0, 0, 0, P);
+        SolverTest.assertFrictionWithinCoulombCone(solver, "skim");
+        return solver;
+    }
+
+    @Test
+    void headGripAndScrapeUseRelativeSpeedWhileStrikesUseOnlyTheNormal() {
+        for (int speed : new int[]{-4, 4}) {
+            int contact = slot(HAMMER, FLOOR);
+            var gripping = skim(speed, speed);
+            assertEquals(.6 * P.headGrip(), gripping.friction[contact], 1e-10);
+            assertEquals(speed, gripping.vx[HAMMER], 1e-9);
+            assertEquals(0, gripping.impact.scrape(), 1e-9);
+            var sliding = skim(0, speed);
+            assertEquals(.6 * P.headSlip(), sliding.friction[contact], 1e-10);
+            assertEquals((float) abs(speed - sliding.vx[HAMMER]), sliding.impact.scrape());
+            assertEquals(37, sliding.impact.scrapeBlock());
+            assertEquals(0, sliding.impact.speed());
+        }
+    }
+
+    @Test
+    void aWallBeltOnlyPullsTheHeadWhenPressedAgainstItsFront() {
+        var ground = new Box(-4, -1, 4, 0, .175, 6.5, 1);
+        for (int face : new int[]{-1, 1}) {
+            var wall = new Box(face > 0 ? -2 : 1.5, 0, face > 0 ? -1.5 : 2, 4, .6, 12, 2);
+            for (int speed : new int[]{-2, 2}) {
+                var belt = wall.withBelt(new Belt(face > 0 ? Face.RIGHT : Face.LEFT, speed));
+                var back = wall.withBelt(new Belt(face > 0 ? Face.LEFT : Face.RIGHT, speed));
+                var s = riding(0);
+                s.setHeadOffset(-face * (1.5 - HEAD), 0);
+                s.aim(s.headRelU() - face * .6, 0);
+                var initial = s.copy();
+                var reference = step(s.copy(), List.of(ground, wall));
+                var passive = step(s.copy(), List.of(ground, back));
+                var solver = step(s, List.of(ground, belt));
+                int contact = slot(HAMMER, face > 0 ? LEFT : RIGHT);
+                assertTrue(solver.normalImpulse[contact] > 0);
+                assertEquals(reference.vy[HAMMER], passive.vy[HAMMER], 1e-12);
+                assertTrue(solver.vy[HAMMER] * speed > 0);
+                assertTrue((solver.vy[HAMMER] - passive.vy[HAMMER]) * speed > 0);
+                assertTrue(abs(solver.vy[HAMMER]) <= abs(speed) + 1e-8);
+                initial.u += face * .3;
+                initial.aim(initial.headRelU(), 0);
+                var free = step(initial, List.of(ground, belt));
+                assertEquals(0, abs(free.tangentImpulse[contact]));
+            }
+        }
+    }
+}
