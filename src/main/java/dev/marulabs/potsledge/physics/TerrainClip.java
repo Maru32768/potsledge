@@ -34,22 +34,45 @@ final class TerrainClip {
 
     @Nullable
     Box firstHit(List<Box> terrain, double[][] shapes, double u, double v, double du, double dv) {
+        return firstHit(terrain, shapes, u, v, du, dv, 0, 0);
+    }
+
+    @Nullable
+    Box firstHit(List<Box> terrain,
+                 double[][] shapes,
+                 double u,
+                 double v,
+                 double du,
+                 double dv,
+                 double elapsed,
+                 double remaining) {
         Box first = null;
-        double earliest = 1, firstX = 0, firstY = 0;
+        double earliest = 1, firstX = 0, firstY = 0, firstTravel = 0;
         for (double[] shape : shapes) {
             double left = u + shape[0], bottom = v + shape[1], right = u + shape[2], top = v + shape[3];
             for (Box box : terrain) {
-                if (left + min(0, du) >= box.right() || right + max(0, du) <= box.left()
-                        || bottom + min(0, dv) >= box.top() || top + max(0, dv) <= box.bottom()
-                        || !hit(box, left, bottom, right, top, du, dv)) {
+                // After an earlier hit the terrain has already spent the same fraction of its motion.
+                var atStart = box.at(elapsed);
+                double relativeU = du - remaining * box.velocityU(), relativeV = dv - remaining * box.velocityV();
+                if (left + min(0, relativeU) >= atStart.right() || right + max(0, relativeU) <= atStart.left()
+                        || bottom + min(0, relativeV) >= atStart.top() || top + max(0, relativeV) <= atStart.bottom()
+                        || !hit(atStart, left, bottom, right, top, relativeU, relativeV)) {
                     continue;
                 }
-                if (first == null || time < earliest - TIE || (abs(time - earliest) <= TIE
-                        && precedes(box, first, firstX, firstY, u + du * time, v + dv * time))) {
+                double travel = relativeU * nx + relativeV * ny;
+                if (first == null || time < earliest - TIE
+                        || (abs(time - earliest) <= TIE && (travel < firstTravel
+                                || (travel == firstTravel && precedes(box.at(elapsed + remaining * time),
+                                                                      first.at(elapsed + remaining * time),
+                                                                      firstX,
+                                                                      firstY,
+                                                                      u + du * time,
+                                                                      v + dv * time))))) {
                     first = box;
                     earliest = time;
                     firstX = nx;
                     firstY = ny;
+                    firstTravel = travel;
                 }
             }
         }
@@ -61,8 +84,7 @@ final class TerrainClip {
 
     private boolean precedes(Box a, Box b, double bx, double by, double u, double v) {
         if (nx != bx || ny != by) {
-            double speed = dx * nx + dy * ny, previous = dx * bx + dy * by;
-            return speed < previous || (speed == previous && (ny > by || (ny == by && nx > bx)));
+            return ny > by || (ny == by && nx > bx);
         }
         return a.nearerThan(b, ny == 0, ny == 0 ? v : u);
     }

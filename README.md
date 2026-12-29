@@ -168,6 +168,7 @@ Friction under the pot equals the block's `friction` multiplied by **Pot Grip** 
 
 **Seams and corners**
 
+- A moving surface can lift the pot or catch the head even when you hold still. Strikes and sliding depend on the speed of the head relative to that surface.
 - The head stays in contact while sliding quickly across flush block seams, though it can slip off at a gap or step. If the head slides from one material onto another during a strike, it can trigger a hit on the second block even by barely catching the far edge.
 - When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies; blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact.
 - Pushing at an angle that reduces pressure on the floor or wall makes the pot or head more likely to slip. If the hammer and pot get wedged in a tight corner, you may slip briefly.

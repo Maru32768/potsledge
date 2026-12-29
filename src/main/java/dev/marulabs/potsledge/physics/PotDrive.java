@@ -133,6 +133,7 @@ public final class PotDrive {
         }
         double turn = active ? smoothTurnDegPerSec : 0;
         for (int i = 0; i < steps; i++) {
+            world.beginStep(accumulator + (steps - i) * STEP_DT);
             if (pendingSnap != 0 && turnDirection == 0) {
                 applySnap(world, events);
             }
