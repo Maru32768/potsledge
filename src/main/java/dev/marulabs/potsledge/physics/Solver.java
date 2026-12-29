@@ -925,42 +925,35 @@ final class Solver {
                     ahead = box.right() - corner;
                 }
                 // Use the same rounded limit in both orders. Subtracting TOUCH from the farther gap can lose a tie.
-                if (distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0) {
-                    seen |= 1 << slot;
-                    if (direction >= QUADRANT) {
-                        normalX[slot] = nx;
-                        normalY[slot] = ny;
-                    }
-                    friction[slot] = rub;
-                    contactBox[slot] = box;
-                    clearBack[slot] = back;
-                    clearAhead[slot] = ahead;
-                } else {
-                    narrowed |= distance < gap[slot];
+                boolean fresh = distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0;
+                seen |= 1 << slot;
+                narrowed |= !fresh && distance < gap[slot];
+                if (fresh || rub > friction[slot] || (rub == friction[slot] && (abs(nx) > abs(normalX[slot])
+                        || (nx == normalX[slot] && mass == HAMMER && nearerHead(box, contactBox[slot], vertical))))) {
+                    selectFace(slot, box, nx, ny, back, ahead);
+                }
+                friction[slot] = fresh ? rub : max(friction[slot], rub);
+                if (direction < QUADRANT) {
                     // Blocks at the same distance are one face, as long as the longest of them.
-                    boolean prefer = rub > friction[slot] || (rub == friction[slot] && (abs(nx) > abs(normalX[slot])
-                            || (nx == normalX[slot] && mass == HAMMER && nearerHead(box, contactBox[slot], vertical))));
-                    if (prefer) {
-                        contactBox[slot] = box;
-                        if (direction >= QUADRANT) {
-                            normalX[slot] = nx;
-                            normalY[slot] = ny;
-                            clearBack[slot] = back;
-                            clearAhead[slot] = ahead;
-                        }
-                    }
-                    friction[slot] = max(friction[slot], rub);
-                    // pastIncline reconstructs the corner from the selected tile's own end.
-                    // It follows the other pieces from there, even when one ends at this corner.
-                    if (direction < QUADRANT) {
-                        clearBack[slot] = max(clearBack[slot], back);
-                        clearAhead[slot] = max(clearAhead[slot], ahead);
-                    }
+                    clearBack[slot] = fresh ? back : max(clearBack[slot], back);
+                    clearAhead[slot] = fresh ? ahead : max(clearAhead[slot], ahead);
                 }
                 gap[slot] = min(gap[slot], distance);
             }
         }
         return narrowed;
+    }
+
+    private void selectFace(int slot, Box box, double nx, double ny, double back, double ahead) {
+        contactBox[slot] = box;
+        if (slot >= AXES) {
+            normalX[slot] = nx;
+            normalY[slot] = ny;
+            // pastIncline reconstructs the corner from the selected tile's own end.
+            // It follows the other pieces from there, even when one ends at this corner.
+            clearBack[slot] = back;
+            clearAhead[slot] = ahead;
+        }
     }
 
     // Drives the head's speed relative to the body along (nx, ny) to the target, keeping the summed impulse
