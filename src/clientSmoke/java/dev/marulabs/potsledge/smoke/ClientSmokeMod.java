@@ -291,7 +291,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();
-            } else if (tick > 240) {
+            } else if (conveyorTick == 0 ? tick > 240 : tick > Math.max(conveyorTick, rampBeltTick) + 100) {
                 throw new AssertionError(conveyorTick == 0 ? "crumbling platform confirmation and recovery missing"
                         : "conveyor states not received");
             }
