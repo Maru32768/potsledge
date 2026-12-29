@@ -208,18 +208,19 @@ public final class HammerPhysics {
         if (reach < MIN || reach > MAX) {
             reach = clamp(reach, MIN, MAX);
             side = copySign(sqrt(max(0, reach * reach - up * up)), side);
+            var clip = new TerrainClip();
             for (Box box : terrain) {
                 if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) {
                     continue;
                 }
                 if (box.needsClip()) {
-                    if (new TerrainClip().hit(box,
-                                              headU - HEAD,
-                                              headV - HEAD,
-                                              headU + HEAD,
-                                              headV + HEAD,
-                                              shoulder + side - headU,
-                                              0)) {
+                    if (clip.hit(box,
+                                 headU - HEAD,
+                                 headV - HEAD,
+                                 headU + HEAD,
+                                 headV + HEAD,
+                                 shoulder + side - headU,
+                                 0)) {
                         state.tiltSpeed = 0;
                         return;
                     }
@@ -264,7 +265,8 @@ public final class HammerPhysics {
         }
         double x = state.u + state.shoulderU(), y = state.v + SHOULDER;
         double oldRelU = state.headRelU(), oldRelV = state.headRelV();
-        if (!headBlocked(terrain, x + oldRelU, y + oldRelV)) {
+        var clip = new TerrainClip();
+        if (!headBlocked(clip, terrain, x + oldRelU, y + oldRelV)) {
             return;
         }
         for (int i = 0; i < 16; i++) {
@@ -272,7 +274,7 @@ public final class HammerPhysics {
             double dx = cos(angle), dy = sin(angle);
             for (double r = clamp(state.length, MIN, MAX); r >= MIN; r = max(MIN, r - .05)) {
                 double nu = dx * r, nv = dy * r;
-                if (!headBlocked(terrain, x + nu, y + nv)) {
+                if (!headBlocked(clip, terrain, x + nu, y + nv)) {
                     state.setHeadOffset(nu, nv);
                     state.extensionSpeed = 0;
                     state.omega = 0;
@@ -305,14 +307,11 @@ public final class HammerPhysics {
         return low <= high ? (low + high) * .5 : 0;
     }
 
-    private static boolean headBlocked(List<Box> terrain, double x, double y) {
+    private static boolean headBlocked(TerrainClip clip, List<Box> terrain, double x, double y) {
         for (Box box : terrain) {
             if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()
-                    && (!box.needsClip() || new TerrainClip().separation(box,
-                                                                         x - HEAD,
-                                                                         y - HEAD,
-                                                                         x + HEAD,
-                                                                         y + HEAD) < -TerrainClip.TOUCH)) {
+                    && (!box.needsClip()
+                            || clip.separation(box, x - HEAD, y - HEAD, x + HEAD, y + HEAD) < -TerrainClip.TOUCH)) {
                 return true;
             }
         }
