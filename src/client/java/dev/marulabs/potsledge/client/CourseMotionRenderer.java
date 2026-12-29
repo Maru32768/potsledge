@@ -3,6 +3,7 @@ package dev.marulabs.potsledge.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.marulabs.potsledge.CourseMotion.Travel;
 import dev.marulabs.potsledge.CourseMotionEntity;
+import dev.marulabs.potsledge.physics.PotDrive;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -41,7 +42,8 @@ final class CourseMotionRenderer implements BlockEntityRenderer<CourseMotionEnti
         if (level == null) {
             return;
         }
-        entity.sample(level.getGameTime(), partialTick, part -> {
+        double delay = ClientPotController.mounted() == null ? 0 : PotDrive.POSE_DELAY_TICKS;
+        entity.sample(level.getGameTime(), partialTick - delay, part -> {
             var box = part.box();
             pose.pushPose();
             pose.translate(box.minX, box.minY, box.minZ);

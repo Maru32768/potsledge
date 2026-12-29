@@ -177,6 +177,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                         && pot.decoration()
                               .level() == 5,
                         "client pot decoration mismatch: " + pot.decoration());
+                MotionSmoke.verifyMountedFrame(mc);
                 initialClientAngle = pot.angle();
                 initialClientTargetU = pot.snapshot()
                                           .targetU();

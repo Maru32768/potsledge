@@ -195,6 +195,12 @@ final class MovingTerrainTest {
                 drive.advance(1.0 / frames, true, 0, lift, P, new PotDrive.Events() {
                 });
                 assertEquals(sin(2 * lift.times.size() * STEP_DT), pose.v, 1e-7, "frame " + i + " at " + frames);
+                double drawnAt = max(0, lift.frameEnd - PotDrive.POSE_DELAY_TICKS / 20);
+                assertEquals(sin(2 * drawnAt),
+                             drive.pose()
+                                  .y(),
+                             5e-6,
+                             "rendered deck at " + frames + " FPS");
             }
             assertEquals(1280, lift.times.size());
             for (int i = 0; i < lift.times.size(); i++) {

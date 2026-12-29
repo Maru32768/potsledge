@@ -194,6 +194,12 @@ final class MotionSmoke {
         done.onPress();
     }
 
+    static void verifyMountedFrame(Minecraft mc) {
+        var deck = new CourseMotionEntity(PLATE, CourseBlocks.MOVING_PLATFORM.defaultBlockState());
+        deck.setLevel(mc.level);
+        verifyVertices(mc, deck, 1.0 / 16);
+    }
+
     private static void verifyModels(Minecraft mc) {
         var blocks = new ArrayList<Block>(CourseBlocks.CLEATED_RAMPS.values());
         blocks.add(CourseBlocks.CLEATED_CONVEYOR);
@@ -210,7 +216,7 @@ final class MotionSmoke {
                 if (state.getValue(ConveyorBlock.SPEED) == 2) {
                     var entity = new CourseMotionEntity(RAMP, state);
                     entity.setLevel(mc.level);
-                    verifyVertices(mc, entity);
+                    verifyVertices(mc, entity, 0);
                 }
             }
         }
@@ -219,10 +225,10 @@ final class MotionSmoke {
         require(item.getQuads(null, null, RandomSource.create(0))
                     .size() == 54,
                 "missing moving deck item");
-        verifyVertices(mc, (CourseMotionEntity) mc.level.getBlockEntity(PLATE));
+        verifyVertices(mc, (CourseMotionEntity) mc.level.getBlockEntity(PLATE), 0);
     }
 
-    private static void verifyVertices(Minecraft mc, CourseMotionEntity entity) {
+    private static void verifyVertices(Minecraft mc, CourseMotionEntity entity, double poseDelay) {
         var renderer = mc.getBlockEntityRenderDispatcher()
                          .getRenderer(entity);
         require(renderer != null && renderer.shouldRender(entity,
@@ -231,7 +237,7 @@ final class MotionSmoke {
                 && renderer.shouldRenderOffScreen(entity) == (entity.motion() instanceof Travel), "motion culling");
         float fraction = .375f;
         var parts = new ArrayList<MovingPart>();
-        entity.sample(mc.level.getGameTime(), fraction, parts::add);
+        entity.sample(mc.level.getGameTime(), fraction - poseDelay, parts::add);
         require(!parts.isEmpty(), "no visible motion");
         var vertices = new ArrayList<Vec3>();
         try (var memory = new ByteBufferBuilder(16384)) {

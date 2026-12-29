@@ -11,6 +11,10 @@ import static dev.marulabs.potsledge.physics.HammerPhysics.STEP_DT;
 // The driver's side of a pot: it turns frames of any length into fixed substeps, shares each frame's mouse
 // counts between them, and gathers every STEPS substeps into the state that goes to the server.
 public final class PotDrive {
+    // pose() interpolates the last two completed steps. Terrain drawn at frame time would
+    // run a step ahead of the rider, over a pixel on the fastest lift.
+    public static final double POSE_DELAY_TICKS = 1.0 / STEPS;
+
     public interface Events {
         // The plane has turned and the head has yet to be fitted to it: terrain cut for the old plane is stale.
         default void onTurn(PotPhysicsState state) {
