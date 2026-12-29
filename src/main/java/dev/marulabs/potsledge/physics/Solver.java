@@ -60,6 +60,7 @@ final class Solver {
     // After a step: how far the middle of the pot's bottom is past the end of the faces it rests on, and
     // how hard they push up.
     double overhang, load;
+    private boolean springy;
     int totalPasses, outerLoops;
     Impact impact = NONE;
     private final double[] pairImpulse = new double[4];
@@ -336,7 +337,8 @@ final class Solver {
         double bodyWas = py[BODY], headWas = py[HAMMER];
         double tolerance = travelTolerance();
         keepWithinTravel(tolerance);
-        if (outsideTravel() > startOutside + tolerance) {
+        boolean rolledBack = outsideTravel() > startOutside + tolerance;
+        if (rolledBack) {
             // Terrain left no way to bring the shaft back to its length, so the substep did not happen:
             // the pose it started from fits both the travel and the terrain.
             System.arraycopy(startX, 0, px, 0, 2);
@@ -349,10 +351,7 @@ final class Solver {
         double lifted = params.gravity() * ((bodyMass + 1 - balance) * (py[BODY] - bodyWas)
                 + balance * (py[HAMMER] - headWas));
         if (lifted > 0) {
-            double hammerX = (1 - balance) * vx[BODY] + balance * vx[HAMMER];
-            double hammerY = (1 - balance) * vy[BODY] + balance * vy[HAMMER];
-            double kinetic = .5 * (bodyMass * (vx[BODY] * vx[BODY] + vy[BODY] * vy[BODY]) + hammerX * hammerX
-                    + hammerY * hammerY);
+            double kinetic = kineticEnergy(vx[BODY], vy[BODY], vx[HAMMER], vy[HAMMER]);
             double kept = sqrt(max(0, 1 - lifted / kinetic));
             for (int mass = BODY; mass <= HAMMER; mass++) {
                 vx[mass] *= kept;
@@ -362,11 +361,41 @@ final class Solver {
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
         support();
+        if (springy && !rolledBack) {
+            rebound(bodyX, bodyY, approachX, approachY, params);
+        }
         impact = new Impact((float) min(160, hit),
                             (float) min(160, scrape),
                             impactBlock(strikeBox, strikeDir),
                             impactBlock(scrapeBox, scrapeDir),
                             (float) min(160, pot));
+    }
+
+    private void rebound(double bodyX, double bodyY, double approachX, double approachY, PhysicsParams params) {
+        if (startY[BODY] >= py[BODY] - TOUCH && bodyY < -params.gravity() * dt * HammerPhysics.STEPS
+                && params.slimeBounce() > 0 && vy[BODY] <= SETTLED) {
+            // A braking hammer may have taken some of the fall's energy before the pot reaches the surface.
+            double fall = params.gravity() * ((bodyMass + 1 - balance) * (startY[BODY] - py[BODY])
+                    + balance * (startY[HAMMER] - py[HAMMER]));
+            double lost = kineticEnergy(bodyX, bodyY, approachX, approachY) + fall
+                    - kineticEnergy(vx[BODY], vy[BODY], vx[HAMMER], vy[HAMMER]);
+            double limit = sqrt(vy[BODY] * vy[BODY] + 2 * max(0, lost) / bodyMass);
+            // Apply the rebound at the pot alone. The head pivots about the hammer's mass, as for any body impulse.
+            double impulse = (min(limit, -bodyY * params.slimeBounce()) - vy[BODY]) / inverse[BODY][BODY];
+            vy[BODY] += impulse * inverse[BODY][BODY];
+            vy[HAMMER] += impulse * inverse[BODY][HAMMER];
+            // A planted head reacts immediately. Carrying its downward speed forward would report another strike.
+            if (vy[HAMMER] < 0 && sweep(HAMMER, -TOUCH, true) > -TOUCH) {
+                stop(HAMMER, 0, 1);
+            }
+            capPotSpeed();
+        }
+    }
+
+    private double kineticEnergy(double bodyX, double bodyY, double headX, double headY) {
+        double hammerX = (1 - balance) * bodyX + balance * headX;
+        double hammerY = (1 - balance) * bodyY + balance * headY;
+        return .5 * (bodyMass * (bodyX * bodyX + bodyY * bodyY) + hammerX * hammerX + hammerY * hammerY);
     }
 
     private void pushOut(int mass, double freeX, double freeY) {
@@ -596,6 +625,7 @@ final class Solver {
     }
 
     private void support() {
+        springy = false;
         load = normalImpulse[slot(BODY, FLOOR)] / dt;
         overhang = 0;
         double left = px[BODY] + SHAPES[BODY][0][0], right = px[BODY] + SHAPES[BODY][0][2];
@@ -605,6 +635,7 @@ final class Solver {
             if (abs(box.top() - py[BODY]) > 1e-6 || max(left - box.right(), box.left() - right) >= -TOUCH) {
                 continue;
             }
+            springy |= box.springy();
             low = min(low, max(left, box.left()));
             high = max(high, min(right, box.right()));
         }

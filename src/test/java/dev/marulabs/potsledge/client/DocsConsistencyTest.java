@@ -36,6 +36,7 @@ class DocsConsistencyTest {
                                                                "screen.potsledge.param.stoneFriction",
                                                                "screen.potsledge.param.gripSpeed",
                                                                "screen.potsledge.param.potGrip",
+                                                               "screen.potsledge.param.slimeBounce",
                                                                "screen.potsledge.param.headGrip",
                                                                "screen.potsledge.param.headSlip",
                                                                "screen.potsledge.param.mouseSensitivity",
@@ -147,7 +148,7 @@ class DocsConsistencyTest {
         assertTrue(text.contains("`" + Surface.SLIPPERY_VANILLA_FRICTION + "`"),
                    readme + " must document Surface.SLIPPERY_VANILLA_FRICTION (`" + Surface.SLIPPERY_VANILLA_FRICTION
                            + "`)");
-        for (String param : List.of("stoneFriction", "gripSpeed", "potGrip")) {
+        for (String param : List.of("stoneFriction", "gripSpeed", "potGrip", "slimeBounce")) {
             String label = open + translations.get("screen.potsledge.param." + param)
                                               .getAsString()
                     + close;

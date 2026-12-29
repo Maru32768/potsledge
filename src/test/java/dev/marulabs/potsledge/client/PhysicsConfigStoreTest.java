@@ -69,7 +69,7 @@ class PhysicsConfigStoreTest {
         PhysicsConfigStore.update("soundVolume", 40);
         PhysicsConfigStore.save(file);
         assertEquals(original, Files.readString(file));
-        assertEquals(List.of("{\"schemaVersion\":9,\"gravity\":30.0}"), sent);
+        assertEquals(List.of("{\"schemaVersion\":10,\"gravity\":30.0}"), sent);
 
         PhysicsConfigStore.load(file);
         PhysicsConfigStore.update("soundVolume", 50);
@@ -165,7 +165,7 @@ class PhysicsConfigStoreTest {
         PhysicsConfigStore.save();
         PhysicsConfigStore.save();
         assertEquals(1, sent.size());
-        assertEquals(JsonParser.parseString("{\"schemaVersion\":9,\"gravity\":30.0,"
+        assertEquals(JsonParser.parseString("{\"schemaVersion\":10,\"gravity\":30.0,"
                 + "\"blockSurfaces\":{\"minecraft:stone\":{\"friction\":1.0,\"gripSpeed\":5.0}}}"),
                      JsonParser.parseString(sent.getFirst()));
         assertEquals(30,
@@ -221,7 +221,7 @@ class PhysicsConfigStoreTest {
         PhysicsConfigStore.updateSurface("mymod:rubber", new Surface(1.6, 10));
         PhysicsConfigStore.resetSurfaces();
         assertEquals(Surface.DEFAULTS, PhysicsConfigStore.surfaces());
-        assertEquals(List.of("{\"schemaVersion\":9,\"blockSurfaces\":null}"), sent);
+        assertEquals(List.of("{\"schemaVersion\":10,\"blockSurfaces\":null}"), sent);
     }
 
     @Test
@@ -260,7 +260,7 @@ class PhysicsConfigStoreTest {
     void savingAnOwnSettingKeepsTheRulesThatNewWorldsStartFrom() {
         String file = "{\"schemaVersion\":%d,\"mouseSensitivity\":3,\"gravity\":40,"
                 + "\"blockSurfaces\":{\"mymod:rubber\":{\"friction\":1.6,\"gripSpeed\":10}}}";
-        for (int version : new int[]{8, 9}) {
+        for (int version : new int[]{8, 9, 10}) {
             PhysicsConfigStore.readConfig(file.formatted(version));
             PhysicsConfigStore.leave();
             PhysicsConfigStore.receive(0, true, rules(10));
@@ -272,6 +272,27 @@ class PhysicsConfigStoreTest {
                               .getAsDouble());
             assertEquals(PhysicsRules.parse(file.formatted(version)), PhysicsRules.parse(saved));
         }
+    }
+
+    @Test
+    void versionNineWorldCanAdoptAndAcknowledgeTheNewBounceSetting() {
+        PhysicsConfigStore.receive(0, true, "{\"schemaVersion\":9,\"gravity\":30}");
+        assertEquals(.8,
+                     PhysicsConfigStore.current()
+                                       .slimeBounce());
+        PhysicsConfigStore.update("slimeBounce", .35);
+        PhysicsConfigStore.save();
+        assertEquals(List.of("{\"schemaVersion\":10,\"slimeBounce\":0.35}"), sent);
+        assertEquals(.35,
+                     PhysicsConfigStore.current()
+                                       .slimeBounce());
+        PhysicsConfigStore.receive(lastId, true, "{\"schemaVersion\":10,\"slimeBounce\":0.4,\"gravity\":30}");
+        assertEquals(.4,
+                     PhysicsConfigStore.current()
+                                       .slimeBounce());
+        assertEquals(30,
+                     PhysicsConfigStore.current()
+                                       .gravity());
     }
 
     @Test

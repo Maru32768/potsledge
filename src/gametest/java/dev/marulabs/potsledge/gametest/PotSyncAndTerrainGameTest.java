@@ -97,6 +97,43 @@ public final class PotSyncAndTerrainGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void slimeLandingAndReboundAreAcceptedByTheServer(GameTestHelper helper) {
+        var floor = new BlockPos(3, 1, 3);
+        helper.setBlock(floor, Blocks.SLIME_BLOCK);
+        var player = TestPlayers.spawn(helper);
+        var pot = helper.spawn(PotSledge.POT, new Vec3(3.5, 5, 3.5));
+        pot.setPlane(0);
+        helper.assertTrue(player.startRiding(pot, true), "unable to mount");
+        double top = helper.absolutePos(floor)
+                           .getY()
+                + 1;
+        int generation = pot.generation();
+        var state = new PotPhysicsState(pot.getX(), pot.getY(), pot.getZ(), 0);
+        state.setHeadOffset(1.5, 0);
+        state.aim(1.5, 0);
+        var drive = new PotDrive(state);
+        var world = new LevelCollisionAdapter(helper.getLevel(), pot, PhysicsParams.DEFAULT, Surface.DEFAULTS);
+        var events = new PotDrive.Events() {
+            @Override
+            public void onSyncTick(State synced) {
+                pot.accept(player, generation, synced);
+                pot.tick();
+                helper.assertValueEqual(pot.generation(), generation, "server rejected rebound");
+                helper.assertValueEqual(pot.getY(), synced.y(), "rebound drift");
+            }
+        };
+        boolean landed = false, rebounded = false;
+        for (int tick = 0; tick < 32; tick++) {
+            drive.advance(.05, true, 0, world.forFrame(), PhysicsParams.DEFAULT, events);
+            helper.assertTrue(pot.getY() >= top - 1e-7, "pot tunneled into slime");
+            landed |= pot.getY() < top + .25;
+            rebounded |= landed && pot.getY() > top + .4;
+        }
+        helper.assertTrue(rebounded, "missing rebound after live slime landing");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void torsoJumpAcrossThinGlassPaneIsRejected(GameTestHelper helper) {
         for (int x = 0; x <= 6; x++) {
             helper.setBlock(new BlockPos(x, 0, 3), Blocks.STONE);

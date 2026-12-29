@@ -124,6 +124,36 @@ class HammerPhysicsTest {
     }
 
     @Property(tries = 60)
+    void aSlimeFloorCannotReturnEnergyTransferredToTheHammer(@ForAll long seed, @ForAll boolean braking) {
+        var random = new Random(seed);
+        double speed = random.nextDouble(3, 90);
+        var s = pose(random.nextDouble() * speed * HammerPhysics.STEP_DT,
+                     random.nextDouble(-.3, 1.2),
+                     random.nextDouble(MIN, MAX));
+        s.vv = -speed;
+        s.vu = random.nextDouble(-5, 5);
+        s.omega = random.nextDouble(-35, 35);
+        s.extensionSpeed = random.nextDouble(-8, 8);
+        checkSlimeEnergy(s, (braking ? P : LIMP).with("slimeBounce", 1));
+    }
+
+    @Test
+    void brakingDuringAFullReboundCannotCreateEnergy() {
+        var s = pose(.025, 0, 1.5);
+        s.vv = -10;
+        s.omega = 10 / 1.5;
+        checkSlimeEnergy(s, P.with("slimeBounce", 1));
+        assertTrue(s.vv > 9, "a capped rebound should still lift the pot");
+    }
+
+    private static void checkSlimeEnergy(PotPhysicsState s, PhysicsParams p) {
+        double before = energy(s, p);
+        HammerPhysics.substep(s, List.of(FLOOR.asSpringy()), 0, 0, p);
+        double after = energy(s, p);
+        assertTrue(after <= before + 1e-9 * (Math.abs(before) + 100), "gained " + (after - before));
+    }
+
+    @Property(tries = 60)
     void aLimpOrBrakingHammerNeverGainsEnergy(@ForAll long seed, @ForAll boolean braking) {
         var random = new Random(seed);
         var s = pose(random.nextDouble(.5, 6), random.nextDouble(-Math.PI, Math.PI), random.nextDouble(MIN, MAX));

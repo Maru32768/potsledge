@@ -45,6 +45,8 @@
   "screen.potsledge.param.stoneFriction.tooltip": "個別設定のないブロック(氷系を除く)の材質ごとの摩擦初期値を比例変化させる基準値です。",
   "screen.potsledge.param.potGrip": "壺の摩擦倍率",
   "screen.potsledge.param.potGrip.tooltip": "壺の底の摩擦を、ブロックの摩擦係数の何倍にするかを決めます。",
+  "screen.potsledge.param.slimeBounce": "スライムの反発",
+  "screen.potsledge.param.slimeBounce.tooltip": "スライムブロックに着地した壺が、落下速度の何倍の速さで跳ねるかを決めます。0にすると跳ねません。",
   "screen.potsledge.param.headGrip": "ヘッド摩擦(低速)",
   "screen.potsledge.param.headGrip.tooltip": "面に沿う衝突速度が｢食いつき速度｣以下のときにハンマーヘッドへ掛かる摩擦倍率です。大きいほど強く食いつきます。",
   "screen.potsledge.param.headSlip": "ヘッド摩擦(高速)",

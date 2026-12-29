@@ -3,6 +3,7 @@ package dev.marulabs.potsledge;
 import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 
 import java.util.List;
@@ -22,7 +23,7 @@ public final class BlockMaterials {
             BARK = new Surface(.205, 7.5), FOLIAGE = new Surface(.2, 7.5), GRAVEL = new Surface(.21, 7.5),
             GRASS = new Surface(.22, 8), DIRT = new Surface(.23, 8), STRAW = new Surface(.24, 8.5),
             SAND = new Surface(.25, 8.5), CLOTH = new Surface(.27, 9), MUD = new Surface(.27, 9),
-            CLINGING = new Surface(.3, 10), STICKY = new Surface(.4, 12);
+            CLINGING = new Surface(.3, 10), SLIME = new Surface(.17, 6.5), STICKY = new Surface(.4, 12);
 
     private record Name(Pattern path, Surface surface) {
         Name(String regex, Surface surface) {
@@ -160,7 +161,14 @@ public final class BlockMaterials {
         return KNOWN.computeIfAbsent(block, BlockMaterials::classify);
     }
 
+    static boolean springy(Block block) {
+        return block == Blocks.SLIME_BLOCK;
+    }
+
     private static Surface classify(Block block) {
+        if (springy(block)) {
+            return SLIME;
+        }
         String path = BuiltInRegistries.BLOCK.getKey(block)
                                              .getPath();
         for (var name : NAMES) {

@@ -33,6 +33,22 @@ class PhysicsRulesTest {
     }
 
     @Test
+    void slimeBounceStartsAtVersionTenAndRoundTripsAsAWorldSetting() {
+        var old = PhysicsRules.parse("{\"schemaVersion\":9,\"slimeBounce\":0,\"gravity\":30}");
+        assertEquals(.8,
+                     old.params()
+                        .slimeBounce());
+        assertEquals(30,
+                     old.params()
+                        .gravity());
+        var tuned = PhysicsRules.parse("{\"schemaVersion\":10,\"slimeBounce\":0.45}");
+        assertEquals(.45,
+                     tuned.params()
+                          .slimeBounce());
+        assertEquals(tuned, PhysicsRules.parse(tuned.toTree()));
+    }
+
+    @Test
     void patchesCannotChangePersonalSettings() {
         for (String name : PhysicsRules.OWN) {
             var patch = new JsonObject();
