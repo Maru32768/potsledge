@@ -19,9 +19,13 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.Map;
+import java.util.Objects;
+
 public final class SteepStairsBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<SteepStairsBlock> CODEC = simpleCodec(SteepStairsBlock::new);
     public static final IntegerProperty RUN = IntegerProperty.create("run", 1, 3);
+    private final Map<BlockState, VoxelShape> shapes = getShapeForEachState(SteepStairsBlock::treads);
 
     SteepStairsBlock(Properties properties) {
         super(properties);
@@ -46,6 +50,10 @@ public final class SteepStairsBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Objects.requireNonNull(shapes.get(state));
+    }
+
+    private static VoxelShape treads(BlockState state) {
         Direction facing = state.getValue(FACING);
         int run = 2 * state.getValue(RUN);
         var shape = Shapes.empty();
