@@ -259,6 +259,9 @@ public final class HammerPhysics {
 
     public static void fitToPlane(PotPhysicsState state, CollisionWorld world) {
         var terrain = world.slice(state);
+        if (state.load > 0) {
+            state.slopeAngle = gradeAfterTurn(state, terrain);
+        }
         double x = state.u + state.shoulderU(), y = state.v + SHOULDER;
         double oldRelU = state.headRelU(), oldRelV = state.headRelV();
         if (!headBlocked(terrain, x + oldRelU, y + oldRelV)) {
@@ -281,6 +284,25 @@ public final class HammerPhysics {
                 }
             }
         }
+    }
+
+    private static double gradeAfterTurn(PotPhysicsState state, List<Box> terrain) {
+        double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+        double left = state.u - WIDTH / 2, right = state.u + WIDTH / 2;
+        for (Box box : terrain) {
+            if (box.upperRise() == 0 || box.sideLeft() > right + TerrainClip.TOUCH
+                    || box.sideRight() < left - TerrainClip.TOUCH) {
+                continue;
+            }
+            double corner = box.upperRise() > 0 ? right : left;
+            if (corner >= box.left() - TerrainClip.TOUCH && corner <= box.right() + TerrainClip.TOUCH
+                    && abs(state.v - box.topAt(corner)) <= TerrainClip.TOUCH) {
+                double angle = atan(box.upperGrade());
+                low = min(low, angle);
+                high = max(high, angle);
+            }
+        }
+        return low <= high ? (low + high) * .5 : 0;
     }
 
     private static boolean headBlocked(List<Box> terrain, double x, double y) {

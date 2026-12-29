@@ -157,11 +157,16 @@ class InclineTest {
     @Test
     void currentGradeIsReprojectedWhenThePlaneTurns() {
         var s = new PotPhysicsState(0, HALF * .5, 0, 0);
-        HammerPhysics.substep(s, List.of(plate(.5)), 0, 0, P);
+        CollisionWorld ridge = pose -> {
+            double grade = .5 * pose.plane.ux();
+            double height = HALF * (.5 - abs(grade));
+            return List.of(new Box(-4, -4, 4, height + 4 * abs(grade), .175, 6.5, 1).withRises(0, 8 * grade));
+        };
+        HammerPhysics.substep(s, ridge.slice(s), 0, 0, P);
         assertEquals(.5, tan(s.slopeAngle), 1e-10);
-        s.setPlaneYaw(60);
-        assertEquals(.25, tan(s.slopeAngle), 1e-10);
-        s.setPlaneYaw(150);
-        assertEquals(0, s.slopeAngle, 1e-10);
+        for (double yaw : new double[]{60, 150, 90, 0, -135, 180}) {
+            PotDrive.turnTo(s, yaw, ridge);
+            assertEquals(.5 * cos(toRadians(yaw)), tan(s.slopeAngle), 1e-10, "yaw=" + yaw);
+        }
     }
 }

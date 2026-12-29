@@ -653,6 +653,45 @@ final class Solver {
                 : abs(a.lowerGrade() - b.lowerGrade()) <= TOUCH && abs(a.bottomAt(x) - b.bottomAt(x)) <= TOUCH;
     }
 
+    // A turn can place a corner just beneath an internal join. The nearest plane of each
+    // tile alone can then be an artificial end cap, even though the continuous face is
+    // closer than either exposed end. Only overlap recovery needs the connected span.
+    private Box joinedIncline(Box source) {
+        double left = source.left(), right = source.right();
+        double sideLeft = source.sideLeft(), sideRight = source.sideRight();
+        for (int pass = 0; pass < terrain.size(); pass++) {
+            double beforeLeft = left, beforeRight = right;
+            for (var next : terrain) {
+                if (next.left() > right + TOUCH || next.right() < left - TOUCH
+                        || (next.left() >= left && next.right() <= right) || next.sideLeft() > sideRight + TOUCH
+                        || next.sideRight() < sideLeft - TOUCH || !sameIncline(source, next, true)
+                        || !sameIncline(source, next, false)) {
+                    continue;
+                }
+                left = min(left, next.left());
+                right = max(right, next.right());
+                sideLeft = min(sideLeft, next.sideLeft());
+                sideRight = max(sideRight, next.sideRight());
+            }
+            if (left == beforeLeft && right == beforeRight) {
+                break;
+            }
+        }
+        if (left == source.left() && right == source.right()) {
+            return source;
+        }
+        return new Box(left,
+                       min(source.bottomAt(left), source.bottomAt(right)),
+                       right,
+                       max(source.topAt(left), source.topAt(right)),
+                       source.friction(),
+                       source.gripSpeed(),
+                       source.block(),
+                       source.springy()).withRises((right - left) * source.lowerGrade(),
+                                                   (right - left) * source.upperGrade())
+                                        .clipSides(sideLeft, sideRight);
+    }
+
     private int inclineMaterial(Box source, int direction) {
         boolean upper = direction < QUADRANT + 2;
         double x = px[HAMMER] + ((direction & 1) == 0 ? -HEAD : HEAD);
@@ -787,7 +826,7 @@ final class Solver {
                 continue;
             }
             if (box.upperRise() != 0) {
-                if (slopeAngle != 0) {
+                if (slopeAngle != 0 || load <= SETTLED) {
                     continue;
                 }
                 double tip = box.upperRise() > 0 ? box.right() : box.left();
@@ -832,6 +871,10 @@ final class Solver {
                 double nx, ny, distance;
                 if (box.needsClip()) {
                     distance = clip.separation(box, left, bottom, right, top);
+                    if (distance < -TOUCH && box.inclined() && (clip.nx == 0 || clip.ny == 0)) {
+                        box = joinedIncline(box);
+                        distance = clip.separation(box, left, bottom, right, top);
+                    }
                     nx = clip.nx;
                     ny = clip.ny;
                     direction = direction(nx, ny);
@@ -902,11 +945,17 @@ final class Solver {
                         if (direction >= QUADRANT) {
                             normalX[slot] = nx;
                             normalY[slot] = ny;
+                            clearBack[slot] = back;
+                            clearAhead[slot] = ahead;
                         }
                     }
                     friction[slot] = max(friction[slot], rub);
-                    clearBack[slot] = max(clearBack[slot], back);
-                    clearAhead[slot] = max(clearAhead[slot], ahead);
+                    // pastIncline reconstructs the corner from the selected tile's own end.
+                    // It follows the other pieces from there, even when one ends at this corner.
+                    if (direction < QUADRANT) {
+                        clearBack[slot] = max(clearBack[slot], back);
+                        clearAhead[slot] = max(clearAhead[slot], ahead);
+                    }
                 }
                 gap[slot] = min(gap[slot], distance);
             }

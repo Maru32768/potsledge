@@ -122,9 +122,9 @@ public final class PotPhysicsState {
         double along = Math.cos(Math.toRadians(next.yawDeg() - plane.yawDeg()));
         tilt *= along;
         tiltSpeed *= along;
-        if (slopeAngle != 0) {
-            slopeAngle = Math.atan(Math.tan(slopeAngle) * along);
-        }
+        // The old slice has no information about the grade across it. fitToPlane reads
+        // the new cut before the spring can use the support again.
+        slopeAngle = 0;
         plane = next;
         vu = next.project(vx, vz);
     }

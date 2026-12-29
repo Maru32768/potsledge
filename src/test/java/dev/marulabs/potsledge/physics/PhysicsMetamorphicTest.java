@@ -503,6 +503,53 @@ class PhysicsMetamorphicTest {
     }
 
     @Test
+    void leavingTheLastPieceAtAJoinReleasesTheLoadInEitherOrder() {
+        var pose = new PotPhysicsState(0, 0, 0, 0);
+        pose.u = -WIDTH / 2;
+        pose.vu = pose.vv = .03 / HammerPhysics.STEP_DT;
+        pose.setHeadOffset(-1, 1);
+        pose.aim(-1, 1);
+        var left = new Box(-1, -2, 0, 0, 0, 6.5, 1).withRises(0, 1);
+        var tail = new Box(0, -2, .02, .02, 0, 6.5, 1).withRises(0, .02);
+        var full = new Box(-1, -2, .02, .02, 0, 6.5, 1).withRises(0, 1.02);
+        var expected = pose.copy();
+        var hit = HammerPhysics.substep(expected, List.of(full), 0, 0, P);
+        assertEquals(0, expected.load);
+        for (var split : List.of(List.of(left, tail), List.of(tail, left))) {
+            var actual = pose.copy();
+            assertEquals(hit, HammerPhysics.substep(actual, split, 0, 0, P));
+            assertStatesClose(expected, actual, 1e-9, "leaving the last piece");
+        }
+    }
+
+    @Test
+    void aTurnIntoAJoinClearsTheOverlapAlongTheOriginalNormal() {
+        for (double grade : new double[]{.25, .5, 1, 2}) {
+            for (double side : new double[]{-1, 1}) {
+                double g = side * grade;
+                var whole = new Box(-1, -3, 1, grade, 0, 6.5, 1).withRises(0, 2 * g);
+                var left = new Box(-1, -3, 0, max(-g, 0), 0, 6.5, 1).withRises(0, g);
+                var right = new Box(0, -3, 1, max(g, 0), 0, 6.5, 1).withRises(0, g);
+                for (double dx : new double[]{.001, .005, .009}) {
+                    var pose = new PotPhysicsState(0, -.010, 0, 0);
+                    pose.u = side * (dx - WIDTH / 2);
+                    pose.setHeadOffset(-side, 1);
+                    pose.aim(-side, 1);
+                    pose.vv = P.gravity() * HammerPhysics.STEP_DT;
+                    var expected = pose.copy();
+                    var impact = HammerPhysics.substep(expected, List.of(whole), 0, 0, P);
+                    assertTrue(expected.v > pose.v);
+                    for (var split : List.of(List.of(left, right), List.of(right, left))) {
+                        var actual = pose.copy();
+                        assertEquals(impact, HammerPhysics.substep(actual, split, 0, 0, P));
+                        assertStatesClose(expected, actual, 1e-9, "join grade=" + g + " x=" + dx);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void dividingAndPermutingTheSlopeCannotTurnSeamsIntoObstacles() {
         for (double grade : new double[]{-.25, .5, -1, 2}) {
             for (boolean ceiling : new boolean[]{false, true}) {

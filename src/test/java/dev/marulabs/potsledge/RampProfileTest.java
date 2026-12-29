@@ -4,6 +4,7 @@ import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
+import dev.marulabs.potsledge.physics.PotDrive;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.SharedConstants;
@@ -92,6 +93,20 @@ class RampProfileTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    void turningOnAnObliqueRampUsesTheNewSliceBeforeTheFirstLean() {
+        var profile = new RampProfile(Direction.EAST, false, 0, .5);
+        var pose = new PotPhysicsState(.25, (.25 + HALF) * .5, .5, 45);
+        pose.setHeadOffset(-1, 1);
+        pose.aim(-1, 1);
+        HammerPhysics.substep(pose, slice(profile, 45, pose.x(), pose.z()), 0, 0, PhysicsParams.DEFAULT);
+        assertTrue(pose.load > 0);
+        for (double yaw : new double[]{90, 0, 60, 150, 45}) {
+            PotDrive.turnTo(pose, yaw, s -> slice(profile, s.plane.yawDeg(), s.x(), s.z()));
+            assertEquals(.5 * cos(toRadians(yaw)), tan(pose.slopeAngle), EPS);
         }
     }
 
