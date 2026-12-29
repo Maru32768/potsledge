@@ -5,6 +5,7 @@ import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
 import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -75,7 +76,8 @@ public final class CrumblingPlatformBlock extends BaseEntityBlock {
                                                      Impact impact,
                                                      Strike strike) {
         var level = pot.level();
-        if (!level.isClientSide || impact.speed() < PotEntity.STRIKE) {
+        if (!level.isClientSide || impact.speed() < PotEntity.STRIKE
+                || !(pot.getFirstPassenger() instanceof Player driver) || driver.isSpectator()) {
             return null;
         }
         var head = new Vec3(strike.x(), strike.y(), strike.z());
@@ -87,7 +89,12 @@ public final class CrumblingPlatformBlock extends BaseEntityBlock {
         var shoulder = new Vec3(pose.x() + pose.shoulderU() * pose.plane.ux(),
                                 pose.v + PotPhysicsState.SHOULDER,
                                 pose.z() + pose.shoulderU() * pose.plane.uz());
-        if (!HammerStrike.unobstructed(level, shoulder, head, context)) {
+        var eye = new Vec3(pose.x(), pose.v + PotEntity.SEAT_Y + driver.getEyeHeight(), pose.z());
+        if (!level.getWorldBorder()
+                  .isWithinBounds(hit.pos())
+                || !new HammerStrike.Origin(shoulder, eye).inRange(hit.pos(), driver.blockInteractionRange())
+                || !driver.mayInteract(level, hit.pos())
+                || !HammerStrike.unobstructed(level, shoulder, head, context)) {
             return null;
         }
         if (level.getBlockEntity(hit.pos()) instanceof CrumblingPlatformEntity platform) {

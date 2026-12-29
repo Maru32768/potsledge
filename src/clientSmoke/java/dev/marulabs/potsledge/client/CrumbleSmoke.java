@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
@@ -34,6 +35,46 @@ public final class CrumbleSmoke {
     }
 
     public static State predict(PotEntity pot) {
+        var player = Minecraft.getInstance().player;
+        expectSolid(pot);
+        if (!player.startRiding(pot, true)) {
+            throw new AssertionError("failed to remount the client pot");
+        }
+        try {
+            var range = player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
+            double original = range.getBaseValue();
+            var border = pot.level()
+                            .getWorldBorder();
+            double size = border.getSize();
+            try {
+                range.setBaseValue(0);
+                expectSolid(pot);
+                range.setBaseValue(original);
+                border.setSize(2);
+                expectSolid(pot);
+            } finally {
+                border.setSize(size);
+                range.setBaseValue(original);
+            }
+            return predictAsRider(pot);
+        } finally {
+            player.stopRiding();
+        }
+    }
+
+    private static void expectSolid(PotEntity pot) {
+        var pose = initialPose();
+        pose.u += .01;
+        var world = new LevelCollisionAdapter(pot.level(), pot, PhysicsParams.DEFAULT, Surface.DEFAULTS).forFrame();
+        int id = Block.getId(pot.level()
+                                .getBlockState(ACCEPTED));
+        if (world.predictBreak(null, pose, new Impact(36, 0, id, 0, 0), Strike.at(pose, 1)) != null
+                || collapsed(pot.level(), ACCEPTED)) {
+            throw new AssertionError("predicted a break without a rider in range and inside the border");
+        }
+    }
+
+    private static State predictAsRider(PotEntity pot) {
         swing(pot);
         ClientPotController.cancelPredictions();
         if (collapsed(pot.level(), ACCEPTED)) {
