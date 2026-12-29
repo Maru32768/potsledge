@@ -10,6 +10,7 @@ All notable changes to Pot & Sledge are recorded here. The format follows [Keep 
 - **Crumbling Platform.** A hammer strike that reaches the configured power threshold breaks the platform for everyone. It returns after three seconds or as soon as the space clears after that.
 - **Stone and ice ramps.** Four grades are available for both floors and ceilings. The pot and hammer follow the incline, and the pot leans downhill.
 - **Conveyor belts.** Horizontal, vertical and sloping belts carry the pot or hammer by friction. Set each belt's speed and direction in Creative mode.
+- **Moving course blocks.** Hook onto cleats with adjustable spacing on any belt, or ride a Moving Platform with a configurable axis, amplitude and period.
 
 ### Changed
 

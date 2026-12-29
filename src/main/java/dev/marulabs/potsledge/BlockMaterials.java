@@ -167,7 +167,8 @@ public final class BlockMaterials {
     }
 
     private static Surface classify(Block block) {
-        if (block instanceof ConveyorBlock || (block instanceof RampBlock ramp && ramp.conveyor())) {
+        if (block instanceof MovingPlatformBlock || block instanceof ConveyorBlock
+                || (block instanceof RampBlock ramp && ramp.conveyor())) {
             return BELT;
         }
         if (springy(block)) {

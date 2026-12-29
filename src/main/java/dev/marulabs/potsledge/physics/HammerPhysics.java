@@ -210,7 +210,7 @@ public final class HammerPhysics {
             side = copySign(sqrt(max(0, reach * reach - up * up)), side);
             var clip = new TerrainClip();
             for (Box box : terrain) {
-                if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) {
+                if (!box.presentAtStart() || headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) {
                     continue;
                 }
                 if (box.needsClip()) {
@@ -292,7 +292,7 @@ public final class HammerPhysics {
         double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
         double left = state.u - WIDTH / 2, right = state.u + WIDTH / 2;
         for (Box box : terrain) {
-            if (box.upperRise() == 0 || box.sideLeft() > right + TerrainClip.TOUCH
+            if (!box.presentAtStart() || box.upperRise() == 0 || box.sideLeft() > right + TerrainClip.TOUCH
                     || box.sideRight() < left - TerrainClip.TOUCH) {
                 continue;
             }
@@ -309,8 +309,8 @@ public final class HammerPhysics {
 
     private static boolean headBlocked(TerrainClip clip, List<Box> terrain, double x, double y) {
         for (Box box : terrain) {
-            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()
-                    && (!box.needsClip()
+            if (box.presentAtStart() && x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom()
+                    && y - HEAD < box.top() && (!box.needsClip()
                             || clip.separation(box, x - HEAD, y - HEAD, x + HEAD, y + HEAD) < -TerrainClip.TOUCH)) {
                 return true;
             }

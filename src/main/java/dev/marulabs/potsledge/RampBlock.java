@@ -63,32 +63,48 @@ public class RampBlock extends HorizontalDirectionalBlock {
 
     private static final IntegerProperty TWO = IntegerProperty.create("section", 0, 1);
     private static final IntegerProperty FOUR = IntegerProperty.create("section", 0, 3);
+
+    enum Drive {
+        NONE,
+        BELT,
+        CLEATED
+    }
+
     private final Grade grade;
+    private final Drive drive;
     private final Map<BlockState, VoxelShape> stairs;
 
     // Block builds the state definition in its constructor, before this instance has a grade.
-    static RampBlock create(Grade kind, Properties properties, boolean conveyor) {
+    static RampBlock create(Grade kind, Properties settings, Drive mode) {
         if (kind == Grade.DOUBLE) {
-            properties.pushReaction(PushReaction.BLOCK);
+            settings.pushReaction(PushReaction.BLOCK);
         }
         var property = kind.sectionProperty();
-        return new RampBlock(kind, properties) {
+        class Section extends RampBlock {
+            Section() {
+                super(kind, settings, mode);
+            }
+
             @Override
             protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
                 super.createBlockStateDefinition(builder);
                 if (property != null) {
                     builder.add(property);
                 }
-                if (conveyor) {
+                if (mode != Drive.NONE) {
                     builder.add(ConveyorBlock.SPEED, ConveyorBlock.REVERSED);
                 }
             }
-        };
+        }
+        class CleatedSection extends Section implements CleatedBelt {
+        }
+        return mode == Drive.CLEATED ? new CleatedSection() : new Section();
     }
 
-    private RampBlock(Grade grade, Properties properties) {
+    private RampBlock(Grade grade, Properties properties, Drive drive) {
         super(properties);
         this.grade = grade;
+        this.drive = drive;
         var initial = withSection(defaultBlockState().setValue(FACING, Direction.NORTH)
                                                      .setValue(HALF, Half.BOTTOM),
                                   0);
@@ -99,7 +115,7 @@ public class RampBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected MapCodec<? extends RampBlock> codec() {
-        return simpleCodec(properties -> create(grade, properties, conveyor()));
+        return simpleCodec(properties -> create(grade, properties, drive));
     }
 
     @Override
@@ -122,7 +138,7 @@ public class RampBlock extends HorizontalDirectionalBlock {
     }
 
     public final boolean conveyor() {
-        return defaultBlockState().hasProperty(ConveyorBlock.SPEED);
+        return drive != Drive.NONE;
     }
 
     Belt belt(BlockState state, PlaneBasis plane) {
@@ -190,7 +206,7 @@ public class RampBlock extends HorizontalDirectionalBlock {
         return withSection(state, start);
     }
 
-    private Direction partner(BlockState state) {
+    Direction partner(BlockState state) {
         return section(state) == 0 ? Direction.UP : Direction.DOWN;
     }
 
@@ -206,6 +222,11 @@ public class RampBlock extends HorizontalDirectionalBlock {
                       .isAir()
                     || !level.setBlockAndUpdate(other, withSection(state, 1 - section(state)))) {
                 level.removeBlock(pos, false);
+            } else if (this instanceof CleatedBelt && level.getBlockEntity(pos) instanceof CourseMotionEntity first
+                    && level.getBlockEntity(other) instanceof CourseMotionEntity second && !first.motion()
+                                                                                                 .equals(second.motion())) {
+                // BlockItem restores copied block entity data only on the cell the player clicked.
+                second.update(first.motion());
             }
         }
     }

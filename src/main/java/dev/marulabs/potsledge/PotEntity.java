@@ -372,8 +372,25 @@ public final class PotEntity extends Entity {
                                                                                PotStateSyncC2SPayload.Layout.PLAIN)));
     }
 
+    private double nearbyTravel(State state) {
+        var path = getBoundingBox().expandTowards(0, PotPhysicsState.TORSO_TOP - PotPhysicsState.HEIGHT, 0)
+                                   .expandTowards(state.x() - getX(), state.y() - getY(), state.z() - getZ())
+                                   .inflate(.01);
+        double travel = 0;
+        for (var motion : CourseMotionEntity.nearby(level(), path)) {
+            travel = Math.max(travel, motion.maximumTickTravel());
+        }
+        return travel;
+    }
+
     private boolean simulate(ServerPlayer player, State state) {
-        if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())) {
+        if (!PacketValidation.valid(state,
+                                    player == getFirstPassenger(),
+                                    getX(),
+                                    getY(),
+                                    getZ(),
+                                    planeYaw(),
+                                    () -> nearbyTravel(state))) {
             return false;
         }
         var strike = state.strike();
@@ -458,12 +475,19 @@ public final class PotEntity extends Entity {
                     .isWithinBounds(box)) {
             return true;
         }
-        if (breaking == null) {
+        if (!isVehicle() && breaking == null) {
             return level().getBlockCollisions(this, box)
                           .iterator()
                           .hasNext();
         }
-        var collisions = new BlockCollisions<>(level(), this, box, false, (pos, shape) -> !pos.equals(breaking));
+        // The rider sampled the moving deck at another tick. A cleated belt's vanilla shape
+        // contains only its stationary shell, which must still block the path.
+        var collisions = new BlockCollisions<>(level(),
+                                               this,
+                                               box,
+                                               false,
+                                               (pos, shape) -> !pos.equals(breaking) && !(level().getBlockState(pos)
+                                                                                                 .getBlock() instanceof MovingPlatformBlock));
         while (collisions.hasNext()) {
             if (collisions.next()) {
                 return true;

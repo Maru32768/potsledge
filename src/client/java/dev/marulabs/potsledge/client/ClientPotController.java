@@ -81,6 +81,14 @@ public final class ClientPotController implements ClientModInitializer {
                                       context -> new PlatformRenderer<>(context, Blocks.POLISHED_ANDESITE));
         BlockEntityRenderers.register(CourseBlocks.CRUMBLING_PLATFORM_ENTITY,
                                       context -> new PlatformRenderer<>(context, Blocks.CRACKED_STONE_BRICKS));
+        BlockEntityRenderers.register(CourseBlocks.COURSE_MOTION_ENTITY, CourseMotionRenderer::new);
+        ClientPlayNetworking.registerGlobalReceiver(MotionEdit.TYPE, (edit, context) -> {
+            if (edit.motion()
+                    .valid()) {
+                context.client()
+                       .setScreen(new MotionScreen(edit));
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(PlatformEdit.TYPE, (edit, context) -> {
             if (edit.box()
                     .valid()) {
@@ -353,7 +361,8 @@ public final class ClientPotController implements ClientModInitializer {
                 smoothTurn += PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC;
             }
         }
-        var world = collision(mc.level, pot).forFrame();
+        var world = collision(mc.level, pot).forFrame(mc.getTimer()
+                                                        .getGameTimeDeltaPartialTick(false));
         if (active() && cardinal != 0) {
             drive.snapCardinal(cardinal, world);
             indicator = 20;

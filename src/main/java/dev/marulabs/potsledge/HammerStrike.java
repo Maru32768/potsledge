@@ -25,6 +25,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -80,7 +82,15 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
 
     static boolean unobstructed(BlockGetter level, Vec3 shoulder, Vec3 head, CollisionContext context) {
         // The ray ends at the head's centre. Even the struck block can hide a button on its far face.
-        return level.clip(new ClipContext(shoulder, head, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, context))
+        var ray = new ClipContext(shoulder, head, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, context) {
+            @Override
+            public VoxelShape getBlockShape(BlockState state, BlockGetter blocks, BlockPos pos) {
+                // A deck sampled at another tick must not veto a predicted break on the rider's path.
+                return state.getBlock() instanceof MovingPlatformBlock ? Shapes.empty()
+                        : super.getBlockShape(state, blocks, pos);
+            }
+        };
+        return level.clip(ray)
                     .getType() == HitResult.Type.MISS;
     }
 
@@ -116,7 +126,7 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
                 continue;
             }
             var state = level.getBlockState(pos);
-            if (state.isAir()) {
+            if (state.isAir() || state.getBlock() instanceof MovingPlatformBlock) {
                 continue;
             }
             if (state.getBlock() instanceof RampBlock ramp) {

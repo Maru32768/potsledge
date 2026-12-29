@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 // surfaces is keyed by block id, such as minecraft:ice.
 public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams params,
@@ -31,15 +32,55 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
     public static final double REACH = 4.1;
 
     public Frame forFrame() {
-        return new Frame();
+        return forFrame(0);
+    }
+
+    public Frame forFrame(double partialTick) {
+        return new Frame(partialTick);
+    }
+
+    private record Source(CourseMotionEntity entity, Surface surface, int block) {
+        void sample(long tick, double fraction, PotPhysicsState pose, Consumer<Box> consumer) {
+            var pos = entity.getBlockPos();
+            entity.sweep(tick,
+                         fraction,
+                         part -> part.slice(pos, pose.plane, pose.originX, pose.originZ, surface, block, consumer));
+        }
+    }
+
+    private record Scene(List<Box> fixed, List<Source> moving) {
+        List<Box> sample(PotPhysicsState state, long tick, double fraction) {
+            if (moving.isEmpty()) {
+                return fixed;
+            }
+            var result = new ArrayList<Box>(fixed.size() + moving.size() * 2);
+            result.addAll(fixed);
+            Consumer<Box> append = result::add;
+            for (var source : moving) {
+                source.sample(tick, fraction, state, append);
+            }
+            return result;
+        }
     }
 
     public final class Frame implements CollisionWorld {
         private @Nullable PlaneBasis plane;
         private double shoulderU, baseV;
-        private List<Box> boxes = List.of();
+        private final long tick = level.getGameTime();
+        private final double frameEnd;
+        private double fraction;
+        private Scene scene = new Scene(List.of(), List.of());
+        private @Nullable List<Box> sampled;
 
-        private Frame() {
+        private Frame(double partialTick) {
+            frameEnd = partialTick;
+            fraction = partialTick;
+        }
+
+        @Override
+        public void beginStep(double secondsBeforeFrameEnd) {
+            fraction = frameEnd - 20 * secondsBeforeFrameEnd;
+            sampled = null;
         }
 
         public @Nullable CrumblingPlatformEntity predictBreak(@Nullable CrumblingPlatformEntity previous,
@@ -62,17 +103,25 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
             // lean can leave that range in a single frame. Turning also resets the origin of u.
             double u = state.u + state.shoulderU();
             if (plane != state.plane || Math.abs(u - shoulderU) > 1 || Math.abs(state.v - baseV) > 1) {
-                boxes = LevelCollisionAdapter.this.slice(state);
+                scene = collect(state);
+                sampled = null;
                 plane = state.plane;
                 shoulderU = u;
                 baseV = state.v;
             }
-            return boxes;
+            if (sampled == null) {
+                sampled = scene.sample(state, tick, fraction);
+            }
+            return sampled;
         }
     }
 
     @Override
     public List<Box> slice(PotPhysicsState state) {
+        return collect(state).sample(state, level.getGameTime(), 0);
+    }
+
+    private Scene collect(PotPhysicsState state) {
         // A block that some mod made slippery has no row of its own, so it slides like the plainest ice.
         var slippery = Surface.slipperyFallback(params, surfaces);
         var result = new ArrayList<Box>();
@@ -96,7 +145,7 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
             if (block.isAir()) {
                 continue;
             }
-            sliceBlock(level,
+            sliceFixed(level,
                        context,
                        pos,
                        block,
@@ -106,7 +155,14 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                        surfaceOf(block.getBlock(), params, slippery, surfaces),
                        keep);
         }
-        return result;
+        var moving = new ArrayList<Source>();
+        for (var entity : CourseMotionEntity.nearby(level, bounds)) {
+            var stateAtOrigin = entity.getBlockState();
+            moving.add(new Source(entity,
+                                  surfaceOf(stateAtOrigin.getBlock(), params, slippery, surfaces),
+                                  Block.getId(stateAtOrigin)));
+        }
+        return new Scene(result, moving);
     }
 
     // How a block grips: its own row of surfaces, else slippery for one the game makes slide, else its material's.
@@ -145,6 +201,35 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                   double originZ,
                                   Surface surface,
                                   BiConsumer<AABB, Box> consumer) {
+        sliceFixed(blocks, context, pos, block, plane, originX, originZ, surface, consumer);
+        if (blocks instanceof Level level
+                && (block.getBlock() instanceof CleatedBelt || block.getBlock() instanceof MovingPlatformBlock)
+                && level.getBlockEntity(pos) instanceof CourseMotionEntity entity && entity.getBlockState() == block) {
+            int id = Block.getId(block);
+            entity.sample(level.getGameTime(), 0, part -> {
+                var whole = part.bounds()
+                                .move(pos);
+                part.slice(pos, plane, originX, originZ, surface, id, cut -> {
+                    if (cut.presentAtStart()) {
+                        consumer.accept(whole, cut);
+                    }
+                });
+            });
+        }
+    }
+
+    private static void sliceFixed(BlockGetter blocks,
+                                   CollisionContext context,
+                                   BlockPos pos,
+                                   BlockState block,
+                                   PlaneBasis plane,
+                                   double originX,
+                                   double originZ,
+                                   Surface surface,
+                                   BiConsumer<AABB, Box> consumer) {
+        if (block.getBlock() instanceof MovingPlatformBlock) {
+            return;
+        }
         if (block.getBlock() instanceof RampBlock ramp) {
             var belt = ramp.conveyor() ? ramp.belt(block, plane) : null;
             ramp.profile(block)

@@ -55,6 +55,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
 
     private final DemoWorldSmoke demo = new DemoWorldSmoke();
     private final CrumbleSmoke crumble = new CrumbleSmoke();
+    private final MotionSmoke motion = new MotionSmoke();
     private final AtomicBoolean finished = new AtomicBoolean();
     private volatile boolean setupDone;
     private volatile boolean serverVerified;
@@ -95,7 +96,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
     }
 
-    private void onServer(Minecraft mc, Consumer<ServerPlayer> action) {
+    void onServer(Minecraft mc, Consumer<ServerPlayer> action) {
         var server = mc.getSingleplayerServer();
         server.execute(() -> {
             try {
@@ -134,6 +135,14 @@ public final class ClientSmokeMod implements ClientModInitializer {
                     || mc.getOverlay() != null) {
                 return;
             }
+            if (motion.started()) {
+                if (motion.tick(mc, this)) {
+                    System.out.println("CLIENT SMOKE PASS");
+                    finished.set(true);
+                    mc.stop();
+                }
+                return;
+            }
             // Catch-up ticks while joining can run back to back before the server has even placed the pot.
             boolean waiting = switch (tick) {
                 case 14 -> !setupDone || mc.player.getVehicle() == null;
@@ -168,6 +177,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                         && pot.decoration()
                               .level() == 5,
                         "client pot decoration mismatch: " + pot.decoration());
+                MotionSmoke.verifyMountedFrame(mc);
                 initialClientAngle = pot.angle();
                 initialClientTargetU = pot.snapshot()
                                           .targetU();
@@ -251,9 +261,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 onServer(mc, ConveyorSmoke::placeRamps);
             } else if (rampBeltTick > 0 && tick > rampBeltTick + 20 && ConveyorSmoke.rampsReady(mc)) {
                 ConveyorSmoke.verifyRamps(mc);
-                System.out.println("CLIENT SMOKE PASS");
-                finished.set(true);
-                mc.stop();
+                motion.start(mc, this);
             } else if (conveyorTick == 0 ? tick > 240 : tick > Math.max(conveyorTick, rampBeltTick) + 100) {
                 throw new AssertionError(conveyorTick == 0 ? "crumbling platform confirmation and recovery missing"
                         : "conveyor states not received");

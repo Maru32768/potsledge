@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "potsledge:block/moving_platform" }
+  }
+}

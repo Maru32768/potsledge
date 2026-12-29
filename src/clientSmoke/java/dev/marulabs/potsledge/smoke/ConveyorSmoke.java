@@ -107,7 +107,7 @@ final class ConveyorSmoke {
         }
     }
 
-    private static void verifyBelt(Minecraft mc, BlockState state, boolean wall) {
+    static void verifyBelt(Minecraft mc, BlockState state, boolean wall) {
         var model = mc.getBlockRenderer()
                       .getBlockModel(state);
         require(!model.isVanillaAdapter(), "missing belt mesh " + state);

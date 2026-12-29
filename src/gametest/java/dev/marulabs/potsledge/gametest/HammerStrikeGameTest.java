@@ -1,9 +1,11 @@
 package dev.marulabs.potsledge.gametest;
 
 import dev.marulabs.potsledge.CourseBlocks;
+import dev.marulabs.potsledge.CourseMotion;
 import dev.marulabs.potsledge.CrumblingPlatformBlock;
 import dev.marulabs.potsledge.CrumblingPlatformEntity;
 import dev.marulabs.potsledge.LevelCollisionAdapter;
+import dev.marulabs.potsledge.MotionEdit;
 import dev.marulabs.potsledge.PotEntity;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.RampBlock;
@@ -172,6 +174,46 @@ public final class HammerStrikeGameTest implements FabricGameTest {
             helper.assertBlockProperty(target, CrumblingPlatformBlock.THRESHOLD, 8);
             helper.succeed();
         });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void aDeckAtAnotherTickCannotBlockBreakingAndEnteringTheSameCell(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        var block = CourseBlocks.CRUMBLING_PLATFORM.defaultBlockState();
+        helper.setBlock(target, block);
+        var player = TestPlayers.spawn(helper, GameType.CREATIVE);
+        var obstacle = helper.absolutePos(target.west());
+        player.setPos(Vec3.atCenterOf(obstacle.south(2)));
+        var head = Vec3.atCenterOf(helper.absolutePos(target))
+                       .add(-.5 - PotPhysicsState.HEAD, .09375, 0);
+        var pot = spawnRider(helper, player, new Vec3(2.5, 1.53375, 2.5));
+        var level = helper.getLevel();
+        level.setBlockAndUpdate(obstacle,
+                                CourseBlocks.CLEATED_WALL_CONVEYOR.defaultBlockState()
+                                                                  .setValue(BlockStateProperties.HORIZONTAL_FACING,
+                                                                            Direction.EAST));
+        sendStrike(helper, pot, player, head, block, 40);
+        assertCollapsed(helper, target, false);
+        var deck = CourseBlocks.MOVING_PLATFORM.defaultBlockState();
+        level.setBlockAndUpdate(obstacle, deck);
+        new MotionEdit(obstacle, CourseMotion.Travel.DEFAULT).apply(player);
+        helper.assertTrue(deck.getCollisionShape(level, obstacle)
+                              .bounds()
+                              .move(obstacle)
+                              .contains(Vec3.atCenterOf(obstacle)
+                                            .add(0, .09375, 0)),
+                          "server deck across the shaft");
+        var strike = new Strike(head.x, head.y, head.z, 0, 1);
+        var end = pot.position()
+                     .add(1.8, 0, 0);
+        var state = new State(end.x, end.y, end.z, 0, 0, 1, 1, 0, 40, 0, Block.getId(block), 0, 0, strike);
+        int generation = pot.generation();
+        pot.accept(player, generation, state);
+        pot.tick();
+        helper.assertValueEqual(pot.generation(), generation, "motion blocked the strike");
+        helper.assertValueEqual(pot.getX(), end.x, "motion blocked the entry");
+        assertCollapsed(helper, target, true);
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE)

@@ -88,6 +88,10 @@ Find these in the Building Blocks tab in Creative mode. To edit an Adjustable Pl
 - **Conveyor belts.** Place a Conveyor Belt facing the direction of travel and ride it in the pot. Place a Vertical Conveyor Belt against a wall and press the hammer head against the arrows to move it up or down.
   - The arrows show which way the belt runs. Each yellow bar means one block per second. In Creative mode, right-click with empty hands to cycle through `1` to `4` blocks per second (default `2`). Sneak and right-click to reverse the belt.
   - Conveyor Ramps fit floors and ceilings at the same four grades as stone ramps. Only the sloping face carries you. If the pot touches a moving belt and a stationary surface with the same grip at a crest, the moving belt takes over. Speed is measured along the slope. Matching ramps carry you across the joins even on a diagonal. Cross at right angles to avoid being carried. Where parallel belts meet, the closer surface takes you. Both halves of the steepest belt share a speed and direction when you right-click either half. Use the debug stick to set `section` on a shallow belt.
+- **Cleated conveyors.** Hook the hammer over the gold cleats or let them push the pot. All six belt shapes have cleated versions. In Creative mode, right-click with a regular stick to set the spacing along the belt from `0.20` to `16` blocks in steps of `0.01` (default `0.70`). The two halves of a steep ramp share this setting, including when copied with block entity data. Match direction, grade, speed and spacing to keep the cleats lined up across a run. You can land on a cleat across a join even when you approach at an angle. The cleat stops pushing at the end of the belt.
+- **Moving Platform.** Click a top or bottom face to place a lift. Click a side face for horizontal travel along that axis. The small black and gold hub marks the center of the route. Right-click it with an empty hand in Creative mode to set the amplitude (distance from center to either end, `0.01` to `4` blocks) and period (one round trip, `20` to `1200` ticks). The defaults are `1` block and `100` ticks (5 seconds). Saving restarts the deck at the center.
+  - Leave the whole path clear. If the deck traps you against a wall or ceiling, you can slide sideways to escape. The deck can catch a falling pot even when it crosses your path at a right angle. The fixed hub lets you edit the route even when the deck is far away.
+  - Ride in the pot. Players on foot and empty pots can touch the deck near the hub, but it does not carry them. The deck and cleats follow the game clock. The speeds above assume `20` ticks per second.
 
 The mod registers course blocks on both sides. Older clients without these blocks cannot join a server running this version.
 
@@ -160,7 +164,7 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 | Wool, carpets, beds, sponges, mud, clay | `0.27` | `9` |
 | Soul sand, cactus | `0.3` | `10` |
 | Honey blocks | `0.4` | `12` |
-| Conveyor belts and conveyor ramps | `0.6` | `12` |
+| Conveyor belts, conveyor ramps and moving platforms | `0.6` | `12` |
 
 These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally within each setting's bounds when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material; unrecognized blocks use the slider values directly.
 
@@ -168,6 +172,7 @@ Friction under the pot equals the block's `friction` multiplied by **Pot Grip** 
 
 **Seams and corners**
 
+- A moving surface can lift the pot or catch the head even when you hold still. Strikes and sliding depend on the speed of the head relative to that surface.
 - The head stays in contact while sliding quickly across flush block seams, though it can slip off at a gap or step. If the head slides from one material onto another during a strike, it can trigger a hit on the second block even by barely catching the far edge.
 - When the pot or hammer spans a seam, the strongest grip among flush or nearly flush faces applies; blocks set farther back add no grip. When two blocks grip equally, the strike sounds like the block closest to the center of the head at impact.
 - Pushing at an angle that reduces pressure on the floor or wall makes the pot or head more likely to slip. If the hammer and pot get wedged in a tight corner, you may slip briefly.
