@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 // surfaces is keyed by block id, such as minecraft:ice.
 public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams params,
@@ -39,18 +40,11 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
     }
 
     private record Source(CourseMotionEntity entity, Surface surface, int block) {
-        void sample(long tick,
-                    double fraction,
-                    PlaneBasis plane,
-                    double originX,
-                    double originZ,
-                    BiConsumer<AABB, Box> consumer) {
+        void sample(long tick, double fraction, PotPhysicsState pose, Consumer<Box> consumer) {
             var pos = entity.getBlockPos();
-            entity.sweep(tick, fraction, part -> {
-                var whole = part.bounds()
-                                .move(pos);
-                part.slice(pos, plane, originX, originZ, surface, block, cut -> consumer.accept(whole, cut));
-            });
+            entity.sweep(tick,
+                         fraction,
+                         part -> part.slice(pos, pose.plane, pose.originX, pose.originZ, surface, block, consumer));
         }
     }
 
@@ -61,13 +55,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
             }
             var result = new ArrayList<Box>(fixed.size() + moving.size() * 2);
             result.addAll(fixed);
+            Consumer<Box> append = result::add;
             for (var source : moving) {
-                source.sample(tick,
-                              fraction,
-                              state.plane,
-                              state.originX,
-                              state.originZ,
-                              (whole, cut) -> result.add(cut));
+                source.sample(tick, fraction, state, append);
             }
             return result;
         }
