@@ -25,12 +25,17 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 
 public final class ClientPotController implements ClientModInitializer {
     private static final double SMOOTH_ZOOM_RATE = 1.3;
@@ -52,6 +57,8 @@ public final class ClientPotController implements ClientModInitializer {
     private static final DismountHoldTracker hold = new DismountHoldTracker();
 
     private static @Nullable PotEntity driven;
+    private static @Nullable CrumblingPlatformEntity unsentBreak;
+    private static final Set<CrumblingPlatformEntity> sentBreaks = new HashSet<>();
     // Holds a pot's physics only while driven is set; reset() starts it again for each pot mounted.
     private static final PotDrive drive = new PotDrive(new PotPhysicsState(0, 0, 0, 0));
     private static @Nullable KeyMapping left, right, tune, blockSurfaces;
@@ -69,7 +76,10 @@ public final class ClientPotController implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        BlockEntityRenderers.register(CourseBlocks.PLATFORM_ENTITY, PlatformRenderer::new);
+        BlockEntityRenderers.register(CourseBlocks.PLATFORM_ENTITY,
+                                      context -> new PlatformRenderer<>(context, Blocks.POLISHED_ANDESITE));
+        BlockEntityRenderers.register(CourseBlocks.CRUMBLING_PLATFORM_ENTITY,
+                                      context -> new PlatformRenderer<>(context, Blocks.CRACKED_STONE_BRICKS));
         ClientPlayNetworking.registerGlobalReceiver(PlatformEdit.TYPE, (edit, context) -> {
             if (edit.box()
                     .valid()) {
@@ -150,6 +160,7 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static State reset(PotEntity pot, State data) {
+        cancelPredictions();
         turn = 0;
         State pose = drive.reset(data, collision(pot.level(), pot));
         viewYaw = (float) drive.state().plane.yawDeg();
@@ -254,7 +265,17 @@ public final class ClientPotController implements ClientModInitializer {
                                  false);
     }
 
+    static void cancelPredictions() {
+        sentBreaks.forEach(CrumblingPlatformEntity::cancelPrediction);
+        sentBreaks.clear();
+        if (unsentBreak != null) {
+            unsentBreak.cancelPrediction();
+            unsentBreak = null;
+        }
+    }
+
     private static void detach(Minecraft mc) {
+        cancelPredictions();
         if (driven != null && previousCamera != null) {
             mc.options.setCameraType(previousCamera);
         }
@@ -331,7 +352,7 @@ public final class ClientPotController implements ClientModInitializer {
                 smoothTurn += PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC;
             }
         }
-        CollisionWorld world = collision(mc.level, pot).forFrame();
+        var world = collision(mc.level, pot).forFrame();
         if (active() && cardinal != 0) {
             drive.snapCardinal(cardinal, world);
             indicator = 20;
@@ -342,26 +363,13 @@ public final class ClientPotController implements ClientModInitializer {
                 + Mth.wrapDegrees((float) drive.state().plane.yawDeg() - viewYaw) * blend);
 
         PhysicsParams params = PhysicsConfigStore.current();
-        drive.advance(dt, active(), smoothTurn, world, params, new PotDrive.Events() {
-            @Override
-            public void onTurn(PotPhysicsState turned) {
-                indicator = 20;
-            }
-
-            @Override
-            public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact hit, int stepOfTick) {
-                effects(mc, pot, stepped, hit, stepOfTick);
-            }
-
-            @Override
-            public void onSyncTick(State synced) {
-                var layout = PotStateSyncC2SPayload.Layout.selectNewest(ClientPlayNetworking::canSend);
-                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
-                                                                     syncSession.generation(),
-                                                                     synced,
-                                                                     layout));
-            }
-        });
+        drive.advance(dt, active(), smoothTurn, world, params, frameEvents(mc, pot, world, synced -> {
+            var layout = PotStateSyncC2SPayload.Layout.selectNewest(ClientPlayNetworking::canSend);
+            ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
+                                                                 syncSession.generation(),
+                                                                 synced,
+                                                                 layout));
+        }));
         pot.applyClientFramePose(drive.pose(), mc.player);
         // Turning the plane keeps an upright pot's shoulder where it is, so the lag carries on through it.
         var shoulder = pot.shoulder(pot.position(), pot.tilt());
@@ -376,6 +384,38 @@ public final class ClientPotController implements ClientModInitializer {
         double want = clearReach(mc, shoulder, lag, new Vec3(view.nx() * distance, 0, view.nz() * distance));
         lagReach += (want - lagReach) * -Math.expm1(-(want < lagReach ? HIDE_RATE : SHOW_RATE) * dt);
         cameraPoint = shoulder.add(lag.scale(lagReach));
+    }
+
+    static PotDrive.Events frameEvents(Minecraft mc,
+                                       PotEntity pot,
+                                       LevelCollisionAdapter.Frame world,
+                                       Consumer<State> send) {
+        return new PotDrive.Events() {
+            @Override
+            public void onTurn(PotPhysicsState turned) {
+                indicator = 20;
+            }
+
+            @Override
+            public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact hit, int stepOfTick) {
+                effects(mc, pot, stepped, hit, stepOfTick);
+            }
+
+            @Override
+            public void onStrikeCandidate(PotPhysicsState stepped, HammerPhysics.Impact hit, Strike strike) {
+                unsentBreak = world.predictBreak(unsentBreak, stepped, hit, strike);
+            }
+
+            @Override
+            public void onSyncTick(State synced) {
+                sentBreaks.removeIf(platform -> platform.isRemoved() || !platform.predicted());
+                if (unsentBreak != null) {
+                    sentBreaks.add(unsentBreak);
+                    unsentBreak = null;
+                }
+                send.accept(synced);
+            }
+        };
     }
 
     // The largest share of the lag from which the shoulder is in sight. Only the lag is held to blame: where a

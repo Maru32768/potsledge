@@ -1,4 +1,5 @@
 {
+  "block.potsledge.crumbling_platform": "Crumbling Platform",
   "message.potsledge.platform.rejected": "Could not change the platform. Check reach, build permissions and nearby entities.",
   "block.potsledge.adjustable_platform": "Adjustable Platform",
   "block.potsledge.steep_stairs": "Steep Stairs",

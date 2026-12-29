@@ -1,4 +1,5 @@
 {
+  "block.potsledge.crumbling_platform": "崩れる足場",
   "message.potsledge.platform.rejected": "足場を変更できません。距離や建築権限、周囲のプレイヤーやモブを確認してください。",
   "block.potsledge.adjustable_platform": "調整式の足場",
   "block.potsledge.steep_stairs": "急な階段",

@@ -5,6 +5,7 @@ import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.PotSyncQueue;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
@@ -371,8 +373,19 @@ public final class PotEntity extends Entity {
     }
 
     private boolean simulate(ServerPlayer player, State state) {
-        if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())
-                || !clearPath(state)) {
+        if (!PacketValidation.valid(state, player == getFirstPassenger(), getX(), getY(), getZ(), planeYaw())) {
+            return false;
+        }
+        var strike = state.strike();
+        var hit = state.impact() >= STRIKE && strike != null && strike.matchesPose(planeYaw(), state)
+                ? HammerStrike.resolve(this,
+                                       player,
+                                       state,
+                                       HammerStrike.origin(position(), tilt(), state, player.getEyeHeight()))
+                : null;
+        // A predicted break may already have let the pot enter that one cell later in the same tick.
+        var breaking = hit == null ? null : hit.breakingPlatform(player.serverLevel(), state.impact());
+        if (!clearPath(state, breaking == null ? null : breaking.getBlockPos())) {
             return false;
         }
         var support = takeoff.advance(level(), level()::isLoaded, position(), state);
@@ -383,13 +396,6 @@ public final class PotEntity extends Entity {
                 LeverCollision.pull(player.serverLevel(), support.pos(), support.block());
             }
         }
-        var origin = state.strike() != null && state.strike()
-                                                    .matchesPose(planeYaw(), state)
-                                                            ? HammerStrike.origin(position(),
-                                                                                  tilt(),
-                                                                                  state,
-                                                                                  player.getEyeHeight())
-                                                            : null;
         setPos(state.x(), state.y(), state.z());
         setPlane(state.yaw());
         entityData.set(ANGLE, state.angle());
@@ -397,70 +403,85 @@ public final class PotEntity extends Entity {
         entityData.set(TARGET_U, state.targetU());
         entityData.set(TARGET_V, state.targetV());
         setXRot(PacketValidation.pitchOf(state.tilt()));
-        effects(player, state, origin);
+        effects(player, state, hit);
         return true;
     }
 
-    private boolean clearPath(State state) {
+    private boolean clearPath(State state, @Nullable BlockPos breaking) {
         Vec3 start = position();
         Vec3 end = new Vec3(state.x(), state.y(), state.z());
-        if (bodyBlocked(getBoundingBox().move(end.subtract(start)), .025)) {
+        if (bodyBlocked(getBoundingBox().move(end.subtract(start)), .025, breaking)) {
             return false;
         }
-        if (segmentClear(start, end)) {
+        if (segmentClear(start, end, breaking)) {
             return true;
         }
         Vec3 midVerticalFirst = new Vec3(start.x, end.y, start.z);
-        if (segmentClear(start, midVerticalFirst) && segmentClear(midVerticalFirst, end)) {
+        if (segmentClear(start, midVerticalFirst, breaking) && segmentClear(midVerticalFirst, end, breaking)) {
             return true;
         }
         Vec3 midHorizontalFirst = new Vec3(end.x, start.y, end.z);
-        return segmentClear(start, midHorizontalFirst) && segmentClear(midHorizontalFirst, end);
+        return segmentClear(start, midHorizontalFirst, breaking) && segmentClear(midHorizontalFirst, end, breaking);
     }
 
-    private boolean segmentClear(Vec3 from, Vec3 to) {
+    private boolean segmentClear(Vec3 from, Vec3 to, @Nullable BlockPos breaking) {
         Vec3 baseShift = from.subtract(position());
         Vec3 delta = to.subtract(from);
         // Step at most 0.10 blocks so a deflated torso (~0.12 wide) cannot jump over 0.125-thick panes or bars.
         int steps = Math.max(1, (int) Math.ceil(delta.length() / .10));
         var fromBox = getBoundingBox().move(baseShift);
         for (int i = 1; i <= steps; i++) {
-            if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12)) {
+            if (bodyBlocked(fromBox.move(delta.scale((double) i / steps)), .12, breaking)) {
                 return false;
             }
         }
         return true;
     }
 
-    // The torso's square stays inside the client's torso slab at any plane yaw, so legal moves are never refused.
     boolean bodyBlocked(AABB pot, double inset) {
+        return bodyBlocked(pot, inset, null);
+    }
+
+    // The torso's square stays inside the client's torso slab at any plane yaw, so legal moves are never refused.
+    private boolean bodyBlocked(AABB pot, double inset, @Nullable BlockPos breaking) {
         // Insetting both boxes independently would open a 2 * inset gap at the rim.
         var base = pot.deflate(inset);
         double half = PotPhysicsState.TORSO_WIDTH * .5 / Math.sqrt(2) - inset;
         double cx = (pot.minX + pot.maxX) * .5, cz = (pot.minZ + pot.maxZ) * .5;
         var torso = new AABB(cx
                 - half, base.maxY, cz - half, cx + half, pot.minY + PotPhysicsState.TORSO_TOP - inset, cz + half);
-        return boxBlocked(base) || boxBlocked(torso);
+        return boxBlocked(base, breaking) || boxBlocked(torso, breaking);
     }
 
-    private boolean boxBlocked(AABB box) {
-        return !level().getWorldBorder()
-                       .isWithinBounds(box)
-                || level().getBlockCollisions(this, box)
+    private boolean boxBlocked(AABB box, @Nullable BlockPos breaking) {
+        if (!level().getWorldBorder()
+                    .isWithinBounds(box)) {
+            return true;
+        }
+        if (breaking == null) {
+            return level().getBlockCollisions(this, box)
                           .iterator()
                           .hasNext();
+        }
+        var collisions = new BlockCollisions<>(level(), this, box, false, (pos, shape) -> !pos.equals(breaking));
+        while (collisions.hasNext()) {
+            if (collisions.next()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     record HeadEffects(boolean applyStrike, boolean playHeadEffect, long nextLastStrike, long nextLastScrape) {
     }
 
     static HeadEffects resolveHeadEffects(State state,
-                                          boolean hasOrigin,
+                                          boolean hasHit,
                                           int tickCount,
                                           long lastStrike,
                                           long lastScrape) {
         boolean strike = state.impact() >= STRIKE;
-        boolean applyStrike = strike && hasOrigin;
+        boolean applyStrike = strike && hasHit;
         if (strike) {
             if (tickCount - lastStrike >= STRIKE_GAP) {
                 return new HeadEffects(applyStrike, true, tickCount, lastScrape);
@@ -473,10 +494,10 @@ public final class PotEntity extends Entity {
         return new HeadEffects(false, false, lastStrike, lastScrape);
     }
 
-    private void effects(ServerPlayer driver, State state, @Nullable HammerStrike.Origin origin) {
-        HeadEffects resolved = resolveHeadEffects(state, origin != null, tickCount, lastStrike, lastScrape);
-        if (resolved.applyStrike() && origin != null) {
-            HammerStrike.apply(this, driver, state, origin);
+    private void effects(ServerPlayer driver, State state, @Nullable HammerStrike hit) {
+        HeadEffects resolved = resolveHeadEffects(state, hit != null, tickCount, lastStrike, lastScrape);
+        if (resolved.applyStrike() && hit != null) {
+            hit.activate(driver, state);
         }
         lastStrike = resolved.nextLastStrike();
         lastScrape = resolved.nextLastScrape();

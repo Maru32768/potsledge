@@ -22,6 +22,13 @@ public final class CourseBlocks {
                                                                      .noOcclusion());
     public static final Block STEEP_STAIRS = new SteepStairsBlock(Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)
                                                                             .noOcclusion());
+    public static final Block CRUMBLING_PLATFORM = new CrumblingPlatformBlock(Properties.ofFullCopy(Blocks.CRACKED_STONE_BRICKS)
+                                                                                        .dynamicShape()
+                                                                                        .forceSolidOn()
+                                                                                        .noOcclusion());
+    public static final BlockEntityType<CrumblingPlatformEntity> CRUMBLING_PLATFORM_ENTITY = BlockEntityType.Builder.of(CrumblingPlatformEntity::new,
+                                                                                                                        CRUMBLING_PLATFORM)
+                                                                                                                    .build(null);
     public static final BlockEntityType<PlatformEntity> PLATFORM_ENTITY = BlockEntityType.Builder.of(PlatformEntity::new,
                                                                                                      PLATFORM)
                                                                                                  .build(null);
@@ -32,6 +39,10 @@ public final class CourseBlocks {
     static void register() {
         register("adjustable_platform", PLATFORM);
         register("steep_stairs", STEEP_STAIRS);
+        register("crumbling_platform", CRUMBLING_PLATFORM);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                          PotSledge.id("crumbling_platform"),
+                          CRUMBLING_PLATFORM_ENTITY);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, PotSledge.id("adjustable_platform"), PLATFORM_ENTITY);
         PayloadTypeRegistry.playC2S()
                            .register(PlatformEdit.TYPE, PlatformEdit.CODEC);

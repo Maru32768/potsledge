@@ -7,6 +7,7 @@ All notable changes to Pot & Sledge are recorded here. The format follows [Keep 
 ### Added
 
 - **Course blocks.** Right-click an Adjustable Platform in Creative mode to set its position and size within one block. Steep Stairs have three inclines and gaps for the hammer head.
+- **Crumbling Platform.** A hammer strike that reaches the configured power threshold breaks the platform for everyone. It returns after three seconds or as soon as the space clears after that.
 
 ### Changed
 

@@ -49,26 +49,31 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
                           base.add(0, PotEntity.SEAT_Y + eyeHeight, 0));
     }
 
-    static void apply(PotEntity pot, ServerPlayer driver, State state, Origin origin) {
+    static @Nullable HammerStrike resolve(PotEntity pot, ServerPlayer driver, State state, Origin origin) {
         Strike strike = state.strike();
         if (strike == null || driver.isSpectator()) {
-            return;
+            return null;
         }
         var plane = new PlaneBasis(strike.yaw());
         if (!reachable(origin.shoulder, plane, strike)) {
-            return;
+            return null;
         }
         Vec3 head = new Vec3(strike.x(), strike.y(), strike.z());
         ServerLevel level = driver.serverLevel();
         var context = CollisionContext.of(pot);
         var hit = find(level, level::isLoaded, context, plane, head, state.block());
-        if (hit == null || !allowed(driver, level, origin, hit.pos)) {
-            return;
+        if (hit == null) {
+            return null;
         }
-        if (!unobstructed(level, origin.shoulder, head, context)) {
-            return;
+        if (!allowed(driver, level, origin, hit.pos) || !unobstructed(level, origin.shoulder, head, context)) {
+            // A rejected blow can leave the rider's pose valid, so no pot correction follows.
+            if (CrumblingPlatformBlock.breaks(hit.block, state.impact())
+                    && level.getBlockEntity(hit.pos) instanceof CrumblingPlatformEntity platform) {
+                driver.connection.send(platform.getUpdatePacket());
+            }
+            return null;
         }
-        hit.activate(level, driver, head, state.impact());
+        return hit;
     }
 
     static boolean unobstructed(BlockGetter level, Vec3 shoulder, Vec3 head, CollisionContext context) {
@@ -168,7 +173,21 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         return LeverCollision.isHandle(block, localBox) && LeverCollision.canFlipFrom(block, face);
     }
 
-    private void activate(ServerLevel level, ServerPlayer driver, Vec3 head, float impact) {
+    @Nullable
+    CrumblingPlatformEntity breakingPlatform(ServerLevel level, float impact) {
+        return CrumblingPlatformBlock.breaks(block, impact)
+                && level.getBlockEntity(pos) instanceof CrumblingPlatformEntity platform && !platform.collapsed()
+                        ? platform : null;
+    }
+
+    void activate(ServerPlayer driver, State state) {
+        var level = driver.serverLevel();
+        if (level.getBlockState(pos) != block) {
+            return;
+        }
+        var strike = Objects.requireNonNull(state.strike());
+        var head = new Vec3(strike.x(), strike.y(), strike.z());
+        float impact = state.impact();
         if (block.is(Blocks.LEVER)) {
             if (canFlipLever()) {
                 LeverCollision.pull(level, pos, block);
@@ -190,6 +209,10 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         } else if (block.is(Blocks.NOTE_BLOCK)) {
             block.attack(level, pos, driver);
         } else {
+            var platform = breakingPlatform(level, impact);
+            if (platform != null) {
+                platform.collapse(level);
+            }
             if (block.is(Blocks.TARGET) && !level.getBlockTicks()
                                                  .hasScheduledTick(pos, Blocks.TARGET)) {
                 level.setBlock(pos, block.setValue(BlockStateProperties.POWER, power(impact)), Block.UPDATE_ALL);
