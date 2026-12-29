@@ -82,6 +82,13 @@ final class CourseBlockSmoke {
     static void verify(Minecraft mc) throws IOException {
         require(mc.screen == null, "editor did not close");
         require(editReceived(mc), "platform edit missing on client");
+        var platform = (PlatformEntity) mc.level.getBlockEntity(PLATFORM);
+        var renderer = mc.getBlockEntityRenderDispatcher()
+                         .getRenderer(platform);
+        require(renderer != null && renderer.shouldRender(platform,
+                                                          Vec3.atCenterOf(PLATFORM)
+                                                              .add(96, 0, 0)),
+                "distant platform hidden inside a visible chunk");
         saveScreenshot(mc, "course-blocks.png");
         for (var state : CourseBlocks.STEEP_STAIRS.getStateDefinition()
                                                   .getPossibleStates()) {

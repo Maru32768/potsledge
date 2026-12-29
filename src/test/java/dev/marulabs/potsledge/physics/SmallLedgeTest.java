@@ -30,6 +30,16 @@ class SmallLedgeTest {
                 assertEquals(42, hit.strikeBlock());
                 assertTrue(hit.speed() > 110);
                 assertTrue(side * (swing.headU() - size / 2) >= HEAD + size / 2 - 1e-8);
+
+                var vertical = new PotPhysicsState(0, (side > 0 ? size : 0) + side * (HEAD + .01) - SHOULDER, 0, 0);
+                vertical.u = size / 2 - 1.5;
+                vertical.setHeadOffset(1.5, 0);
+                vertical.aim(1.5, 0);
+                vertical.vv = -side * MAX_POT_SPEED;
+                var strike = HammerPhysics.substep(vertical, terrain, 0, 0, PhysicsParams.DEFAULT);
+                assertEquals(42, strike.strikeBlock());
+                assertTrue(strike.speed() > 110);
+                assertTrue(side * (vertical.headV() - size / 2) >= HEAD + size / 2 - 1e-8);
             }
         }
     }

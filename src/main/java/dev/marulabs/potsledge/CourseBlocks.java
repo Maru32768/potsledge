@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 public final class CourseBlocks {
     public static final Block PLATFORM = new PlatformBlock(Properties.ofFullCopy(Blocks.POLISHED_ANDESITE)
                                                                      .dynamicShape()
+                                                                     .forceSolidOn()
                                                                      .noOcclusion());
     public static final Block STEEP_STAIRS = new SteepStairsBlock(Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)
                                                                             .noOcclusion());

@@ -17,9 +17,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
@@ -27,6 +33,58 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 public final class CourseBlockGameTest implements FabricGameTest {
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void flowingWaterDoesNotReplaceThePlatform(GameTestHelper helper) {
+        var source = new BlockPos(2, 2, 2);
+        var target = source.east();
+        helper.setBlock(target, CourseBlocks.PLATFORM);
+        helper.setBlock(source.below(), Blocks.STONE);
+        helper.setBlock(source, Blocks.WATER);
+        helper.runAfterDelay(10, () -> {
+            helper.assertBlockPresent(Blocks.WATER, source.west());
+            helper.assertBlockPresent(CourseBlocks.PLATFORM, target);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void onlyEmptyHandedBuildersCanChangeTheIncline(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.EAST, pos, false);
+        var player = TestPlayers.spawn(helper);
+        player.setPos(Vec3.atCenterOf(pos.east(2)));
+        for (var block : new Block[]{CourseBlocks.PLATFORM, CourseBlocks.STEEP_STAIRS}) {
+            var state = block.defaultBlockState();
+            level.setBlockAndUpdate(pos, state);
+            player.setGameMode(GameType.SURVIVAL);
+            helper.assertValueEqual(state.useWithoutItem(level, player, hit), InteractionResult.PASS, "survival");
+            player.setGameMode(GameType.CREATIVE);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+            helper.assertValueEqual(state.useWithoutItem(level, player, hit), InteractionResult.PASS, "held item");
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            helper.assertValueEqual(level.getBlockState(pos), state, "unauthorized interaction");
+        }
+        for (int run : new int[]{1, 2, 3}) {
+            level.getBlockState(pos)
+                 .useWithoutItem(level, player, hit);
+            helper.assertValueEqual(level.getBlockState(pos)
+                                         .getValue(SteepStairsBlock.RUN),
+                                    run,
+                                    "incline");
+        }
+        for (var location : new Vec3[]{Vec3.atBottomCenterOf(pos), Vec3.atCenterOf(pos.east(12))}) {
+            player.setPos(location);
+            level.getBlockState(pos)
+                 .useWithoutItem(level, player, hit);
+            helper.assertValueEqual(level.getBlockState(pos)
+                                         .getValue(SteepStairsBlock.RUN),
+                                    3,
+                                    "unsafe edit");
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY_STRUCTURE)
     public void onlyBuildersInReachCanChangeThePlatform(GameTestHelper helper) {
         var level = helper.getLevel();

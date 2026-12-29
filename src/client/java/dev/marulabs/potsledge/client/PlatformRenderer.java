@@ -7,12 +7,19 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 final class PlatformRenderer implements BlockEntityRenderer<PlatformEntity> {
     private final BlockRenderDispatcher blocks;
 
     PlatformRenderer(BlockEntityRendererProvider.Context context) {
         blocks = context.getBlockRenderDispatcher();
+    }
+
+    @Override
+    public boolean shouldRender(PlatformEntity platform, Vec3 camera) {
+        // Course geometry must remain visible throughout each rendered chunk, even beyond the usual 64 blocks.
+        return true;
     }
 
     @Override
