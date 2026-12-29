@@ -2,13 +2,18 @@ package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.CourseMotion.Cleats;
 import dev.marulabs.potsledge.CourseMotion.Travel;
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
+import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
+import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -154,6 +159,72 @@ class CourseMotionTest {
     }
 
     @Test
+    void cuttingMovingCleatsAtAnObliqueSeamPreservesBothTheGradeAndTheImpact() {
+        var cleats = new Cleats(1600);
+        for (int yaw : new int[]{0, 51, 60, 75, 90, 112, 120, 180}) {
+            var plane = new PlaneBasis(yaw);
+            for (double rise : new double[]{.25, .5, 1, 2}) {
+                double norm = hypot(1, rise);
+                for (int speed : new int[]{-4, 4}) {
+                    for (double distance : new double[]{-.0615234375, -.035, 0, .045}) {
+                        double left = (distance - Cleats.WIDTH / 2) / norm, right = left + Cleats.WIDTH / norm;
+                        var full = new MovingPart(new AABB(left,
+                                                           rise * left,
+                                                           -2,
+                                                           right,
+                                                           rise * left + Cleats.HEIGHT,
+                                                           2),
+                                                  rise,
+                                                  0,
+                                                  new Vec3(speed / norm, speed * rise / norm, 0));
+                        var whole = new ArrayList<Box>();
+                        addCuts(full, BlockPos.ZERO, plane, whole);
+                        var split = new ArrayList<Box>();
+                        for (int x = -1; x <= 0; x++) {
+                            for (int z = -1; z <= 1; z++) {
+                                int y = (int) floor(x * rise) + (x < 0 && rise == 2 ? 1 : 0);
+                                var pos = new BlockPos(x, y, z);
+                                var ramp = new RampProfile(Direction.EAST, false, x * rise - y, rise);
+                                cleats.sample(ramp,
+                                              false,
+                                              speed,
+                                              pos,
+                                              0,
+                                              20 * distance / speed,
+                                              part -> addCuts(part, pos, plane, split));
+                            }
+                        }
+                        var expected = new PotPhysicsState(0, rise * right + Cleats.HEIGHT + .01, .5, yaw);
+                        expected.setHeadOffset(0, 1.3);
+                        expected.aim(0, 1.3);
+                        expected.vv = -92;
+                        var actual = expected.copy();
+                        HammerPhysics.substep(expected, whole, 0, 0, PhysicsParams.DEFAULT);
+                        HammerPhysics.substep(actual, split, 0, 0, PhysicsParams.DEFAULT);
+                        String caseName = "yaw " + yaw + " rise " + rise + " speed " + speed + " phase " + distance;
+                        assertFalse(split.isEmpty(), caseName);
+                        assertEquals(expected.u, actual.u, EPS, caseName);
+                        assertEquals(expected.v, actual.v, EPS, caseName);
+                        assertEquals(expected.vu, actual.vu, EPS, caseName);
+                        assertEquals(expected.vv, actual.vv, EPS, caseName);
+                        for (var box : split) {
+                            for (double grade : new double[]{box.upperGrade(), box.lowerGrade()}) {
+                                if (grade != 0) {
+                                    assertEquals(rise * plane.ux(), grade, EPS, caseName);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void addCuts(MovingPart part, BlockPos pos, PlaneBasis plane, List<Box> cuts) {
+        part.slice(pos, plane, 0, .5, new Surface(.6, 12), 1, cuts::add);
+    }
+
+    @Test
     void collidingWithTheRenderedEdgeUsesItsActualHeightAndVelocity() {
         for (var direction : Direction.Plane.HORIZONTAL) {
             double angle = toDegrees(atan2(direction.getStepZ(), direction.getStepX()));
@@ -166,8 +237,10 @@ class CourseMotionTest {
                     Cleats.DEFAULT.sample(ramp, false, -2, pos, 457, .25, bars::add);
                     assertFalse(bars.isEmpty());
                     for (var bar : bars) {
-                        var cut = bar.slice(pos, plane, pos.getX() + .5, pos.getZ() + .5, Surface.BASE, 7);
-                        assertNotNull(cut);
+                        var cuts = new ArrayList<Box>();
+                        bar.slice(pos, plane, pos.getX() + .5, pos.getZ() + .5, Surface.BASE, 7, cuts::add);
+                        assertEquals(1, cuts.size());
+                        var cut = cuts.getFirst();
                         for (double u : new double[]{cut.left(), cut.right()}) {
                             double y = pos.getY() + ramp.height(.5 + u);
                             assertEquals(y, ceiling ? cut.topAt(u) : cut.bottomAt(u), EPS);

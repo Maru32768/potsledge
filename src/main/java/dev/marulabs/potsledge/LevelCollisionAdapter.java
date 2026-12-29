@@ -47,12 +47,9 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                     BiConsumer<AABB, Box> consumer) {
             var pos = entity.getBlockPos();
             entity.sample(tick, fraction, part -> {
-                var cut = part.slice(pos, plane, originX, originZ, surface, block);
-                if (cut != null) {
-                    consumer.accept(part.bounds()
-                                        .move(pos),
-                                    cut);
-                }
+                var whole = part.bounds()
+                                .move(pos);
+                part.slice(pos, plane, originX, originZ, surface, block, cut -> consumer.accept(whole, cut));
             });
         }
     }
