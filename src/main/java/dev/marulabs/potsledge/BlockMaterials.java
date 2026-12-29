@@ -22,7 +22,7 @@ public final class BlockMaterials {
             BARK = new Surface(.205, 7.5), FOLIAGE = new Surface(.2, 7.5), GRAVEL = new Surface(.21, 7.5),
             GRASS = new Surface(.22, 8), DIRT = new Surface(.23, 8), STRAW = new Surface(.24, 8.5),
             SAND = new Surface(.25, 8.5), CLOTH = new Surface(.27, 9), MUD = new Surface(.27, 9),
-            CLINGING = new Surface(.3, 10), STICKY = new Surface(.4, 12);
+            CLINGING = new Surface(.3, 10), SLIME = new Surface(.17, 6.5), STICKY = new Surface(.4, 12);
 
     private record Name(Pattern path, Surface surface) {
         Name(String regex, Surface surface) {
@@ -148,7 +148,7 @@ public final class BlockMaterials {
                                                                         entry(SoundType.SPONGE, CLOTH),
                                                                         entry(SoundType.WET_SPONGE, CLOTH),
                                                                         entry(SoundType.SOUL_SAND, CLINGING),
-                                                                        entry(SoundType.SLIME_BLOCK, STICKY),
+                                                                        entry(SoundType.SLIME_BLOCK, SLIME),
                                                                         entry(SoundType.HONEY_BLOCK, STICKY));
 
     private static final Map<Block, Surface> KNOWN = new ConcurrentHashMap<>();

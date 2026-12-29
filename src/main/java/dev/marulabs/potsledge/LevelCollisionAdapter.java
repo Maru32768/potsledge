@@ -158,7 +158,7 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                          surface.gripSpeed(),
                                          Block.getId(block));
             if (sliced != null) {
-                consumer.accept(box, sliced);
+                consumer.accept(box, block.is(Blocks.SLIME_BLOCK) ? sliced.onSlime() : sliced);
             }
         }
     }

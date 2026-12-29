@@ -20,6 +20,7 @@ final class PhysicsTuningCatalog {
                                             new Spec("soundVolume", 1, "%.0f%%"),
                                             new Spec("stoneFriction", .005, "%.3f"),
                                             new Spec("potGrip", .01, "%.2f"),
+                                            new Spec("slimeBounce", .05, "%.2f"),
                                             new Spec("headGrip", .5, "%.1f"),
                                             new Spec("headSlip", .05, "%.2f"),
                                             new Spec("gripSpeed", .5, "%.1f"),

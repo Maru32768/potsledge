@@ -47,6 +47,7 @@ class PhysicsParamsTest {
         golden.put("cameraFollow", 8.5);
         golden.put("tiltRock", .5);
         golden.put("tiltRighting", 7.5);
+        golden.put("slimeBounce", .8);
         assertEquals(golden.keySet()
                            .stream()
                            .toList(),

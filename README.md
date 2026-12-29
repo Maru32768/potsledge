@@ -109,6 +109,8 @@ You cannot trigger blocks on the far side of a wall even if the hammer shaft pas
 
 ## Block friction and customization
 
+Land the bottom of the pot on a slime block to bounce. **Slime Bounce** defaults to `0.80`, returning 80% of the pot's fall speed. Set it to `0` to disable bouncing. Gentle landings settle, the hammer head never bounces, and honey blocks still grip both the pot and the head.
+
 Ground material determines how easily the pot slides: on stone, the pot holds firm when you push the hammer gently sideways against a wall and slides away from the wall when you push hard; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
 
 To customize individual blocks, open **Block Friction** from **Pot & Sledge Settings** (or press the key bound to **Open Block Friction** in **Key Binds**). You can search and filter every vanilla and modded block with icons, and changes take effect immediately.
@@ -137,6 +139,7 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 | Bone, eggs, shulker boxes, pumpkins, candles | `0.14` | `5.5` |
 | Stone, deepslate, andesite, tuff, ores | `0.15` | `6` |
 | Bricks, deepslate tiles, copper grates | `0.16` | `6.5` |
+| Slime blocks | `0.17` | `6.5` |
 | Cobblestone, granite, sandstone, terracotta, netherrack | `0.18` | `7` |
 | Planks, stripped logs, wooden blocks | `0.19` | `7` |
 | Leaves, mushrooms, sculk | `0.2` | `7.5` |
@@ -148,7 +151,7 @@ Any unlisted block whose vanilla slipperiness is `0.95` or higher (such as modde
 | Sand, concrete powder | `0.25` | `8.5` |
 | Wool, carpets, beds, sponges, mud, clay | `0.27` | `9` |
 | Soul sand, cactus | `0.3` | `10` |
-| Slime blocks, honey blocks | `0.4` | `12` |
+| Honey blocks | `0.4` | `12` |
 
 These values apply when **Base Friction** is `0.175` and **Grip Speed** is `6.5` (both defaults), and scale proportionally within each setting's bounds when you move those sliders. Modded blocks match the same table whenever their block ID or sound type matches a known material; unrecognized blocks use the slider values directly.
 

@@ -336,7 +336,8 @@ final class Solver {
         double bodyWas = py[BODY], headWas = py[HAMMER];
         double tolerance = travelTolerance();
         keepWithinTravel(tolerance);
-        if (outsideTravel() > startOutside + tolerance) {
+        boolean rolledBack = outsideTravel() > startOutside + tolerance;
+        if (rolledBack) {
             // Terrain left no way to bring the shaft back to its length, so the substep did not happen:
             // the pose it started from fits both the travel and the terrain.
             System.arraycopy(startX, 0, px, 0, 2);
@@ -361,7 +362,15 @@ final class Solver {
         }
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
-        support();
+        boolean onSlime = support();
+        if (onSlime && !rolledBack && bodyY < -params.gravity() * dt * HammerPhysics.STEPS && params.slimeBounce() > 0
+                && vy[BODY] <= SETTLED) {
+            // Apply the rebound at the pot alone. The head pivots about the hammer's mass, as for any body impulse.
+            double impulse = (-bodyY * params.slimeBounce() - vy[BODY]) / inverse[BODY][BODY];
+            vy[BODY] += impulse * inverse[BODY][BODY];
+            vy[HAMMER] += impulse * inverse[BODY][HAMMER];
+            capPotSpeed();
+        }
         impact = new Impact((float) min(160, hit),
                             (float) min(160, scrape),
                             impactBlock(strikeBox, strikeDir),
@@ -595,7 +604,8 @@ final class Solver {
         return abs(length - clamp(length, MIN, MAX));
     }
 
-    private void support() {
+    private boolean support() {
+        boolean springy = false;
         load = normalImpulse[slot(BODY, FLOOR)] / dt;
         overhang = 0;
         double left = px[BODY] + SHAPES[BODY][0][0], right = px[BODY] + SHAPES[BODY][0][2];
@@ -605,6 +615,7 @@ final class Solver {
             if (abs(box.top() - py[BODY]) > 1e-6 || max(left - box.right(), box.left() - right) >= -TOUCH) {
                 continue;
             }
+            springy |= box.springy();
             low = min(low, max(left, box.left()));
             high = max(high, min(right, box.right()));
         }
@@ -612,6 +623,7 @@ final class Solver {
         if (low <= high) {
             overhang = px[BODY] - clamp(px[BODY], low, high);
         }
+        return springy;
     }
 
     // Finds, for each direction, the nearest face that this mass's shapes already overlap side-on. A block

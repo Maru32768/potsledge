@@ -45,6 +45,8 @@
   "screen.potsledge.param.stoneFriction.tooltip": "Reference friction that scales default material values for blocks without a custom override (except ice).",
   "screen.potsledge.param.potGrip": "Pot Grip",
   "screen.potsledge.param.potGrip.tooltip": "Multiplies block friction underneath the pot.",
+  "screen.potsledge.param.slimeBounce": "Slime Bounce",
+  "screen.potsledge.param.slimeBounce.tooltip": "Fraction of the pot's fall speed returned when landing on slime. Set to 0 to disable bouncing.",
   "screen.potsledge.param.headGrip": "Head Grip (Slow)",
   "screen.potsledge.param.headGrip.tooltip": "Multiplies block friction on the hammer head when tangential impact speed is at or below Grip Speed. Higher values bite harder.",
   "screen.potsledge.param.headSlip": "Head Grip (Fast)",

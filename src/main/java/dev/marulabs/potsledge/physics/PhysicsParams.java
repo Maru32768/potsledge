@@ -10,7 +10,7 @@ public record PhysicsParams(double mouseSensitivity, double soundVolume, double 
         double hammerBalance, double swingSpeed, double swingGain, double swingSoft, double swingForce,
         double extendSpeed, double extendReach, double extendForce, double cursorSlowGain, double cursorFastGain,
         double cursorGainSpeed, double cursorReturn, double cursorReturnReach, double cursorPin, double cursorPinMoving,
-        double cameraFollow, double tiltRock, double tiltRighting) {
+        double cameraFollow, double tiltRock, double tiltRighting, double slimeBounce) {
     private static final RecordComponent[] COMPONENTS = PhysicsParams.class.getRecordComponents();
 
     private record Def(String name, double standard, double min, double max) {
@@ -44,7 +44,8 @@ public record PhysicsParams(double mouseSensitivity, double soundVolume, double 
                                                   new Def("cursorPinMoving", 1, 0, 1),
                                                   new Def("cameraFollow", 8.5, 1, CameraLag.FIXED),
                                                   new Def("tiltRock", .5, .1, 20),
-                                                  new Def("tiltRighting", 7.5, 1, 60));
+                                                  new Def("tiltRighting", 7.5, 1, 60),
+                                                  new Def("slimeBounce", .8, 0, 1));
 
     static {
         if (DEFS.size() != COMPONENTS.length) {

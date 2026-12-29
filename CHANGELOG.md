@@ -11,6 +11,7 @@ All notable changes to Pot & Sledge are recorded here. The format follows [Keep 
 
 ### Changed
 
+- **Slime blocks.** The pot bounces when it lands on slime. Adjust the rebound with the Slime Bounce world setting. Hammer heads never bounce, and honey blocks keep their grip.
 - **Multiplayer compatibility.** The mod JAR now registers blocks. Fabric registry synchronization prevents older clients without these blocks from joining updated servers. Update both the client and the server.
 - **Contact.** The contact forms are now anonymous: they no longer require Google sign-in or record your email address. If you need a reply, send a direct message to [@Maru32768](https://x.com/Maru32768) on X.
 

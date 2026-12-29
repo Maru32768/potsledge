@@ -18,7 +18,7 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
     public static final PhysicsRules DEFAULT = new PhysicsRules(PhysicsParams.DEFAULT, Surface.DEFAULTS);
     public static final Set<String> OWN = Set.of("mouseSensitivity", "soundVolume");
     public static final String SURFACES = "blockSurfaces", VERSION = "schemaVersion";
-    public static final int SCHEMA_VERSION = 9;
+    public static final int SCHEMA_VERSION = 10;
     // The schema version from which each parameter has meant what it means now. JSON older than that loses
     // only that parameter to its default; one not listed has kept its meaning since OLDEST_MEANING.
     private static final Map<String, Integer> MEANING_SINCE = Map.of("cursorPin",
@@ -34,7 +34,9 @@ public record PhysicsRules(PhysicsParams params, Map<String, Surface> surfaces) 
                                                                      "stoneFriction",
                                                                      8,
                                                                      "gripSpeed",
-                                                                     8);
+                                                                     8,
+                                                                     "slimeBounce",
+                                                                     10);
     private static final int OLDEST_MEANING = 4;
     // The ice rows every file older than version 9 was saved with, whether or not its player had touched them.
     private static final Map<String, Surface> ICE_BEFORE_9 = Map.of("minecraft:ice",
