@@ -130,6 +130,29 @@ class ConveyorTest {
     }
 
     @Test
+    void aCeilingBeltCarriesTheHeadWithoutChangingTheNormalStrike() {
+        for (double grade : new double[]{-.25, .25, -.5, .5, -1, 1, -2, 2}) {
+            for (double speed : new double[]{-4, 4}) {
+                double x = copySign(1.5, grade), y = SHOULDER + 1;
+                double bottom = y + HEAD - abs(grade) * (.4 - HEAD);
+                var roof = new Box(x - .4, bottom, x + .4, 8, .6, 12, 23).withRises(.8 * grade, 0)
+                                                                         .withBelt(new Belt(Face.BOTTOM, speed));
+                var solver = new Solver(List.of(roof), P.bodyMass(), 1, 0, STEP_DT);
+                double norm = hypot(1, grade), length = hypot(x, 1);
+                solver.place(BODY, 0, 0, 0, 0);
+                solver.place(HAMMER, x, y, -10 * grade / norm, 10 / norm);
+                solver.step(x / length, 1 / length, length, 0, 0, 0, 0, 0, 0, P);
+                assertEquals(10, solver.impact.speed());
+                assertEquals(23, solver.impact.strikeBlock());
+                assertEquals(0, solver.impact.scrape(), 1e-7);
+                assertEquals(speed / norm, solver.vx[HAMMER], 1e-8);
+                assertEquals(speed * grade / norm, solver.vy[HAMMER], 1e-8);
+                SolverTest.assertFrictionWithinCoulombCone(solver, "ceiling belt");
+            }
+        }
+    }
+
+    @Test
     void aWallBeltOnlyPullsTheHeadWhenPressedAgainstItsFront() {
         var ground = new Box(-4, -1, 4, 0, .175, 6.5, 1);
         for (int face : new int[]{-1, 1}) {
