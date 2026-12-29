@@ -15,16 +15,24 @@ import net.minecraft.network.chat.Component;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 public final class MotionScreen extends Screen {
     private final MotionEdit edit;
+    private final boolean travel;
     private final List<EditBox> fields = new ArrayList<>();
     private Button done;
 
     public MotionScreen(MotionEdit edit) {
-        super(edit.motion() instanceof Travel ? Component.translatable("block.potsledge.moving_platform")
+        this(edit, edit.motion() instanceof Travel);
+    }
+
+    private MotionScreen(MotionEdit edit, boolean travel) {
+        super(travel ? Component.translatable("block.potsledge.moving_platform")
                 : Component.translatable("screen.potsledge.motion.cleats"));
         this.edit = edit;
+        this.travel = travel;
     }
 
     @Override
@@ -33,16 +41,20 @@ public final class MotionScreen extends Screen {
                              .map(EditBox::getValue)
                              .toList();
         fields.clear();
-        switch (edit.motion()) {
-            case Cleats c -> field(Component.translatable("screen.potsledge.motion.spacing"), c.spacing(), true);
-            case Travel t -> {
-                field(Component.translatable("screen.potsledge.motion.amplitude"), t.amplitude(), true);
-                field(Component.translatable("screen.potsledge.motion.period"), t.period(), false);
+        Supplier<CourseMotion> read = switch (edit.motion()) {
+            case Cleats c -> {
+                var spacing = field(Component.translatable("screen.potsledge.motion.spacing"), c.spacing(), 2);
+                yield () -> new Cleats(spacing.getAsInt());
             }
-        }
+            case Travel t -> {
+                var amplitude = field(Component.translatable("screen.potsledge.motion.amplitude"), t.amplitude(), 2);
+                var period = field(Component.translatable("screen.potsledge.motion.period"), t.period(), 0);
+                yield () -> new Travel(amplitude.getAsInt(), period.getAsInt());
+            }
+        };
         int y = height / 2 + 47;
         done = addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> {
-            var motion = readMotion();
+            var motion = read.get();
             if (motion.valid() && ClientPlayNetworking.canSend(MotionEdit.TYPE)) {
                 ClientPlayNetworking.send(new MotionEdit(edit.pos(), motion));
                 onClose();
@@ -58,32 +70,31 @@ public final class MotionScreen extends Screen {
             if (!previous.isEmpty()) {
                 field.setValue(previous.get(i));
             }
-            field.setResponder(text -> done.active = readMotion().valid());
+            field.setResponder(text -> done.active = read.get()
+                                                         .valid());
         }
-        done.active = readMotion().valid();
+        done.active = read.get()
+                          .valid();
         setInitialFocus(fields.getFirst());
     }
 
-    private void field(Component label, int value, boolean fractional) {
-        int y = height / 2 - (edit.motion() instanceof Travel ? 43 : 24) + fields.size() * 25;
+    private IntSupplier field(Component label, int initial, int scale) {
+        boolean fractional = scale != 0;
+        int y = height / 2 - (travel ? 43 : 24) + fields.size() * 25;
         var field = addRenderableWidget(new EditBox(font, width / 2 + 44, y, 78, 18, label));
         field.setMaxLength(fractional ? 5 : 4);
         field.setFilter(text -> text.matches(fractional ? "[0-9]{0,2}(\\.[0-9]{0,2})?" : "[0-9]{0,4}"));
-        field.setValue(BigDecimal.valueOf(value, fractional ? 2 : 0)
+        field.setValue(BigDecimal.valueOf(initial, scale)
                                  .stripTrailingZeros()
                                  .toPlainString());
         fields.add(field);
+        return () -> value(field, scale);
     }
 
-    private CourseMotion readMotion() {
-        return edit.motion() instanceof Travel ? new Travel(value(0, 2), value(1, 0)) : new Cleats(value(0, 2));
-    }
-
-    private int value(int index, int scale) {
+    private static int value(EditBox field, int scale) {
         try {
-            return new BigDecimal(fields.get(index)
-                                        .getValue()).movePointRight(scale)
-                                                    .intValueExact();
+            return new BigDecimal(field.getValue()).movePointRight(scale)
+                                                   .intValueExact();
         } catch (NumberFormatException | ArithmeticException e) {
             return -1;
         }
@@ -96,7 +107,6 @@ public final class MotionScreen extends Screen {
         for (var field : fields) {
             graphics.drawString(font, field.getMessage(), width / 2 - 122, field.getY() + 5, 0xffffff);
         }
-        boolean travel = edit.motion() instanceof Travel;
         var range = travel ? Component.translatable("screen.potsledge.motion.travel_range")
                 : Component.translatable("screen.potsledge.motion.cleat_range");
         graphics.drawCenteredString(font, range, width / 2, height / 2 + 10, done.active ? 0xeeeeee : 0xff8585);
