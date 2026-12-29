@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
@@ -87,6 +88,50 @@ public final class HammerStrikeGameTest implements FabricGameTest {
                                      .isEmpty(),
                                 expected,
                                 "live collision");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void importedPlatformCannotWaitLongerThanOneRecovery(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        helper.setBlock(target, CourseBlocks.CRUMBLING_PLATFORM);
+        var level = helper.getLevel();
+        var platform = (CrumblingPlatformEntity) level.getBlockEntity(helper.absolutePos(target));
+        var tag = platform.getUpdateTag(level.registryAccess());
+        tag.putLong("RestoreAt", Long.MAX_VALUE);
+        platform.loadWithComponents(tag, level.registryAccess());
+        helper.runAfterDelay(59, () -> assertCollapsed(helper, target, true));
+        helper.runAfterDelay(63, () -> {
+            assertCollapsed(helper, target, false);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void blockedStrikeCorrectsThePredictedHoleWithoutRejectingThePose(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        var block = CourseBlocks.CRUMBLING_PLATFORM.defaultBlockState();
+        helper.setBlock(target, block);
+        helper.setBlock(target.west(), Blocks.STONE);
+        var session = TestPlayers.connect(helper, GameType.SURVIVAL);
+        var pot = spawnRider(helper, session.player(), new Vec3(2.5, 1.44, 2.5));
+        var pos = helper.absolutePos(target);
+        var head = Vec3.atCenterOf(pos)
+                       .add(-.5 - PotPhysicsState.HEAD, 0, 0);
+        session.channel()
+               .outboundMessages()
+               .clear();
+        sendStrike(helper, pot, session.player(), head, block, 40);
+        assertCollapsed(helper, target, false);
+        helper.assertTrue(session.channel()
+                                 .outboundMessages()
+                                 .stream()
+                                 .anyMatch(message -> message instanceof ClientboundBlockEntityDataPacket packet
+                                         && packet.getPos()
+                                                  .equals(pos)
+                                         && packet.getTag()
+                                                  .getLong("RestoreAt") == 0),
+                          "intact platform not sent to driver");
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)

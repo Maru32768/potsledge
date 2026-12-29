@@ -33,6 +33,10 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
+
 public final class ClientPotController implements ClientModInitializer {
     private static final double SMOOTH_ZOOM_RATE = 1.3;
     private static final double MIN_DISTANCE = 2.0, MAX_DISTANCE = 20.0;
@@ -54,6 +58,7 @@ public final class ClientPotController implements ClientModInitializer {
 
     private static @Nullable PotEntity driven;
     private static @Nullable CrumblingPlatformEntity unsentBreak;
+    private static final Set<CrumblingPlatformEntity> sentBreaks = new HashSet<>();
     // Holds a pot's physics only while driven is set; reset() starts it again for each pot mounted.
     private static final PotDrive drive = new PotDrive(new PotPhysicsState(0, 0, 0, 0));
     private static @Nullable KeyMapping left, right, tune, blockSurfaces;
@@ -155,7 +160,7 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static State reset(PotEntity pot, State data) {
-        cancelUnsentBreak();
+        cancelPredictions();
         turn = 0;
         State pose = drive.reset(data, collision(pot.level(), pot));
         viewYaw = (float) drive.state().plane.yawDeg();
@@ -260,7 +265,9 @@ public final class ClientPotController implements ClientModInitializer {
                                  false);
     }
 
-    private static void cancelUnsentBreak() {
+    static void cancelPredictions() {
+        sentBreaks.forEach(CrumblingPlatformEntity::cancelPrediction);
+        sentBreaks.clear();
         if (unsentBreak != null) {
             unsentBreak.cancelPrediction();
             unsentBreak = null;
@@ -268,7 +275,7 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static void detach(Minecraft mc) {
-        cancelUnsentBreak();
+        cancelPredictions();
         if (driven != null && previousCamera != null) {
             mc.options.setCameraType(previousCamera);
         }
@@ -356,7 +363,34 @@ public final class ClientPotController implements ClientModInitializer {
                 + Mth.wrapDegrees((float) drive.state().plane.yawDeg() - viewYaw) * blend);
 
         PhysicsParams params = PhysicsConfigStore.current();
-        drive.advance(dt, active(), smoothTurn, world, params, new PotDrive.Events() {
+        drive.advance(dt, active(), smoothTurn, world, params, frameEvents(mc, pot, world, synced -> {
+            var layout = PotStateSyncC2SPayload.Layout.selectNewest(ClientPlayNetworking::canSend);
+            ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
+                                                                 syncSession.generation(),
+                                                                 synced,
+                                                                 layout));
+        }));
+        pot.applyClientFramePose(drive.pose(), mc.player);
+        // Turning the plane keeps an upright pot's shoulder where it is, so the lag carries on through it.
+        var shoulder = pot.shoulder(pot.position(), pot.tilt());
+        cameraLag.follow(shoulder.x,
+                         shoulder.y,
+                         shoulder.z,
+                         params.cameraFollow(),
+                         dt,
+                         MAX_LAG_PER_DISTANCE * distance);
+        var lag = new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z()).subtract(shoulder);
+        var view = new PlaneBasis(viewYaw);
+        double want = clearReach(mc, shoulder, lag, new Vec3(view.nx() * distance, 0, view.nz() * distance));
+        lagReach += (want - lagReach) * -Math.expm1(-(want < lagReach ? HIDE_RATE : SHOW_RATE) * dt);
+        cameraPoint = shoulder.add(lag.scale(lagReach));
+    }
+
+    static PotDrive.Events frameEvents(Minecraft mc,
+                                       PotEntity pot,
+                                       LevelCollisionAdapter.Frame world,
+                                       Consumer<State> send) {
+        return new PotDrive.Events() {
             @Override
             public void onTurn(PotPhysicsState turned) {
                 indicator = 20;
@@ -374,28 +408,14 @@ public final class ClientPotController implements ClientModInitializer {
 
             @Override
             public void onSyncTick(State synced) {
-                unsentBreak = null;
-                var layout = PotStateSyncC2SPayload.Layout.selectNewest(ClientPlayNetworking::canSend);
-                ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
-                                                                     syncSession.generation(),
-                                                                     synced,
-                                                                     layout));
+                sentBreaks.removeIf(platform -> platform.isRemoved() || !platform.predicted());
+                if (unsentBreak != null) {
+                    sentBreaks.add(unsentBreak);
+                    unsentBreak = null;
+                }
+                send.accept(synced);
             }
-        });
-        pot.applyClientFramePose(drive.pose(), mc.player);
-        // Turning the plane keeps an upright pot's shoulder where it is, so the lag carries on through it.
-        var shoulder = pot.shoulder(pot.position(), pot.tilt());
-        cameraLag.follow(shoulder.x,
-                         shoulder.y,
-                         shoulder.z,
-                         params.cameraFollow(),
-                         dt,
-                         MAX_LAG_PER_DISTANCE * distance);
-        var lag = new Vec3(cameraLag.x(), cameraLag.y(), cameraLag.z()).subtract(shoulder);
-        var view = new PlaneBasis(viewYaw);
-        double want = clearReach(mc, shoulder, lag, new Vec3(view.nx() * distance, 0, view.nz() * distance));
-        lagReach += (want - lagReach) * -Math.expm1(-(want < lagReach ? HIDE_RATE : SHOW_RATE) * dt);
-        cameraPoint = shoulder.add(lag.scale(lagReach));
+        };
     }
 
     // The largest share of the lag from which the shoulder is in sight. Only the lag is held to blame: where a

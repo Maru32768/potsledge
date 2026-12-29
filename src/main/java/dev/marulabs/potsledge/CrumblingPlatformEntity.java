@@ -21,7 +21,11 @@ public final class CrumblingPlatformEntity extends BlockEntity {
     }
 
     public boolean collapsed() {
-        return restoreAt > 0 || (level != null && level.isClientSide && level.getGameTime() < predictedUntil);
+        return restoreAt > 0 || predicted();
+    }
+
+    public boolean predicted() {
+        return level != null && level.isClientSide && level.getGameTime() < predictedUntil;
     }
 
     void predict() {
@@ -42,9 +46,16 @@ public final class CrumblingPlatformEntity extends BlockEntity {
     }
 
     static void tick(Level level, BlockPos pos, BlockState state, CrumblingPlatformEntity platform) {
-        if (platform.restoreAt != 0 && level.getGameTime() >= platform.restoreAt && level instanceof ServerLevel server
-                && server.getEntities(null, new AABB(pos))
-                         .isEmpty()) {
+        if (platform.restoreAt == 0 || !(level instanceof ServerLevel server)) {
+            return;
+        }
+        long now = server.getGameTime();
+        // Structures can carry an absolute deadline from a much older world.
+        if (platform.restoreAt > now + RECOVERY_TICKS) {
+            platform.restoreAt = now + RECOVERY_TICKS;
+            platform.setChanged();
+        } else if (now >= platform.restoreAt && server.getEntities(null, new AABB(pos))
+                                                      .isEmpty()) {
             platform.setRestoreTime(server, 0);
         }
     }

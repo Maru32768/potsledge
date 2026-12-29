@@ -1,6 +1,5 @@
 package dev.marulabs.potsledge.smoke;
 
-import dev.marulabs.potsledge.CrumbleSmoke;
 import dev.marulabs.potsledge.PotDecoration;
 import dev.marulabs.potsledge.PotDecorationRecipe;
 import dev.marulabs.potsledge.PotDismountC2SPayload;
@@ -8,6 +7,7 @@ import dev.marulabs.potsledge.PotEntity;
 import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.client.BlockSurfaceScreen;
 import dev.marulabs.potsledge.client.ClientPotController;
+import dev.marulabs.potsledge.client.CrumbleSmoke;
 import dev.marulabs.potsledge.client.PhysicsTuningScreen;
 import dev.marulabs.potsledge.client.PlatformScreen;
 import dev.marulabs.potsledge.physics.DismountHoldTracker;
@@ -229,11 +229,14 @@ public final class ClientSmokeMod implements ClientModInitializer {
             } else if (tick == 96) {
                 require(serverVerified, "integrated server pose verification did not complete");
                 CourseBlockSmoke.verify(mc);
-                CrumbleSmoke.predict((PotEntity) mc.level.getEntity(potId));
+                var strike = CrumbleSmoke.predict((PotEntity) mc.level.getEntity(potId));
                 var server = mc.getSingleplayerServer();
                 server.execute(() -> {
                     try {
-                        CrumbleSmoke.confirm(server.overworld());
+                        CrumbleSmoke.confirm(server.getPlayerList()
+                                                   .getPlayers()
+                                                   .getFirst(),
+                                             strike);
                     } catch (Throwable t) {
                         serverError = t;
                     }

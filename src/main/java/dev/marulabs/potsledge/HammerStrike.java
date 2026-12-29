@@ -62,10 +62,15 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
         ServerLevel level = driver.serverLevel();
         var context = CollisionContext.of(pot);
         var hit = find(level, level::isLoaded, context, plane, head, state.block());
-        if (hit == null || !allowed(driver, level, origin, hit.pos)) {
+        if (hit == null) {
             return null;
         }
-        if (!unobstructed(level, origin.shoulder, head, context)) {
+        if (!allowed(driver, level, origin, hit.pos) || !unobstructed(level, origin.shoulder, head, context)) {
+            // A rejected blow can leave the rider's pose valid, so no pot correction follows.
+            if (CrumblingPlatformBlock.breaks(hit.block, state.impact())
+                    && level.getBlockEntity(hit.pos) instanceof CrumblingPlatformEntity platform) {
+                driver.connection.send(platform.getUpdatePacket());
+            }
             return null;
         }
         return hit;
