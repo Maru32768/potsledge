@@ -87,7 +87,8 @@ public interface CollisionWorld {
         }
 
         double beltSpeed(double nx, double ny) {
-            return belt == null ? 0 : belt.tangent(nx, ny);
+            // A horizontal support at the tip of an incline also belongs to its stationary cap.
+            return belt == null || (nx == 0 && inclined()) ? 0 : belt.tangent(nx, ny);
         }
 
         // Keeping the vertical extrema as bounds also covers a plate whose two edges coincide.

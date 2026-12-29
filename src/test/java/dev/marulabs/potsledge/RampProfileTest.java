@@ -154,6 +154,32 @@ class RampProfileTest {
     }
 
     @Test
+    void aConveyorDoesNotDriveTheHorizontalCapAtTheEndOfItsSlope() {
+        var ramp = new RampProfile(Direction.EAST, false, 0, 1);
+        for (int yaw : new int[]{45, 135}) {
+            var belt = new Belt(Belt.Face.TOP, copySign(2, cos(toRadians(yaw))));
+            var boxes = slice(ramp, yaw, .5, .5).stream()
+                                                .map(b -> b.inclined() ? b.withBelt(belt) : b)
+                                                .toList();
+            assertEquals(2, boxes.size());
+            var incline = boxes.stream()
+                               .filter(Box::inclined)
+                               .findFirst()
+                               .orElseThrow();
+            var s = new PotPhysicsState(.5, 1, .5, yaw);
+            s.u = incline.upperRise() > 0 ? incline.right() : incline.left();
+            s.setHeadOffset(0, 1.1);
+            s.aim(0, 1.1);
+            var reversed = s.copy();
+            HammerPhysics.substep(s, boxes, 0, 0, PhysicsParams.DEFAULT);
+            HammerPhysics.substep(reversed, boxes.reversed(), 0, 0, PhysicsParams.DEFAULT);
+            assertEquals(s.vu, reversed.vu, 1e-10);
+            assertEquals(0, s.vu, 1e-10);
+            assertTrue(s.load > 0);
+        }
+    }
+
+    @Test
     void skimmingAFlatCapOnAConveyorRampDoesNotInterruptTheRide() {
         var rubber = new Surface(.6, 12);
         for (int yaw : new int[]{2, 10, 15, 17, 23, 45, 74, 109, 163, 178}) {
