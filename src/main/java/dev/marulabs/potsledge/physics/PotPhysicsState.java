@@ -20,7 +20,7 @@ public final class PotPhysicsState {
     public double tilt, tiltSpeed;
     // What the pot's base stood on in the last substep: how far its middle was past the end of the faces
     // under it (towards +u), and how hard they pushed up.
-    public double overhang, load;
+    public double overhang, load, slopeAngle;
     // The mouse's smoothed speed in sensitivity-scaled counts per second.
     public double mouseSpeed;
     // The mouse's velocity in the same units, spread over a few substeps.
@@ -49,6 +49,7 @@ public final class PotPhysicsState {
         next.tiltSpeed = tiltSpeed;
         next.overhang = overhang;
         next.load = load;
+        next.slopeAngle = slopeAngle;
         next.mouseSpeed = mouseSpeed;
         next.mouseU = mouseU;
         next.mouseV = mouseV;
@@ -121,6 +122,9 @@ public final class PotPhysicsState {
         double along = Math.cos(Math.toRadians(next.yawDeg() - plane.yawDeg()));
         tilt *= along;
         tiltSpeed *= along;
+        // The old slice has no information about the grade across it. fitToPlane reads
+        // the new cut before the spring can use the support again.
+        slopeAngle = 0;
         plane = next;
         vu = next.project(vx, vz);
     }

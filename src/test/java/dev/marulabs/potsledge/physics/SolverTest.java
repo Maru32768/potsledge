@@ -32,8 +32,8 @@ class SolverTest {
                    context + " totalPasses=" + solver.totalPasses);
     }
 
-    private static void assertFrictionWithinCoulombCone(Solver solver, String context) {
-        for (int slot = 0; slot < 8; slot++) {
+    static void assertFrictionWithinCoulombCone(Solver solver, String context) {
+        for (int slot = 0; slot < solver.normalImpulse.length; slot++) {
             double normal = solver.normalImpulse[slot];
             double tangent = Math.abs(solver.tangentImpulse[slot]);
             assertTrue(Double.isFinite(normal) && normal >= 0, context + " invalid normal at slot " + slot);

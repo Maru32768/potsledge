@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Random;
 
 import static dev.marulabs.potsledge.physics.PotPhysicsState.*;
+import static java.lang.Math.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsMetamorphicTest {
@@ -385,7 +386,14 @@ class PhysicsMetamorphicTest {
     private static List<Box> mirrorBoxes(List<Box> boxes) {
         var mirrored = new ArrayList<Box>(boxes.size());
         for (Box b : boxes) {
-            mirrored.add(new Box(-b.right(), b.bottom(), -b.left(), b.top(), b.friction(), b.gripSpeed(), b.block()));
+            mirrored.add(new Box(-b.right(),
+                                 b.bottom(),
+                                 -b.left(),
+                                 b.top(),
+                                 b.friction(),
+                                 b.gripSpeed(),
+                                 b.block(),
+                                 b.springy()).withRises(-b.lowerRise(), -b.upperRise()));
         }
         return mirrored;
     }
@@ -393,8 +401,14 @@ class PhysicsMetamorphicTest {
     private static List<Box> shiftBoxes(List<Box> boxes, double du) {
         var shifted = new ArrayList<Box>(boxes.size());
         for (Box b : boxes) {
-            shifted.add(new Box(b.left()
-                    + du, b.bottom(), b.right() + du, b.top(), b.friction(), b.gripSpeed(), b.block()));
+            shifted.add(new Box(b.left() + du,
+                                b.bottom(),
+                                b.right() + du,
+                                b.top(),
+                                b.friction(),
+                                b.gripSpeed(),
+                                b.block(),
+                                b.springy()).withRises(b.lowerRise(), b.upperRise()));
         }
         return shifted;
     }
@@ -414,6 +428,7 @@ class PhysicsMetamorphicTest {
         m.tilt = -s.tilt;
         m.tiltSpeed = -s.tiltSpeed;
         m.overhang = -s.overhang;
+        m.slopeAngle = -s.slopeAngle;
         m.load = s.load;
         m.mouseSpeed = s.mouseSpeed;
         m.mouseU = -s.mouseU;
@@ -432,6 +447,7 @@ class PhysicsMetamorphicTest {
         assertEquals(a.tilt, b.tilt, tol, ctx + " tilt");
         assertEquals(a.tiltSpeed, b.tiltSpeed, tol, ctx + " tiltSpeed");
         assertEquals(a.overhang, b.overhang, tol, ctx + " overhang");
+        assertEquals(a.slopeAngle, b.slopeAngle, tol, ctx + " grade");
         assertEquals(a.load * HammerPhysics.STEP_DT, b.load * HammerPhysics.STEP_DT, tol, ctx + " support impulse");
         assertEquals(a.targetU, b.targetU, tol, ctx + " targetU");
         assertEquals(a.targetV, b.targetV, tol, ctx + " targetV");
@@ -467,6 +483,128 @@ class PhysicsMetamorphicTest {
         }
         s.aim(s.headRelU(), s.headRelV());
         return s;
+    }
+
+    private static List<Box> rampTiles(double grade, boolean ceiling, int count, double friction) {
+        var tiles = new ArrayList<Box>();
+        double width = 16.0 / count;
+        for (int i = 0; i < count; i++) {
+            double x = i * width - 8;
+            double low = min(grade * x, grade * (x + width)), high = max(grade * x, grade * (x + width));
+            tiles.add(new Box(x,
+                              ceiling ? low : -20,
+                              x + width,
+                              ceiling ? 20 : high,
+                              friction,
+                              P.gripSpeed(),
+                              27).withRises(ceiling ? grade * width : 0, ceiling ? 0 : grade * width));
+        }
+        return tiles;
+    }
+
+    @Test
+    void leavingTheLastPieceAtAJoinReleasesTheLoadInEitherOrder() {
+        var pose = new PotPhysicsState(0, 0, 0, 0);
+        pose.u = -WIDTH / 2;
+        pose.vu = pose.vv = .03 / HammerPhysics.STEP_DT;
+        pose.setHeadOffset(-1, 1);
+        pose.aim(-1, 1);
+        var left = new Box(-1, -2, 0, 0, 0, 6.5, 1).withRises(0, 1);
+        var tail = new Box(0, -2, .02, .02, 0, 6.5, 1).withRises(0, .02);
+        var full = new Box(-1, -2, .02, .02, 0, 6.5, 1).withRises(0, 1.02);
+        var expected = pose.copy();
+        var hit = HammerPhysics.substep(expected, List.of(full), 0, 0, P);
+        assertEquals(0, expected.load);
+        for (var split : List.of(List.of(left, tail), List.of(tail, left))) {
+            var actual = pose.copy();
+            assertEquals(hit, HammerPhysics.substep(actual, split, 0, 0, P));
+            assertStatesClose(expected, actual, 1e-9, "leaving the last piece");
+        }
+    }
+
+    @Test
+    void aTurnIntoAJoinClearsTheOverlapAlongTheOriginalNormal() {
+        for (double grade : new double[]{.25, .5, 1, 2}) {
+            for (double side : new double[]{-1, 1}) {
+                double g = side * grade;
+                var whole = new Box(-1, -3, 1, grade, 0, 6.5, 1).withRises(0, 2 * g);
+                var left = new Box(-1, -3, 0, max(-g, 0), 0, 6.5, 1).withRises(0, g);
+                var right = new Box(0, -3, 1, max(g, 0), 0, 6.5, 1).withRises(0, g);
+                for (double dx : new double[]{.001, .005, .009}) {
+                    var pose = new PotPhysicsState(0, -.010, 0, 0);
+                    pose.u = side * (dx - WIDTH / 2);
+                    pose.setHeadOffset(-side, 1);
+                    pose.aim(-side, 1);
+                    pose.vv = P.gravity() * HammerPhysics.STEP_DT;
+                    var expected = pose.copy();
+                    var impact = HammerPhysics.substep(expected, List.of(whole), 0, 0, P);
+                    assertTrue(expected.v > pose.v);
+                    for (var split : List.of(List.of(left, right), List.of(right, left))) {
+                        var actual = pose.copy();
+                        assertEquals(impact, HammerPhysics.substep(actual, split, 0, 0, P));
+                        assertStatesClose(expected, actual, 1e-9, "join grade=" + g + " x=" + dx);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void dividingAndPermutingTheSlopeCannotTurnSeamsIntoObstacles() {
+        for (double grade : new double[]{-.25, .5, -1, 2}) {
+            for (boolean ceiling : new boolean[]{false, true}) {
+                var wide = rampTiles(grade, ceiling, 1, .02);
+                var tiles = rampTiles(grade, ceiling, 64, .02);
+                var shuffled = new ArrayList<>(tiles);
+                Collections.shuffle(shuffled, new Random(971));
+                double start = ceiling ? -TORSO_TOP - abs(grade) * TORSO_WIDTH / 2 : abs(grade) * WIDTH / 2;
+                var a = new PotPhysicsState(0, start, 0, 0);
+                double sign = signum(grade) * (ceiling ? -1 : 1);
+                a.setHeadOffset(-sign, ceiling ? -.25 : 1);
+                a.aim(a.headRelU(), a.headRelV());
+                a.vu = sign * 8;
+                a.vv = a.vu * grade + (ceiling ? 3 : -3);
+                var b = a.copy();
+                var c = a.copy();
+                for (int step = 0; step < 160; step++) {
+                    var label = "step=" + step + " grade=" + grade + " ceiling=" + ceiling;
+                    var impact = HammerPhysics.substep(a, wide, 0, 0, P);
+                    var split = HammerPhysics.substep(b, tiles, 0, 0, P);
+                    assertEquals(split, HammerPhysics.substep(c, shuffled, 0, 0, P), label);
+                    assertStatesClose(b, c, 1e-10, label);
+                    assertEquals(impact.speed(), split.speed(), 1e-5, label);
+                    assertEquals(impact.potSpeed(), split.potSpeed(), 1e-5, label);
+                    assertEquals(impact.strikeBlock(), split.strikeBlock(), label);
+                    assertStatesClose(a, b, 1e-7, label);
+                }
+                assertTrue(abs(a.u) > .5, "did not cross multiple seams");
+            }
+        }
+    }
+
+    @Test
+    void downhillMotionMirrorsAndTranslatesWithTheGrade() {
+        for (double grade : new double[]{.25, .5, 1, 2}) {
+            var tiles = rampTiles(grade, false, 16, 0);
+            var mirrored = mirrorBoxes(tiles);
+            var shifted = shiftBoxes(tiles, 64);
+            var a = new PotPhysicsState(0, WIDTH / 2 * grade, 0, 0);
+            a.setHeadOffset(-1.25, .45);
+            a.aim(a.headRelU(), a.headRelV());
+            var b = mirrorState(a);
+            var c = a.copy();
+            c.u += 64;
+            for (double[] input : strokes(new Random(3247), 128)) {
+                HammerPhysics.substep(a, tiles, input[0], input[1], P);
+                HammerPhysics.substep(b, mirrored, -input[0], input[1], P);
+                HammerPhysics.substep(c, shifted, input[0], input[1], P);
+                var moved = a.copy();
+                moved.u += 64;
+                assertStatesClose(mirrorState(a), b, 1e-7, "mirror grade=" + grade);
+                assertStatesClose(moved, c, 1e-7, "translate grade=" + grade);
+            }
+            assertTrue(a.u < -.1);
+        }
     }
 
     private static List<Box> sampleCourse() {

@@ -249,15 +249,17 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 var server = mc.getSingleplayerServer();
                 server.execute(() -> {
                     try {
-                        CrumbleSmoke.confirm(server.getPlayerList()
-                                                   .getPlayers()
-                                                   .getFirst(),
-                                             strike);
+                        var rider = server.getPlayerList()
+                                          .getPlayers()
+                                          .getFirst();
+                        CrumbleSmoke.confirm(rider, strike);
+                        RampSmoke.place(rider);
                     } catch (Throwable t) {
                         serverError = t;
                     }
                 });
             } else if (tick > 96 && crumble.recovered(mc.level)) {
+                RampSmoke.verify(mc);
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();

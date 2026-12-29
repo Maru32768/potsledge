@@ -6,6 +6,7 @@ import dev.marulabs.potsledge.CrumblingPlatformEntity;
 import dev.marulabs.potsledge.LevelCollisionAdapter;
 import dev.marulabs.potsledge.PotEntity;
 import dev.marulabs.potsledge.PotSledge;
+import dev.marulabs.potsledge.RampBlock;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
@@ -540,6 +541,30 @@ public final class HammerStrikeGameTest implements FabricGameTest {
                    20f);
         helper.assertBlockProperty(notePos, NoteBlock.NOTE, 7);
         helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void aStrikeBetweenVanillaStepsReachesTheSculkSensor(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        var sensor = new BlockPos(4, 2, 4);
+        var ramp = CourseBlocks.STONE_RAMPS.get(RampBlock.Grade.FULL)
+                                           .defaultBlockState()
+                                           .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        helper.setBlock(target, ramp);
+        var player = TestPlayers.spawn(helper);
+        var pot = spawnRider(helper, player, new Vec3(2.5, 1.44, 2.5));
+        helper.runAfterDelay(2, () -> {
+            helper.setBlock(sensor, Blocks.SCULK_SENSOR);
+            // At the midpoint the nearest vanilla step misses both head faces by 1/32.
+            double q = 17.0 / 32;
+            var head = Vec3.atLowerCornerOf(helper.absolutePos(target))
+                           .add(q - PotPhysicsState.HEAD, q + PotPhysicsState.HEAD, .5);
+            sendStrike(helper, pot, player, head, ramp, 20f);
+            helper.runAfterDelay(5, () -> {
+                helper.assertBlockProperty(sensor, SculkSensorBlock.PHASE, SculkSensorPhase.ACTIVE);
+                helper.succeed();
+            });
+        });
     }
 
     @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)

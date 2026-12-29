@@ -75,7 +75,7 @@ public final class HammerPhysics {
         double moving = min(1, state.mouseSpeed / PIN_MOVING_SPEED);
         double pin = params.cursorPin() + (params.cursorPinMoving() - params.cursorPin()) * moving;
         double headRelU = state.headRelU();
-        lean(state, 0, terrain, params, dt);
+        lean(state, state.slopeAngle, terrain, params, dt);
         // The cursor is measured from the shoulder, which moves as the pot leans. It is left behind as far as
         // the head is, here and not after the solve, so the motors see no gap that the lean alone opened.
         if (state.headRelU() != headRelU) {
@@ -91,6 +91,7 @@ public final class HammerPhysics {
         state.vv = solver.vy[Solver.BODY];
         state.overhang = solver.overhang;
         state.load = solver.load;
+        state.slopeAngle = solver.slopeAngle;
         state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
                             solver.py[Solver.HAMMER] - state.v - SHOULDER);
         // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
@@ -207,8 +208,22 @@ public final class HammerPhysics {
         if (reach < MIN || reach > MAX) {
             reach = clamp(reach, MIN, MAX);
             side = copySign(sqrt(max(0, reach * reach - up * up)), side);
+            var clip = new TerrainClip();
             for (Box box : terrain) {
                 if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) {
+                    continue;
+                }
+                if (box.needsClip()) {
+                    if (clip.hit(box,
+                                 headU - HEAD,
+                                 headV - HEAD,
+                                 headU + HEAD,
+                                 headV + HEAD,
+                                 shoulder + side - headU,
+                                 0)) {
+                        state.tiltSpeed = 0;
+                        return;
+                    }
                     continue;
                 }
                 boolean right = shoulder + side > headU;
@@ -245,9 +260,13 @@ public final class HammerPhysics {
 
     public static void fitToPlane(PotPhysicsState state, CollisionWorld world) {
         var terrain = world.slice(state);
+        if (state.load > 0) {
+            state.slopeAngle = gradeAfterTurn(state, terrain);
+        }
         double x = state.u + state.shoulderU(), y = state.v + SHOULDER;
         double oldRelU = state.headRelU(), oldRelV = state.headRelV();
-        if (!headBlocked(terrain, x + oldRelU, y + oldRelV)) {
+        var clip = new TerrainClip();
+        if (!headBlocked(clip, terrain, x + oldRelU, y + oldRelV)) {
             return;
         }
         for (int i = 0; i < 16; i++) {
@@ -255,7 +274,7 @@ public final class HammerPhysics {
             double dx = cos(angle), dy = sin(angle);
             for (double r = clamp(state.length, MIN, MAX); r >= MIN; r = max(MIN, r - .05)) {
                 double nu = dx * r, nv = dy * r;
-                if (!headBlocked(terrain, x + nu, y + nv)) {
+                if (!headBlocked(clip, terrain, x + nu, y + nv)) {
                     state.setHeadOffset(nu, nv);
                     state.extensionSpeed = 0;
                     state.omega = 0;
@@ -269,9 +288,30 @@ public final class HammerPhysics {
         }
     }
 
-    private static boolean headBlocked(List<Box> terrain, double x, double y) {
+    private static double gradeAfterTurn(PotPhysicsState state, List<Box> terrain) {
+        double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+        double left = state.u - WIDTH / 2, right = state.u + WIDTH / 2;
         for (Box box : terrain) {
-            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()) {
+            if (box.upperRise() == 0 || box.sideLeft() > right + TerrainClip.TOUCH
+                    || box.sideRight() < left - TerrainClip.TOUCH) {
+                continue;
+            }
+            double corner = box.upperRise() > 0 ? right : left;
+            if (corner >= box.left() - TerrainClip.TOUCH && corner <= box.right() + TerrainClip.TOUCH
+                    && abs(state.v - box.topAt(corner)) <= TerrainClip.TOUCH) {
+                double angle = atan(box.upperGrade());
+                low = min(low, angle);
+                high = max(high, angle);
+            }
+        }
+        return low <= high ? (low + high) * .5 : 0;
+    }
+
+    private static boolean headBlocked(TerrainClip clip, List<Box> terrain, double x, double y) {
+        for (Box box : terrain) {
+            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()
+                    && (!box.needsClip()
+                            || clip.separation(box, x - HEAD, y - HEAD, x + HEAD, y + HEAD) < -TerrainClip.TOUCH)) {
                 return true;
             }
         }

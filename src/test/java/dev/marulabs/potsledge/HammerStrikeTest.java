@@ -47,6 +47,30 @@ class HammerStrikeTest {
     }
 
     @Test
+    void aRampReceivesHammerStrikesBetweenTheInscribedSteps() {
+        var pos = new BlockPos(-4, 31, 8);
+        for (var grade : RampBlock.Grade.values()) {
+            for (int part = 0; part < grade.sections; part++) {
+                for (boolean ceiling : new boolean[]{false, true}) {
+                    var ramp = new RampProfile(Direction.EAST,
+                                               ceiling,
+                                               grade == RampBlock.Grade.DOUBLE ? -part : grade.rise * part,
+                                               grade.rise);
+                    int sign = ceiling ? -1 : 1;
+                    for (int i = 1; i < 64; i++) {
+                        double q = ramp.start() + (ramp.end() - ramp.start()) * i / 64;
+                        var head = new Vec3(pos.getX() + q - sign * PotPhysicsState.HEAD,
+                                            pos.getY() + ramp.height(q) + sign * PotPhysicsState.HEAD,
+                                            pos.getZ() + .5);
+                        assertNotNull(HammerStrike.rampContact(ramp, pos, EAST, head), () -> ramp + " at " + q);
+                        assertNull(HammerStrike.rampContact(ramp, pos, EAST, head.add(0, sign * .10, 0)));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void realLeverContactsDistinguishTheTipAndBothEdgesOfTheBase() {
         var pos = new BlockPos(-8, 12, 4);
         for (var state : Blocks.LEVER.getStateDefinition()

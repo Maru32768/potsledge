@@ -134,10 +134,17 @@ public final class PhysicsMetrics {
             for (double[] spec : new double[][]{{200, .1}, {300, .1}, {400, .1}, {500, .1}, {600, .1}, {720, .1}, {800, .1}, {400, .2}, {800, .4}}) {
                 lines.add(rowRow(entry.params, spec[0], spec[1]));
             }
-            var leanState = new PotPhysicsState(.19, 0, 0, 0);
-            leanState.load = (entry.params.bodyMass() + 1) * entry.params.gravity();
+            double grade = Math.tan(Math.toRadians(23));
+            var leanState = new PotPhysicsState(0, grade * PotPhysicsState.WIDTH / 2, 0, 0);
+            var incline = List.of(new Box(-4,
+                                          -3,
+                                          4,
+                                          4 * grade,
+                                          entry.params.stoneFriction(),
+                                          entry.params.gripSpeed(),
+                                          1).withRises(0, 8 * grade));
             for (int i = 0; i < steps(3.0); i++) {
-                HammerPhysics.lean(leanState, Math.toRadians(23), List.of(), entry.params, STEP_DT);
+                HammerPhysics.substep(leanState, incline, 0, 0, entry.params);
             }
             lines.add(String.format(Locale.ROOT, "  slope(23 deg) tilt=%.2f deg", Math.toDegrees(leanState.tilt)));
             lines.add(latencyStats(entry.params));

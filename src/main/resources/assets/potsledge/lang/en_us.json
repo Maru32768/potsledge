@@ -1,4 +1,12 @@
 {
+  "block.potsledge.stone_ramp_1_4": "Stone Ramp (1/4, 14°)",
+  "block.potsledge.stone_ramp_1_2": "Stone Ramp (1/2, 27°)",
+  "block.potsledge.stone_ramp_1": "Stone Ramp (1, 45°)",
+  "block.potsledge.stone_ramp_2": "Stone Ramp (2, 63°)",
+  "block.potsledge.ice_ramp_1_4": "Ice Ramp (1/4, 14°)",
+  "block.potsledge.ice_ramp_1_2": "Ice Ramp (1/2, 27°)",
+  "block.potsledge.ice_ramp_1": "Ice Ramp (1, 45°)",
+  "block.potsledge.ice_ramp_2": "Ice Ramp (2, 63°)",
   "block.potsledge.crumbling_platform": "Crumbling Platform",
   "message.potsledge.platform.rejected": "Could not change the platform. Check reach, build permissions and nearby entities.",
   "block.potsledge.adjustable_platform": "Adjustable Platform",

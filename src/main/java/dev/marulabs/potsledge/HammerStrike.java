@@ -1,10 +1,12 @@
 package dev.marulabs.potsledge;
 
+import dev.marulabs.potsledge.physics.CollisionWorld.HeadContact;
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PacketValidation.State;
 import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
+import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -117,6 +119,17 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
             if (state.isAir()) {
                 continue;
             }
+            if (state.getBlock() instanceof RampBlock ramp) {
+                // The inscribed vanilla steps leave gaps larger than the strike tolerance.
+                // They must not redirect an inclined hit to a neighbouring switch.
+                if (Block.getId(state) == blockId) {
+                    var face = rampContact(ramp.profile(state), pos, plane, head);
+                    if (face != null) {
+                        return new HammerStrike(pos.immutable(), state, face, new AABB(BlockPos.ZERO));
+                    }
+                }
+                continue;
+            }
             for (var local : LevelCollisionAdapter.boxes(level, pos, state, context)) {
                 var box = local.move(pos);
                 Direction face = contact(plane, head, box);
@@ -146,6 +159,25 @@ record HammerStrike(BlockPos pos, BlockState block, Direction face, AABB localBo
             }
         }
         return nearest.hit;
+    }
+
+    static @Nullable Direction rampContact(RampProfile profile, BlockPos pos, PlaneBasis plane, Vec3 head) {
+        var faces = new ArrayList<HeadContact>(3);
+        profile.slice(pos,
+                      plane,
+                      head.x,
+                      head.z,
+                      Surface.BASE,
+                      0,
+                      (whole, cut) -> faces.add(cut.headContact(0, head.y)));
+        HeadContact closest = null;
+        for (var face : faces) {
+            if (closest == null || face.gap() < closest.gap()) {
+                closest = face;
+            }
+        }
+        return closest == null || Math.abs(closest.gap()) > CONTACT_TOLERANCE ? null
+                : Direction.getNearest(plane.ux() * closest.nx(), closest.ny(), plane.uz() * closest.nx());
     }
 
     static @Nullable Direction contact(PlaneBasis plane, Vec3 head, AABB box) {

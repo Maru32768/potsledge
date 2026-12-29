@@ -76,6 +76,7 @@ public final class ClientPotController implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        RampModel.register();
         BlockEntityRenderers.register(CourseBlocks.PLATFORM_ENTITY,
                                       context -> new PlatformRenderer<>(context, Blocks.POLISHED_ANDESITE));
         BlockEntityRenderers.register(CourseBlocks.CRUMBLING_PLATFORM_ENTITY,
