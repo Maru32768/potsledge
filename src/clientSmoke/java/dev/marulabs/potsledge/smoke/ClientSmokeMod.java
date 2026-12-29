@@ -8,6 +8,7 @@ import dev.marulabs.potsledge.PotSledge;
 import dev.marulabs.potsledge.client.BlockSurfaceScreen;
 import dev.marulabs.potsledge.client.ClientPotController;
 import dev.marulabs.potsledge.client.PhysicsTuningScreen;
+import dev.marulabs.potsledge.client.PlatformScreen;
 import dev.marulabs.potsledge.physics.DismountHoldTracker;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -62,7 +63,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private float initialClientTargetU;
     private volatile Throwable serverError;
     private int tick;
-    private int mountWaitTicks;
+    private int waitTicks;
     private boolean creatingWorld;
 
     @Override
@@ -115,9 +116,17 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 return;
             }
             // Catch-up ticks while joining can run back to back before the server has even placed the pot.
-            if (tick == 14 && (!setupDone || mc.player.getVehicle() == null) && ++mountWaitTicks <= 100) {
+            boolean waiting = switch (tick) {
+                case 14 -> !setupDone || mc.player.getVehicle() == null;
+                case 71 -> mc.player.getVehicle() != null;
+                case 81 -> !(mc.screen instanceof PlatformScreen);
+                case 95 -> !CourseBlockSmoke.editReceived(mc);
+                default -> false;
+            };
+            if (waiting && ++waitTicks <= 100) {
                 return;
             }
+            waitTicks = 0;
             tick++;
             if (tick == 5) {
                 var recipes = mc.level.getRecipeManager();

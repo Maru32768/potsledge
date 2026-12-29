@@ -73,12 +73,15 @@ final class CourseBlockSmoke {
         done.onPress();
     }
 
+    static boolean editReceived(Minecraft mc) {
+        var expected = new PlatformBox(0, 240, 0, 400, 40, 400);
+        return mc.level.getBlockEntity(PLATFORM) instanceof PlatformEntity platform && platform.box()
+                                                                                               .equals(expected);
+    }
+
     static void verify(Minecraft mc) throws IOException {
         require(mc.screen == null, "editor did not close");
-        var expected = new PlatformBox(0, 240, 0, 400, 40, 400);
-        require(mc.level.getBlockEntity(PLATFORM) instanceof PlatformEntity platform && platform.box()
-                                                                                                .equals(expected),
-                "platform edit missing on client");
+        require(editReceived(mc), "platform edit missing on client");
         saveScreenshot(mc, "course-blocks.png");
         for (var state : CourseBlocks.STEEP_STAIRS.getStateDefinition()
                                                   .getPossibleStates()) {

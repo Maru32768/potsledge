@@ -34,6 +34,8 @@ public final class PlatformEntity extends BlockEntity {
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
+            getBlockState().updateNeighbourShapes(level, worldPosition, Block.UPDATE_ALL);
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
         }
     }
 

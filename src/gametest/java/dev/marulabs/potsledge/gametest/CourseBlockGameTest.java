@@ -18,6 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -51,8 +52,13 @@ public final class CourseBlockGameTest implements FabricGameTest {
         edit.apply(player);
         helper.assertValueEqual(platform.box(), PlatformBox.DEFAULT, "expansion into player");
         player.setPos(Vec3.atCenterOf(pos.east(2)));
+        level.setBlockAndUpdate(pos.above(), Blocks.TORCH.defaultBlockState());
+        helper.assertTrue(level.getBlockState(pos.above())
+                               .canSurvive(level, pos.above()),
+                          "supported torch");
         edit.apply(player);
         helper.assertValueEqual(platform.box(), pixel, "valid creative edit");
+        helper.assertTrue(level.isEmptyBlock(pos.above()), "torch lost support when platform shrank");
         var state = level.getBlockState(pos);
         var box = state.getCollisionShape(level, pos)
                        .bounds();
