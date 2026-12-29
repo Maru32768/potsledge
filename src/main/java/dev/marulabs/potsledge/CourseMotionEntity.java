@@ -60,15 +60,17 @@ public final class CourseMotionEntity extends BlockEntity {
 
     private AABB envelope() {
         var cell = new AABB(worldPosition);
-        if (motion instanceof Travel travel) {
-            double extent = travel.amplitude() / 100.0;
-            return switch (getBlockState().getValue(RotatedPillarBlock.AXIS)) {
-                case X -> cell.inflate(extent, 0, 0);
-                case Y -> cell.inflate(0, extent, 0);
-                case Z -> cell.inflate(0, 0, extent);
-            };
-        }
-        return cell.inflate(0, Cleats.HEIGHT, 0);
+        return switch (motion) {
+            case Cleats c -> cell.inflate(0, Cleats.HEIGHT, 0);
+            case Travel travel -> {
+                double extent = travel.amplitude() / 100.0;
+                yield switch (getBlockState().getValue(RotatedPillarBlock.AXIS)) {
+                    case X -> cell.inflate(extent, 0, 0);
+                    case Y -> cell.inflate(0, extent, 0);
+                    case Z -> cell.inflate(0, 0, extent);
+                };
+            }
+        };
     }
 
     public CourseMotion motion() {
