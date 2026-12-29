@@ -29,8 +29,7 @@ public final class PlatformEntity extends BlockEntity {
         if (box.equals(next) || !next.valid()) {
             return;
         }
-        box = next;
-        shape = next.shape();
+        setBox(next);
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
@@ -50,8 +49,12 @@ public final class PlatformEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         int[] values = tag.getIntArray("Box");
         var next = values.length == 6 ? PlatformBox.from(values) : PlatformBox.DEFAULT;
-        box = next.valid() ? next : PlatformBox.DEFAULT;
-        shape = box.shape();
+        setBox(next.valid() ? next : PlatformBox.DEFAULT);
+    }
+
+    private void setBox(PlatformBox next) {
+        box = next;
+        shape = next.shape();
     }
 
     @Override
