@@ -1,4 +1,12 @@
 {
+  "block.potsledge.stone_ramp_1_4": "石の坂(1/4、14°)",
+  "block.potsledge.stone_ramp_1_2": "石の坂(1/2、27°)",
+  "block.potsledge.stone_ramp_1": "石の坂(1、45°)",
+  "block.potsledge.stone_ramp_2": "石の坂(2、63°)",
+  "block.potsledge.ice_ramp_1_4": "氷の坂(1/4、14°)",
+  "block.potsledge.ice_ramp_1_2": "氷の坂(1/2、27°)",
+  "block.potsledge.ice_ramp_1": "氷の坂(1、45°)",
+  "block.potsledge.ice_ramp_2": "氷の坂(2、63°)",
   "block.potsledge.crumbling_platform": "崩れる足場",
   "message.potsledge.platform.rejected": "足場を変更できません。距離や建築権限、周囲のプレイヤーやモブを確認してください。",
   "block.potsledge.adjustable_platform": "調整式の足場",

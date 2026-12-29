@@ -637,8 +637,7 @@ class HammerPhysicsTest {
         }
     }
 
-    // Terrain has no sloped faces yet, so the slope enters the lean only here: the pot's weight on a face
-    // that rises 23 degrees toward +u settles it leaning downhill, by less than the slope.
+    // Isolate the spring from changes in load as the hammer follows the shoulder.
     @Test
     void aSlopeUnderThePotLeansItDownhill() {
         var s = new PotPhysicsState(0, 0, 0, 0);

@@ -75,7 +75,7 @@ public final class HammerPhysics {
         double moving = min(1, state.mouseSpeed / PIN_MOVING_SPEED);
         double pin = params.cursorPin() + (params.cursorPinMoving() - params.cursorPin()) * moving;
         double headRelU = state.headRelU();
-        lean(state, 0, terrain, params, dt);
+        lean(state, state.slopeAngle, terrain, params, dt);
         // The cursor is measured from the shoulder, which moves as the pot leans. It is left behind as far as
         // the head is, here and not after the solve, so the motors see no gap that the lean alone opened.
         if (state.headRelU() != headRelU) {
@@ -91,6 +91,7 @@ public final class HammerPhysics {
         state.vv = solver.vy[Solver.BODY];
         state.overhang = solver.overhang;
         state.load = solver.load;
+        state.slopeAngle = solver.slopeAngle;
         state.setHeadOffset(solver.px[Solver.HAMMER] - state.u - state.shoulderU(),
                             solver.py[Solver.HAMMER] - state.v - SHOULDER);
         // Only a pose that was already outside the travel can still be; anything smaller than that is rounding.
@@ -211,6 +212,19 @@ public final class HammerPhysics {
                 if (headV + HEAD <= box.bottom() + 1e-7 || headV - HEAD >= box.top() - 1e-7) {
                     continue;
                 }
+                if (box.needsClip()) {
+                    if (new TerrainClip().hit(box,
+                                              headU - HEAD,
+                                              headV - HEAD,
+                                              headU + HEAD,
+                                              headV + HEAD,
+                                              shoulder + side - headU,
+                                              0)) {
+                        state.tiltSpeed = 0;
+                        return;
+                    }
+                    continue;
+                }
                 boolean right = shoulder + side > headU;
                 double room = right ? box.left() - (headU + HEAD) : headU - HEAD - box.right();
                 if (room >= -1e-7 && room < abs(shoulder + side - headU)) {
@@ -271,7 +285,12 @@ public final class HammerPhysics {
 
     private static boolean headBlocked(List<Box> terrain, double x, double y) {
         for (Box box : terrain) {
-            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()) {
+            if (x + HEAD > box.left() && x - HEAD < box.right() && y + HEAD > box.bottom() && y - HEAD < box.top()
+                    && (!box.needsClip() || new TerrainClip().separation(box,
+                                                                         x - HEAD,
+                                                                         y - HEAD,
+                                                                         x + HEAD,
+                                                                         y + HEAD) < -TerrainClip.TOUCH)) {
                 return true;
             }
         }

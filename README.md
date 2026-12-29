@@ -80,6 +80,10 @@ Find these in the Building Blocks tab in Creative mode. To edit an Adjustable Pl
 - **Adjustable Platform.** Right-click to set the offset from the lower northwest corner of the cell and the size along X, Y and Z. Enter values in blocks. A pixel is `0.0625` and the minimum size is `0.01`. For a ledge `3.7` blocks up, place the platform three blocks up, then set its Y offset to `0.6` and its Y size to `0.1`. Keep the whole box inside the cell and clear of players.
 - **Steep Stairs.** The three thin treads leave room for the hammer head. The stairs rise in the direction you face when placing them. Right-click to cycle through three inclines (about `49°`, `60°` and `74°`).
 - **Crumbling Platform.** A hammer strike at or above the power threshold opens a gap for everyone. The rider who hit it sees it disappear immediately. In Creative mode with permission level 2 or higher, use a debug stick (`/give @s minecraft:debug_stick`) to set `threshold` from `1` to `15` (default `8`). The platform returns after `3` seconds (60 server ticks). If a player, mob or item is still in the gap, the platform waits until the space is clear.
+- **Stone and ice ramps.** The four grades rise by `1/4`, `1/2`, `1` or `2` blocks per horizontal block (about `14°`, `27°`, `45°` or `63°`). The pot leans downhill. On ice, both the pot and the hammer slide more easily.
+  - Face uphill when placing a ramp. Click the underside or the upper half of a side to hang it from the ceiling.
+  - Place matching `1/4` or `1/2` ramps end to end facing the same way to continue the slope. In Creative mode, right-click one with an empty main hand to cycle through the height offsets.
+  - The steepest ramp needs an extra empty cell above it (below it for ceilings). Breaking either half removes both.
 
 The mod registers course blocks on both sides. Older clients without these blocks cannot join a server running this version.
 

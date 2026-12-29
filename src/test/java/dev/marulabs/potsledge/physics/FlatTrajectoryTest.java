@@ -3,6 +3,7 @@ package dev.marulabs.potsledge.physics;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,6 +89,14 @@ class FlatTrajectoryTest {
         long[] reference = {1278457296579965460L, -1188088345992301523L, 2432772326296891845L, 4808989979218171640L, -3872876125602370922L, -1351519222257158438L, -6200663810421256652L};
         for (int i = 0; i < SCENES.size(); i++) {
             assertEquals(reference[i], trajectory(i, SCENES.get(i)), "scene " + i);
+            var explicit = SCENES.get(i)
+                                 .stream()
+                                 .map(box -> box.withRises(0, 0))
+                                 .toList();
+            assertEquals(reference[i], trajectory(i, explicit), "zero rise " + i);
+            var outside = new ArrayList<>(explicit);
+            outside.add(new Box(55, -40, 56, -39, .2, 6, 30).withRises(0, .5));
+            assertEquals(reference[i], trajectory(i, outside), "distant ramp " + i);
         }
     }
 }

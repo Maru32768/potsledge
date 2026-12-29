@@ -145,6 +145,11 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                                   double originZ,
                                   Surface surface,
                                   BiConsumer<AABB, Box> consumer) {
+        if (block.getBlock() instanceof RampBlock ramp) {
+            ramp.profile(block)
+                .slice(pos, plane, originX, originZ, surface, Block.getId(block), consumer);
+            return;
+        }
         for (var local : boxes(blocks, pos, block, context)) {
             var box = local.move(pos);
             var sliced = plane.sliceAabb(box.minX - originX,

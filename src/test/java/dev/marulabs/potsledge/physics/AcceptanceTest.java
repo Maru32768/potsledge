@@ -83,6 +83,28 @@ class AcceptanceTest {
     }
 
     @Test
+    void potStandsOnASlopeAndLeansDownhillWithoutSliding() {
+        double grade = Math.tan(Math.toRadians(23));
+        for (var p : List.of(MEASURED, PhysicsParams.DEFAULT)) {
+            var ramp = new Box(-4, -3, 4, 4 * grade, p.stoneFriction(), p.gripSpeed(), 1).withRises(0, 8 * grade);
+            var terrain = List.of(ramp);
+            var pose = new PotPhysicsState(0, PotPhysicsState.WIDTH / 2 * grade, 0, 0);
+            double y = pose.v;
+            idle(pose, 1, terrain, p);
+            for (int i = 0; i <= steps(3.1); i++) {
+                HammerPhysics.substep(pose, terrain, 0, 0, p);
+                double lean = -Math.toDegrees(pose.tilt);
+                assertTrue(lean >= 16 && lean <= 18, "downhill lean=" + lean + " at " + i);
+                assertEquals(0, pose.u, 1e-7);
+                assertEquals(y, pose.v, 1e-7);
+                assertEquals(0, pose.vu, 1e-7);
+                assertEquals(0, pose.vv, 1e-7);
+                assertEquals((p.bodyMass() + 1) * p.gravity(), pose.load, .2);
+            }
+        }
+    }
+
+    @Test
     void quickSidewaysFlickExtendsTheHammerOnTheFarSide() {
         s.setHeadOffset(1.0, 1.0);
         s.aim(1.0, 1.0);

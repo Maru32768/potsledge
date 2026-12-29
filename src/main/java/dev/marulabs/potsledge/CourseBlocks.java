@@ -15,6 +15,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
+
 public final class CourseBlocks {
     public static final Block PLATFORM = new PlatformBlock(Properties.ofFullCopy(Blocks.POLISHED_ANDESITE)
                                                                      .dynamicShape()
@@ -33,6 +37,21 @@ public final class CourseBlocks {
                                                                                                      PLATFORM)
                                                                                                  .build(null);
 
+    public static final Map<RampBlock.Grade, RampBlock> STONE_RAMPS = ramps(Blocks.STONE);
+    public static final Map<RampBlock.Grade, RampBlock> ICE_RAMPS = ramps(Blocks.PACKED_ICE);
+
+    private static Map<RampBlock.Grade, RampBlock> ramps(Block material) {
+        var blocks = new EnumMap<RampBlock.Grade, RampBlock>(RampBlock.Grade.class);
+        for (var grade : RampBlock.Grade.values()) {
+            blocks.put(grade,
+                       RampBlock.create(grade,
+                                        Properties.ofFullCopy(material)
+                                                  .forceSolidOn()
+                                                  .noOcclusion()));
+        }
+        return Collections.unmodifiableMap(blocks);
+    }
+
     private CourseBlocks() {
     }
 
@@ -40,6 +59,8 @@ public final class CourseBlocks {
         register("adjustable_platform", PLATFORM);
         register("steep_stairs", STEEP_STAIRS);
         register("crumbling_platform", CRUMBLING_PLATFORM);
+        STONE_RAMPS.forEach((grade, block) -> register("stone_ramp_" + grade.suffix, block));
+        ICE_RAMPS.forEach((grade, block) -> register("ice_ramp_" + grade.suffix, block));
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                           PotSledge.id("crumbling_platform"),
                           CRUMBLING_PLATFORM_ENTITY);

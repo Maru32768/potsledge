@@ -1,0 +1,210 @@
+package dev.marulabs.potsledge;
+
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
+import dev.marulabs.potsledge.physics.HammerPhysics;
+import dev.marulabs.potsledge.physics.PhysicsParams;
+import dev.marulabs.potsledge.physics.PlaneBasis;
+import dev.marulabs.potsledge.physics.PotPhysicsState;
+import dev.marulabs.potsledge.physics.Surface;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.phys.AABB;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static java.lang.Math.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class RampProfileTest {
+    private static final double EPS = 1e-8;
+    private static final double HALF = PotPhysicsState.WIDTH / 2;
+
+    @BeforeAll
+    static void startRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    private static List<Box> slice(RampProfile ramp, double angle, double x, double z) {
+        var boxes = new ArrayList<Box>();
+        ramp.slice(BlockPos.ZERO, new PlaneBasis(angle), x, z, Surface.BASE, 11, (whole, cut) -> {
+            assertEquals(new AABB(BlockPos.ZERO), whole);
+            assertEquals(11, cut.block());
+            assertEquals(Surface.BASE.friction(), cut.friction());
+            assertEquals(Surface.BASE.gripSpeed(), cut.gripSpeed());
+            boxes.add(cut);
+        });
+        return boxes;
+    }
+
+    @Test
+    void obliqueSectionsHaveTheProjectedGradeAndQuarterTurnsPreserveMotion() {
+        for (double angle : new double[]{0, 15, 30, 45, 60, 85, 90, 120, 180, -30}) {
+            for (boolean ceiling : new boolean[]{false, true}) {
+                for (double rise : new double[]{.25, .5, 1, 2}) {
+                    var east = new RampProfile(Direction.EAST, ceiling, 0, rise);
+                    var south = new RampProfile(Direction.SOUTH, ceiling, 0, rise);
+                    double x = rise == 2 ? .25 : .5;
+                    var initial = slice(east, angle, x, .5);
+                    var turned = slice(south, angle + 90, .5, x);
+                    assertEquals(initial.size(), turned.size());
+                    boolean hasSlope = false;
+                    for (int i = 0; i < initial.size(); i++) {
+                        var a = initial.get(i);
+                        var b = turned.get(i);
+                        assertEquals(a.left(), b.left(), EPS);
+                        assertEquals(a.right(), b.right(), EPS);
+                        assertEquals(a.top(), b.top(), EPS);
+                        assertEquals(a.bottom(), b.bottom(), EPS);
+                        assertEquals(a.upperRise(), b.upperRise(), EPS);
+                        assertEquals(a.lowerRise(), b.lowerRise(), EPS);
+                        if (a.inclined()) {
+                            hasSlope = true;
+                            assertEquals(rise * cos(toRadians(angle)), ceiling ? a.lowerGrade() : a.upperGrade(), EPS);
+                        }
+                    }
+                    if (angle == 90) {
+                        assertFalse(hasSlope);
+                    } else if (rise <= 1 && abs(cos(toRadians(angle))) >= .5) {
+                        assertTrue(hasSlope, east + " at " + angle);
+                    }
+                    if (!ceiling && rise == .5) {
+                        var a = new PotPhysicsState(x, .65, .5, angle);
+                        var b = new PotPhysicsState(.5, .65, x, angle + 90);
+                        for (int i = 0; i < 160; i++) {
+                            HammerPhysics.substep(a, initial, 0, 0, PhysicsParams.DEFAULT);
+                            HammerPhysics.substep(b, turned, 0, 0, PhysicsParams.DEFAULT);
+                            assertEquals(a.u, b.u, EPS);
+                            assertEquals(a.v, b.v, EPS);
+                            assertEquals(a.tilt, b.tilt, EPS);
+                            assertEquals(a.vu, b.vu, EPS);
+                            assertEquals(a.vv, b.vv, EPS);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void vanillaStepsAreInscribedEvenOnCeilingsAndAtTheSteepSplit() {
+        for (var grade : RampBlock.Grade.values()) {
+            for (int part = 0; part < grade.sections; part++) {
+                double base = grade.rise == 2 ? -part : part * grade.rise;
+                for (boolean ceiling : new boolean[]{false, true}) {
+                    for (Direction facing : Direction.Plane.HORIZONTAL) {
+                        var ramp = new RampProfile(facing, ceiling, base, grade.rise);
+                        var boxes = ramp.stairs()
+                                        .toAabbs();
+                        assertFalse(boxes.isEmpty());
+                        for (AABB box : boxes) {
+                            for (double x : new double[]{box.minX, box.maxX}) {
+                                for (double z : new double[]{box.minZ, box.maxZ}) {
+                                    double q = .5 + (x - .5) * facing.getStepX() + (z - .5) * facing.getStepZ();
+                                    assertTrue(ceiling ? box.minY >= ramp.height(q) : box.maxY <= ramp.height(q),
+                                               ramp.toString());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static List<Box> iceRun(double grade, int yaw) {
+        var plane = new PlaneBasis(yaw);
+        var boxes = new ArrayList<Box>();
+        for (int x = -6; x < 6; x++) {
+            int floor = (int) floor(x * grade);
+            for (int z = -6; z < 6; z++) {
+                for (int section = 0; section < (grade == 2 ? 2 : 1); section++) {
+                    var pos = new BlockPos(x, floor + section, z);
+                    var profile = new RampProfile(Direction.EAST, false, x * grade - pos.getY(), grade);
+                    profile.slice(pos, plane, 0, .5, new Surface(0, 2), 11, (whole, cut) -> boxes.add(cut));
+                }
+            }
+        }
+        return boxes;
+    }
+
+    @Test
+    void aRunOfPlacedRampsFollowsTheSameLineAcrossEverySection() {
+        for (int yaw : new int[]{0, 20, 45, 65, 80, 90, 115, 135, 160, 180}) {
+            for (double rise : new double[]{.25, .5, 1, 2}) {
+                var run = iceRun(rise, yaw);
+                double grade = rise * cos(toRadians(yaw));
+                double offset = (rise - abs(grade)) * HALF;
+                var continuous = List.of(new Box(-10,
+                                                 -21,
+                                                 10,
+                                                 10 * abs(grade) + offset,
+                                                 0,
+                                                 2,
+                                                 11).withRises(0, 20 * grade));
+                for (int sign : new int[]{-1, 1}) {
+                    var pose = new PotPhysicsState(0, rise * HALF, .5, yaw);
+                    pose.setHeadOffset(grade < 0 ? 1 : -1, 1);
+                    pose.aim(pose.headRelU(), 1);
+                    pose.vu = sign * 11;
+                    pose.vv = pose.vu * grade;
+                    var reference = pose.copy();
+                    for (int step = 0; step < 80; step++) {
+                        HammerPhysics.substep(reference, continuous, 0, 0, PhysicsParams.DEFAULT);
+                        HammerPhysics.substep(pose, run, 0, 0, PhysicsParams.DEFAULT);
+                        if (abs(pose.u - reference.u) > 1e-6 || abs(pose.v - reference.v) > 1e-6) {
+                            fail("grade=" + rise + " yaw=" + yaw + " direction=" + sign + " step=" + step + " expected "
+                                    + reference.u + "," + reference.v + " got " + pose.u + "," + pose.v);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void slicingASquareFootprintCannotMissAnInscribedStep() {
+        for (double rise : new double[]{.25, .5, 1, 2}) {
+            for (boolean ceiling : new boolean[]{false, true}) {
+                for (int part = 0; part < (rise == 2 ? 2 : 1); part++) {
+                    var ramp = new RampProfile(Direction.EAST, ceiling, -part, rise);
+                    var stairs = ramp.stairs()
+                                     .toAabbs();
+                    for (int yaw = 0; yaw <= 90; yaw += 5) {
+                        for (int ix = -3; ix <= 13; ix++) {
+                            for (int iz = -3; iz <= 13; iz++) {
+                                double x = ix * .1, z = iz * .1;
+                                double half = HALF - .025;
+                                double height = ceiling ? 1 : 0;
+                                for (var box : slice(ramp, yaw, x, z)) {
+                                    if (box.sideLeft() > HALF || box.sideRight() < -HALF) {
+                                        continue;
+                                    }
+                                    height = ceiling ? min(height, box.bottomAt(max(box.left(), -HALF)))
+                                            : max(height, box.topAt(min(box.right(), HALF)));
+                                }
+                                var pot = new AABB(x - half,
+                                                   ceiling ? height - .825 : height + .025,
+                                                   z - half,
+                                                   x + half,
+                                                   ceiling ? height - .025 : height + .825,
+                                                   z + half);
+                                for (var step : stairs) {
+                                    if (step.intersects(pot)) {
+                                        fail(ramp + " yaw=" + yaw + " x=" + x + " z=" + z + " height=" + height
+                                                + " step=" + step);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

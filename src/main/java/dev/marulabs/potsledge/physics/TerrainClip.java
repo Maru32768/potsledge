@@ -1,0 +1,119 @@
+package dev.marulabs.potsledge.physics;
+
+import dev.marulabs.potsledge.physics.CollisionWorld.Box;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+import static java.lang.Math.*;
+
+// The Minkowski sum of a trapezoid and an upright rectangle has the four axis normals and
+// at most two more. A zero-thickness plate still has an entry and an exit in this expanded shape.
+final class TerrainClip {
+    static final double TOUCH = 1e-7;
+    private static final double TIE = 1e-12;
+    double nx, ny, gap, time;
+    private double dx, dy, exit;
+    private boolean moving;
+
+    double separation(Box box, double left, double bottom, double right, double top) {
+        moving = false;
+        gap = Double.NEGATIVE_INFINITY;
+        clip(box, left, bottom, right, top);
+        return gap;
+    }
+
+    boolean hit(Box box, double left, double bottom, double right, double top, double du, double dv) {
+        moving = true;
+        dx = du;
+        dy = dv;
+        time = Double.NEGATIVE_INFINITY;
+        exit = 1;
+        return clip(box, left, bottom, right, top) && time >= 0 && time < exit - TIE;
+    }
+
+    @Nullable
+    Box firstHit(List<Box> terrain, double[][] shapes, double u, double v, double du, double dv) {
+        Box first = null;
+        double earliest = 1, firstX = 0, firstY = 0;
+        for (double[] shape : shapes) {
+            double left = u + shape[0], bottom = v + shape[1], right = u + shape[2], top = v + shape[3];
+            for (Box box : terrain) {
+                if (left + min(0, du) >= box.right() || right + max(0, du) <= box.left()
+                        || bottom + min(0, dv) >= box.top() || top + max(0, dv) <= box.bottom()
+                        || !hit(box, left, bottom, right, top, du, dv)) {
+                    continue;
+                }
+                if (first == null || time < earliest - TIE || (abs(time - earliest) <= TIE
+                        && precedes(box, first, firstX, firstY, u + du * time, v + dv * time))) {
+                    first = box;
+                    earliest = time;
+                    firstX = nx;
+                    firstY = ny;
+                }
+            }
+        }
+        time = earliest;
+        nx = firstX;
+        ny = firstY;
+        return first;
+    }
+
+    private boolean precedes(Box a, Box b, double bx, double by, double u, double v) {
+        if (nx != bx || ny != by) {
+            double speed = dx * nx + dy * ny, previous = dx * bx + dy * by;
+            return speed < previous || (speed == previous && (ny > by || (ny == by && nx > bx)));
+        }
+        double next = ny == 0 ? max(0, max(a.bottom() - v, v - a.top())) : max(0, max(a.left() - u, u - a.right()));
+        double old = ny == 0 ? max(0, max(b.bottom() - v, v - b.top())) : max(0, max(b.left() - u, u - b.right()));
+        return next < old || (next == old && a.block() < b.block());
+    }
+
+    private boolean clip(Box box, double left, double bottom, double right, double top) {
+        if (!plane(left - box.sideRight(), 1, 0) || !plane(box.sideLeft() - right, -1, 0)
+                || !plane(bottom - box.top(), 0, 1) || !plane(box.bottom() - top, 0, -1)) {
+            return false;
+        }
+        double upper = box.upperGrade();
+        if (upper != 0) {
+            double scale = 1 / hypot(upper, 1);
+            if (!plane((bottom - box.topAt(upper > 0 ? right : left)) * scale, -upper * scale, scale)) {
+                return false;
+            }
+        }
+        double lower = box.lowerGrade();
+        if (lower != 0) {
+            double scale = 1 / hypot(lower, 1);
+            return plane((box.bottomAt(lower > 0 ? left : right) - top) * scale, lower * scale, -scale);
+        }
+        return true;
+    }
+
+    private boolean plane(double distance, double x, double y) {
+        // At a subdivision both the incline and the new end cap meet the advancing corner.
+        // Choosing the incline lets a sliding mass continue over the join.
+        if (!moving) {
+            if (distance >= gap - TIE) {
+                gap = distance;
+                nx = x;
+                ny = y;
+            }
+            return true;
+        }
+        double travel = x * dx + y * dy;
+        if (distance >= -TOUCH) {
+            if (distance + travel >= -TOUCH) {
+                return false;
+            }
+            double entry = max(0, distance) / -travel;
+            if (entry >= time - TIE) {
+                time = max(time, entry);
+                nx = x;
+                ny = y;
+            }
+        } else if (travel > 0) {
+            exit = min(exit, -distance / travel);
+        }
+        return time < exit;
+    }
+}
