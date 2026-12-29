@@ -350,10 +350,7 @@ final class Solver {
         double lifted = params.gravity() * ((bodyMass + 1 - balance) * (py[BODY] - bodyWas)
                 + balance * (py[HAMMER] - headWas));
         if (lifted > 0) {
-            double hammerX = (1 - balance) * vx[BODY] + balance * vx[HAMMER];
-            double hammerY = (1 - balance) * vy[BODY] + balance * vy[HAMMER];
-            double kinetic = .5 * (bodyMass * (vx[BODY] * vx[BODY] + vy[BODY] * vy[BODY]) + hammerX * hammerX
-                    + hammerY * hammerY);
+            double kinetic = kineticEnergy(vx[BODY], vy[BODY], vx[HAMMER], vy[HAMMER]);
             double kept = sqrt(max(0, 1 - lifted / kinetic));
             for (int mass = BODY; mass <= HAMMER; mass++) {
                 vx[mass] *= kept;
@@ -363,10 +360,17 @@ final class Solver {
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
         boolean onSlime = support();
-        if (onSlime && !rolledBack && bodyY < -params.gravity() * dt * HammerPhysics.STEPS && params.slimeBounce() > 0
+        if (onSlime && !rolledBack && startY[BODY] >= py[BODY] - TOUCH
+                && bodyY < -params.gravity() * dt * HammerPhysics.STEPS && params.slimeBounce() > 0
                 && vy[BODY] <= SETTLED) {
+            // A braking hammer may have taken some of the fall's energy before the pot reaches the surface.
+            double fall = params.gravity() * ((bodyMass + 1 - balance) * (startY[BODY] - py[BODY])
+                    + balance * (startY[HAMMER] - py[HAMMER]));
+            double lost = kineticEnergy(bodyX, bodyY, approachX, approachY) + fall
+                    - kineticEnergy(vx[BODY], vy[BODY], vx[HAMMER], vy[HAMMER]);
+            double limit = sqrt(vy[BODY] * vy[BODY] + 2 * max(0, lost) / bodyMass);
             // Apply the rebound at the pot alone. The head pivots about the hammer's mass, as for any body impulse.
-            double impulse = (-bodyY * params.slimeBounce() - vy[BODY]) / inverse[BODY][BODY];
+            double impulse = (min(limit, -bodyY * params.slimeBounce()) - vy[BODY]) / inverse[BODY][BODY];
             vy[BODY] += impulse * inverse[BODY][BODY];
             vy[HAMMER] += impulse * inverse[BODY][HAMMER];
             capPotSpeed();
@@ -376,6 +380,12 @@ final class Solver {
                             impactBlock(strikeBox, strikeDir),
                             impactBlock(scrapeBox, scrapeDir),
                             (float) min(160, pot));
+    }
+
+    private double kineticEnergy(double bodyX, double bodyY, double headX, double headY) {
+        double hammerX = (1 - balance) * bodyX + balance * headX;
+        double hammerY = (1 - balance) * bodyY + balance * headY;
+        return .5 * (bodyMass * (bodyX * bodyX + bodyY * bodyY) + hammerX * hammerX + hammerY * hammerY);
     }
 
     private void pushOut(int mass, double freeX, double freeY) {

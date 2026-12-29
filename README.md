@@ -109,7 +109,7 @@ You cannot trigger blocks on the far side of a wall even if the hammer shaft pas
 
 ## Block friction and customization
 
-Land the bottom of the pot on a slime block to bounce. **Slime Bounce** defaults to `0.80`, returning 80% of the pot's fall speed. Set it to `0` to disable bouncing. Gentle landings settle, the hammer head never bounces, and honey blocks still grip both the pot and the head.
+Land the bottom of the pot on a slime block to bounce. **Slime Bounce** defaults to `0.80`. The pot bounces at up to 80% of its fall speed. If some of the energy goes into the hammer, the bounce can be lower. Set it to `0` to disable bouncing. Gentle landings settle, the hammer head never bounces, and honey blocks still grip both the pot and the head.
 
 Ground material determines how easily the pot slides: on stone, the pot holds firm when you push the hammer gently sideways against a wall and slides away from the wall when you push hard; on ice, even a light push slides the pot. Moving the hammer up or down along a wall uses the wall's own friction: the head bites into stone and slips on ice, packed ice, and blue ice.
 

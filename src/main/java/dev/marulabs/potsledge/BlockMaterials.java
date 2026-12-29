@@ -3,6 +3,7 @@ package dev.marulabs.potsledge;
 import dev.marulabs.potsledge.physics.Surface;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 
 import java.util.List;
@@ -148,7 +149,7 @@ public final class BlockMaterials {
                                                                         entry(SoundType.SPONGE, CLOTH),
                                                                         entry(SoundType.WET_SPONGE, CLOTH),
                                                                         entry(SoundType.SOUL_SAND, CLINGING),
-                                                                        entry(SoundType.SLIME_BLOCK, SLIME),
+                                                                        entry(SoundType.SLIME_BLOCK, STICKY),
                                                                         entry(SoundType.HONEY_BLOCK, STICKY));
 
     private static final Map<Block, Surface> KNOWN = new ConcurrentHashMap<>();
@@ -160,7 +161,14 @@ public final class BlockMaterials {
         return KNOWN.computeIfAbsent(block, BlockMaterials::classify);
     }
 
+    static boolean springy(Block block) {
+        return block == Blocks.SLIME_BLOCK;
+    }
+
     private static Surface classify(Block block) {
+        if (springy(block)) {
+            return SLIME;
+        }
         String path = BuiltInRegistries.BLOCK.getKey(block)
                                              .getPath();
         for (var name : NAMES) {

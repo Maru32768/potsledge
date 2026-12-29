@@ -73,6 +73,16 @@ class SlimeBounceTest {
     }
 
     @Test
+    void clearingAnOverlapAfterATurnIsNotALanding() {
+        var state = drop(-.01, 10);
+        var ordinary = state.copy();
+        HammerPhysics.substep(ordinary, List.of(FLOOR), 0, 0, P);
+        HammerPhysics.substep(state, List.of(SLIME), 0, 0, P);
+        assertEquals(0, state.v, 1e-8);
+        assertEquals(ordinary.vv, state.vv);
+    }
+
+    @Test
     void restingSlimeDoesNotLaunchThePot() {
         var state = drop(0, 0);
         var p = P.with("slimeBounce", 1);
