@@ -199,8 +199,23 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 }
                 require(tracker.update(true), "dismount should trigger at tick 15");
                 ClientPlayNetworking.send(new PotDismountC2SPayload(potId));
-            } else if (tick >= 72 && serverVerified) {
+            } else if (tick == 72) {
                 require(mc.player.getVehicle() == null, "client should have dismounted cleanly");
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    try {
+                        var player = server.getPlayerList()
+                                           .getPlayers()
+                                           .getFirst();
+                        CourseBlockSmoke.place(player);
+                    } catch (Throwable t) {
+                        serverError = t;
+                    }
+                });
+            } else if (tick == 82) {
+                CourseBlockSmoke.edit(mc);
+            } else if (tick >= 96 && serverVerified) {
+                CourseBlockSmoke.verify(mc);
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();

@@ -29,6 +29,7 @@ public final class PotSledge implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        CourseBlocks.register();
         Registry.register(BuiltInRegistries.ENTITY_TYPE, id("pot"), POT);
         Registry.register(BuiltInRegistries.ITEM, id("pot"), POT_ITEM);
         Registry.register(BuiltInRegistries.ITEM, id("sledgehammer"), HAMMER);

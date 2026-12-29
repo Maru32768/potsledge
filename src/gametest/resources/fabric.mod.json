@@ -5,6 +5,7 @@
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
+      "dev.marulabs.potsledge.gametest.CourseBlockGameTest",
       "dev.marulabs.potsledge.gametest.PotLifecycleGameTest",
       "dev.marulabs.potsledge.gametest.HammerStrikeGameTest",
       "dev.marulabs.potsledge.gametest.PotSyncAndTerrainGameTest",

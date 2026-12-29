@@ -73,6 +73,15 @@ The top two rows above show all 16 dye colors. The bottom row shows the undecora
 
 </details>
 
+## Course blocks
+
+Find these in the Building Blocks tab in Creative mode. Use an empty main hand to edit a block within reach where you have permission to build.
+
+- **Adjustable Platform.** Right-click to set the offset from the lower northwest corner of the cell and the size along X, Y and Z. Enter values in blocks. A pixel is `0.0625` and the minimum size is `0.01`. For a ledge `3.7` blocks up, place the platform three blocks up, then set its Y offset to `0.6` and its Y size to `0.1`. Keep the whole box inside the cell and clear of players.
+- **Steep Stairs.** The three thin treads leave room for the hammer head. The stairs rise in the direction you face when placing them. Right-click to cycle through three inclines (about `49°`, `60°` and `74°`).
+
+The mod registers course blocks on both sides. Older clients without these blocks cannot join a server running this version.
+
 ## Interactive blocks
 
 Strike a block briskly with the hammer head while riding to trigger it. No mouse click is required. Holding the head against a surface, scraping along a face, or landing on a block with the pot does not trigger the block.
