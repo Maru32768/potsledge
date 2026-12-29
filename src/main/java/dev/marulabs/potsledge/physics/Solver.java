@@ -592,18 +592,8 @@ final class Solver {
         return direction == FLOOR ? box.top() : box.bottom();
     }
 
-    private static double sideGap(Box box, boolean wall, double centre) {
-        // Two diagonal slices can both contain the centre. Counting depth inside either one
-        // would let a split in that block change which material we hear.
-        double low = wall ? box.bottom() : box.left();
-        double high = wall ? box.top() : box.right();
-        return max(0, max(low - centre, centre - high));
-    }
-
     private boolean nearerHead(Box candidate, Box current, boolean vertical) {
-        double centre = vertical ? px[HAMMER] : py[HAMMER];
-        double next = sideGap(candidate, !vertical, centre), previous = sideGap(current, !vertical, centre);
-        return next < previous || (next == previous && candidate.block() < current.block());
+        return candidate.nearerThan(current, !vertical, vertical ? px[HAMMER] : py[HAMMER]);
     }
 
     private int impactBlock(@Nullable Box source, int direction) {
@@ -619,14 +609,14 @@ final class Solver {
         double centre = wall ? py[HAMMER] : px[HAMMER];
         double face = surface(source, direction);
         double headFace = wall ? px[HAMMER] - NORMAL_X[direction] * HEAD : py[HAMMER] - NORMAL_Y[direction] * HEAD;
-        if (sideGap(source, wall, centre) <= HEAD || abs(headFace - face) > TOUCH) {
+        if (source.sideGap(wall, centre) <= HEAD || abs(headFace - face) > TOUCH) {
             return source.block();
         }
         double closest = POSITIVE_INFINITY;
         int block = source.block();
         boolean sameMaterial = false;
         for (var box : terrain) {
-            double gap = sideGap(box, wall, centre);
+            double gap = box.sideGap(wall, centre);
             if (gap > HEAD || abs(surface(box, direction) - face) > TOUCH) {
                 continue;
             }

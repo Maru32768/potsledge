@@ -64,9 +64,7 @@ final class TerrainClip {
             double speed = dx * nx + dy * ny, previous = dx * bx + dy * by;
             return speed < previous || (speed == previous && (ny > by || (ny == by && nx > bx)));
         }
-        double next = ny == 0 ? max(0, max(a.bottom() - v, v - a.top())) : max(0, max(a.left() - u, u - a.right()));
-        double old = ny == 0 ? max(0, max(b.bottom() - v, v - b.top())) : max(0, max(b.left() - u, u - b.right()));
-        return next < old || (next == old && a.block() < b.block());
+        return a.nearerThan(b, ny == 0, ny == 0 ? v : u);
     }
 
     private boolean clip(Box box, double left, double bottom, double right, double top) {

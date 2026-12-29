@@ -69,6 +69,19 @@ public interface CollisionWorld {
             return sides == null ? right : sides.right();
         }
 
+        double sideGap(boolean wall, double centre) {
+            // Two diagonal slices can both contain the centre. Counting depth inside either one
+            // would let a split in that block change which material we hear.
+            double low = wall ? bottom() : left();
+            double high = wall ? top() : right();
+            return Math.max(0, Math.max(low - centre, centre - high));
+        }
+
+        boolean nearerThan(Box other, boolean wall, double centre) {
+            double distance = sideGap(wall, centre), previous = other.sideGap(wall, centre);
+            return distance < previous || (distance == previous && block < other.block);
+        }
+
         boolean needsClip() {
             // Even a flat cap at the end of an oblique section shares a corner with a slope.
             // A predicted wall impulse there would slow the pot before it reaches the seam.
