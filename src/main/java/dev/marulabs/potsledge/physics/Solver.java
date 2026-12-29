@@ -60,6 +60,7 @@ final class Solver {
     // After a step: how far the middle of the pot's bottom is past the end of the faces it rests on, and
     // how hard they push up.
     double overhang, load;
+    private boolean springy;
     int totalPasses, outerLoops;
     Impact impact = NONE;
     private final double[] pairImpulse = new double[4];
@@ -359,10 +360,20 @@ final class Solver {
         }
         // A head stopped by the sweep hands its blow to the body after the first cap.
         capPotSpeed();
-        boolean onSlime = support();
-        if (onSlime && !rolledBack && startY[BODY] >= py[BODY] - TOUCH
-                && bodyY < -params.gravity() * dt * HammerPhysics.STEPS && params.slimeBounce() > 0
-                && vy[BODY] <= SETTLED) {
+        support();
+        if (springy && !rolledBack) {
+            rebound(bodyX, bodyY, approachX, approachY, params);
+        }
+        impact = new Impact((float) min(160, hit),
+                            (float) min(160, scrape),
+                            impactBlock(strikeBox, strikeDir),
+                            impactBlock(scrapeBox, scrapeDir),
+                            (float) min(160, pot));
+    }
+
+    private void rebound(double bodyX, double bodyY, double approachX, double approachY, PhysicsParams params) {
+        if (startY[BODY] >= py[BODY] - TOUCH && bodyY < -params.gravity() * dt * HammerPhysics.STEPS
+                && params.slimeBounce() > 0 && vy[BODY] <= SETTLED) {
             // A braking hammer may have taken some of the fall's energy before the pot reaches the surface.
             double fall = params.gravity() * ((bodyMass + 1 - balance) * (startY[BODY] - py[BODY])
                     + balance * (startY[HAMMER] - py[HAMMER]));
@@ -379,11 +390,6 @@ final class Solver {
             }
             capPotSpeed();
         }
-        impact = new Impact((float) min(160, hit),
-                            (float) min(160, scrape),
-                            impactBlock(strikeBox, strikeDir),
-                            impactBlock(scrapeBox, scrapeDir),
-                            (float) min(160, pot));
     }
 
     private double kineticEnergy(double bodyX, double bodyY, double headX, double headY) {
@@ -618,8 +624,8 @@ final class Solver {
         return abs(length - clamp(length, MIN, MAX));
     }
 
-    private boolean support() {
-        boolean springy = false;
+    private void support() {
+        springy = false;
         load = normalImpulse[slot(BODY, FLOOR)] / dt;
         overhang = 0;
         double left = px[BODY] + SHAPES[BODY][0][0], right = px[BODY] + SHAPES[BODY][0][2];
@@ -637,7 +643,6 @@ final class Solver {
         if (low <= high) {
             overhang = px[BODY] - clamp(px[BODY], low, high);
         }
-        return springy;
     }
 
     // Finds, for each direction, the nearest face that this mass's shapes already overlap side-on. A block

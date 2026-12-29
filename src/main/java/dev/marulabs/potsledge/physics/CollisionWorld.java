@@ -11,7 +11,7 @@ public interface CollisionWorld {
             this(left, bottom, right, top, friction, gripSpeed, block, false);
         }
 
-        public Box onSlime() {
+        public Box asSpringy() {
             return new Box(left, bottom, right, top, friction, gripSpeed, block, true);
         }
     }

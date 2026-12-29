@@ -148,7 +148,7 @@ class HammerPhysicsTest {
 
     private static void checkSlimeEnergy(PotPhysicsState s, PhysicsParams p) {
         double before = energy(s, p);
-        HammerPhysics.substep(s, List.of(FLOOR.onSlime()), 0, 0, p);
+        HammerPhysics.substep(s, List.of(FLOOR.asSpringy()), 0, 0, p);
         double after = energy(s, p);
         assertTrue(after <= before + 1e-9 * (Math.abs(before) + 100), "gained " + (after - before));
     }

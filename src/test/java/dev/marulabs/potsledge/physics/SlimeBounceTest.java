@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SlimeBounceTest {
     private static final PhysicsParams P = PhysicsParams.DEFAULT;
     private static final Box FLOOR = new Box(-4, -1, 4, 0, .17, 6.5, 1);
-    private static final Box SLIME = FLOOR.onSlime();
+    private static final Box SLIME = FLOOR.asSpringy();
 
     private static PotPhysicsState drop(double height, double speed) {
         var state = new PotPhysicsState(0, height, 0, 0);
@@ -123,7 +123,7 @@ class SlimeBounceTest {
             plain.vu = face == wall ? 14 : 0;
             var slime = plain.copy();
             HammerPhysics.substep(plain, List.of(face), 0, 0, P);
-            HammerPhysics.substep(slime, List.of(face.onSlime()), 0, 0, P);
+            HammerPhysics.substep(slime, List.of(face.asSpringy()), 0, 0, P);
             assertEquals(plain.vv, slime.vv);
             assertEquals(plain.vu, slime.vu);
         }
@@ -131,7 +131,7 @@ class SlimeBounceTest {
 
     @Test
     void aHeadAlreadyOnAnotherBlockDoesNotStrikeItAgainWhenThePotBounces() {
-        var slime = new Box(-4, -1, .6, 0, .17, 6.5, 1).onSlime();
+        var slime = new Box(-4, -1, .6, 0, .17, 6.5, 1).asSpringy();
         var platform = new Box(.6, -1, 4, 0, .15, 6, 2);
         for (boolean resting : new boolean[]{true, false}) {
             var state = drop(0, 20);
@@ -158,7 +158,7 @@ class SlimeBounceTest {
         var slime = plain.copy();
         for (int step = 0; step < 16; step++) {
             var normal = HammerPhysics.substep(plain, List.of(floor), 0, 0, P);
-            var bounced = HammerPhysics.substep(slime, List.of(floor.onSlime()), 0, 0, P);
+            var bounced = HammerPhysics.substep(slime, List.of(floor.asSpringy()), 0, 0, P);
             if (step == 0) {
                 assertTrue(bounced.speed() > 19);
             }
@@ -172,7 +172,7 @@ class SlimeBounceTest {
 
     @Test
     void contactAcrossASeamDoesNotDependOnBoxOrderOrOverrideFriction() {
-        var right = new Box(0, -1, 2, 0, 0, 1, 1).onSlime();
+        var right = new Box(0, -1, 2, 0, 0, 1, 1).asSpringy();
         var left = new Box(-2, -1, 0, 0, .4, 12, 2);
         for (var terrain : List.of(List.of(left, right), List.of(right, left), List.of(SLIME))) {
             var state = drop(.01, 10);
