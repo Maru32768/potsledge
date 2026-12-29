@@ -124,7 +124,7 @@ class CourseMotionTest {
                                                          .above(base + part);
                 var profile = new RampProfile(direction, side < 0, rise == 0 ? .25 : rise * i - base - part, rise);
                 var pieces = new ArrayList<MovingPart>();
-                cleats.sample(profile, wall, speed, pos, tick, f, pieces::add);
+                cleats.sweep(profile, wall, speed, pos, tick, f, MovingPart.visible(pieces::add));
                 for (var piece : pieces) {
                     var box = piece.box();
                     assertEquals(abs(speed),
@@ -158,6 +158,106 @@ class CourseMotionTest {
         return merged;
     }
 
+    private static PotPhysicsState over(double y) {
+        var pose = new PotPhysicsState(0, y, 0, 0);
+        pose.setHeadOffset(0, 1.25);
+        pose.aim(0, 1.25);
+        return pose;
+    }
+
+    @Test
+    void theEdgeOfAnObliqueDeckSweepsFasterThanItsTread() {
+        var plane = new PlaneBasis(60);
+        var deck = new MovingPart(new AABB(-1.38125, .15, -.5, -.38125, .3375, .5), 0, 0, new Vec3(4, 0, 0));
+        var terrain = new ArrayList<Box>();
+        deck.slice(BlockPos.ZERO, plane, 0, 0, Surface.BASE, 1, terrain::add);
+        var cut = terrain.getFirst();
+        assertEquals(2, cut.velocityU(), EPS, "tread speed along the plane");
+        assertEquals(-.3875, cut.right(), EPS);
+        var pose = over(0);
+        var impact = HammerPhysics.substep(pose, terrain, 0, 0, PhysicsParams.DEFAULT);
+        assertEquals(.0125, pose.u, EPS, "the face covers 0.025 blocks before the end of the substep");
+        assertEquals(8, pose.vu, EPS, "speed of the intersecting edge");
+        assertEquals(8, impact.potSpeed(), EPS);
+    }
+
+    @Test
+    void aDeckEnteringThePlaneCatchesAFallWithoutExceedingThePotSpeedLimit() {
+        var deck = new MovingPart(new AABB(-1.383, .2, -.5, -.383, .3875, .5), 0, 0, new Vec3(25, 0, 0));
+        for (double yaw : new double[]{60, 80, 86, 89, 89.9, 90, 90.1, 94, 120}) {
+            var terrain = new ArrayList<Box>();
+            deck.slice(BlockPos.ZERO, new PlaneBasis(yaw), 0, 0, Surface.BASE, 1, terrain::add);
+            var landing = over(.4275);
+            landing.vv = -40;
+            var impact = HammerPhysics.substep(landing, terrain, 0, 0, PhysicsParams.DEFAULT);
+            assertEquals(.3875, landing.v, EPS, "missed crossing at " + yaw);
+            assertEquals(40, impact.potSpeed(), .1);
+            var sideways = over(0);
+            HammerPhysics.substep(sideways, terrain, 0, 0, PhysicsParams.DEFAULT);
+            double limit = HammerPhysics.MAX_POT_SPEED;
+            assertTrue(hypot(sideways.u, sideways.v) <= limit * HammerPhysics.STEP_DT + EPS, "jump at " + yaw);
+            assertTrue(hypot(sideways.vu, sideways.vv) <= limit + EPS);
+        }
+    }
+
+    @Test
+    void aDeckThatHasAlreadyLeftThePlaneCannotCatchALateFall() {
+        var deck = new MovingPart(new AABB(-1.367, .2, -.5, -.367, .3875, .5), 0, 0, new Vec3(-25, 0, 0));
+        var terrain = new ArrayList<Box>();
+        deck.slice(BlockPos.ZERO, new PlaneBasis(90), 0, 0, Surface.BASE, 1, terrain::add);
+        assertFalse(terrain.isEmpty());
+        var pose = over(.4275);
+        pose.vv = -40;
+        var impact = HammerPhysics.substep(pose, terrain, 0, 0, PhysicsParams.DEFAULT);
+        assertTrue(pose.v < .3875);
+        assertEquals(0, impact.potSpeed());
+    }
+
+    @Test
+    void anObliqueCleatMovingAlongItsOwnSlopeExertsNoNormalThrust() {
+        var plane = new PlaneBasis(60);
+        double speed = 4 / sqrt(5);
+        var tooth = new MovingPart(new AABB(0, 0, 0, Cleats.WIDTH / sqrt(5), Cleats.HEIGHT, 1),
+                                   2,
+                                   0,
+                                   new Vec3(speed, 2 * speed, 0));
+        var cuts = new ArrayList<Box>();
+        addCuts(tooth, BlockPos.ZERO, plane, cuts);
+        var slope = cuts.stream()
+                        .filter(cut -> cut.upperRise() != 0)
+                        .findFirst()
+                        .orElseThrow();
+        double corner = (slope.left() + slope.right()) / 2;
+        var pose = over(slope.topAt(corner));
+        pose.u = corner - PotPhysicsState.WIDTH / 2;
+        var hit = HammerPhysics.substep(pose, cuts, 0, 0, PhysicsParams.DEFAULT);
+        assertEquals(0, hit.potSpeed(), EPS);
+        assertEquals(pose.vv, slope.upperGrade() * pose.vu, EPS);
+        assertEquals(slope.topAt(pose.u + PotPhysicsState.WIDTH / 2), pose.v, EPS);
+    }
+
+    @Test
+    void aCleatStopsPushingAtTheEndOfAWallBelt() {
+        var cleats = new Cleats(100);
+        var wall = new RampProfile(Direction.EAST, false, .25, 0);
+        var plane = new PlaneBasis(0);
+        for (double phase : new double[]{.935, .975, 1.02}) {
+            var terrain = new ArrayList<Box>();
+            cleats.sweep(wall,
+                         true,
+                         4,
+                         BlockPos.ZERO,
+                         0,
+                         phase * 5,
+                         part -> part.slice(BlockPos.ZERO, plane, .375, .5, Surface.BASE, 1, terrain::add));
+            assertFalse(terrain.isEmpty());
+            var pose = over(1.004);
+            var impact = HammerPhysics.substep(pose, terrain, 0, 0, PhysicsParams.DEFAULT);
+            assertTrue(pose.v < 1.004, "pushed above the belt at " + phase);
+            assertEquals(0, impact.potSpeed());
+        }
+    }
+
     @Test
     void cuttingMovingCleatsAtAnObliqueSeamPreservesBothTheGradeAndTheImpact() {
         var cleats = new Cleats(1600);
@@ -166,7 +266,7 @@ class CourseMotionTest {
             for (double rise : new double[]{.25, .5, 1, 2}) {
                 double norm = hypot(1, rise);
                 for (int speed : new int[]{-4, 4}) {
-                    for (double distance : new double[]{-.0615234375, -.035, 0, .045}) {
+                    for (double distance : new double[]{-.07, -.0625, -.0615234375, -.035, 0, .045, .0625, .07}) {
                         double left = (distance - Cleats.WIDTH / 2) / norm, right = left + Cleats.WIDTH / norm;
                         var full = new MovingPart(new AABB(left,
                                                            rise * left,
@@ -185,13 +285,13 @@ class CourseMotionTest {
                                 int y = (int) floor(x * rise) + (x < 0 && rise == 2 ? 1 : 0);
                                 var pos = new BlockPos(x, y, z);
                                 var ramp = new RampProfile(Direction.EAST, false, x * rise - y, rise);
-                                cleats.sample(ramp,
-                                              false,
-                                              speed,
-                                              pos,
-                                              0,
-                                              20 * distance / speed,
-                                              part -> addCuts(part, pos, plane, split));
+                                cleats.sweep(ramp,
+                                             false,
+                                             speed,
+                                             pos,
+                                             0,
+                                             20 * distance / speed,
+                                             part -> addCuts(part, pos, plane, split));
                             }
                         }
                         var expected = new PotPhysicsState(0, rise * right + Cleats.HEIGHT + .01, .5, yaw);
@@ -234,7 +334,7 @@ class CourseMotionTest {
                     var ramp = new RampProfile(direction, ceiling, rise == 0 ? .25 : 0, rise);
                     var bars = new ArrayList<MovingPart>();
                     var pos = new BlockPos(-12, 115, 7);
-                    Cleats.DEFAULT.sample(ramp, false, -2, pos, 457, .25, bars::add);
+                    Cleats.DEFAULT.sweep(ramp, false, -2, pos, 457, .25, MovingPart.visible(bars::add));
                     assertFalse(bars.isEmpty());
                     for (var bar : bars) {
                         var cuts = new ArrayList<Box>();

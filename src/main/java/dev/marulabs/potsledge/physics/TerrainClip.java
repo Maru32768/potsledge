@@ -15,6 +15,8 @@ final class TerrainClip {
     double nx, ny, gap, time;
     private double dx, dy, inside, exit;
     private boolean moving;
+    private double seconds;
+    private @Nullable Box changing;
 
     double separation(Box box, double left, double bottom, double right, double top) {
         moving = false;
@@ -24,7 +26,20 @@ final class TerrainClip {
     }
 
     boolean hit(Box box, double left, double bottom, double right, double top, double du, double dv) {
+        return hit(box, left, bottom, right, top, du, dv, 0);
+    }
+
+    private boolean hit(Box box,
+                        double left,
+                        double bottom,
+                        double right,
+                        double top,
+                        double du,
+                        double dv,
+                        double duration) {
         moving = true;
+        changing = duration == 0 ? null : box;
+        seconds = duration;
         dx = du;
         dy = dv;
         inside = time = Double.NEGATIVE_INFINITY;
@@ -52,14 +67,45 @@ final class TerrainClip {
             double left = u + shape[0], bottom = v + shape[1], right = u + shape[2], top = v + shape[3];
             for (Box box : terrain) {
                 // After an earlier hit the terrain has already spent the same fraction of its motion.
-                var atStart = box.at(elapsed);
-                double relativeU = du - remaining * box.velocityU(), relativeV = dv - remaining * box.velocityV();
-                if (left + min(0, relativeU) >= atStart.right() || right + max(0, relativeU) <= atStart.left()
-                        || bottom + min(0, relativeV) >= atStart.top() || top + max(0, relativeV) <= atStart.bottom()
-                        || !hit(atStart, left, bottom, right, top, relativeU, relativeV)) {
-                    continue;
+                double travel;
+                if (box.sweep() != null && remaining > 0) {
+                    // A clipped face can stop, appear or vanish partway through a step. Test only
+                    // its active interval and compare all hits on the original clock.
+                    double start = max(elapsed,
+                                       box.sweep()
+                                          .from());
+                    double span = min(elapsed + remaining,
+                                      box.sweep()
+                                         .until())
+                            - start;
+                    if (span <= TIE) {
+                        continue;
+                    }
+                    double offset = (start - elapsed) / remaining;
+                    double x = offset * du, y = offset * dv, fraction = span / remaining;
+                    if (!hit(box.at(start),
+                             left + x,
+                             bottom + y,
+                             right + x,
+                             top + y,
+                             du * fraction,
+                             dv * fraction,
+                             span)) {
+                        continue;
+                    }
+                    time = offset + time * fraction;
+                    travel = du * nx + dv * ny - remaining * box.normalSpeed(nx, ny);
+                } else {
+                    var atStart = box.at(elapsed);
+                    double relativeU = du - remaining * box.velocityU(), relativeV = dv - remaining * box.velocityV();
+                    if (left + min(0, relativeU) >= atStart.right() || right + max(0, relativeU) <= atStart.left()
+                            || bottom + min(0, relativeV) >= atStart.top()
+                            || top + max(0, relativeV) <= atStart.bottom()
+                            || !hit(atStart, left, bottom, right, top, relativeU, relativeV)) {
+                        continue;
+                    }
+                    travel = relativeU * nx + relativeV * ny;
                 }
-                double travel = relativeU * nx + relativeV * ny;
                 if (first == null || time < earliest - TIE
                         || (abs(time - earliest) <= TIE && (travel < firstTravel
                                 || (travel == firstTravel && precedes(box.at(elapsed + remaining * time),
@@ -121,6 +167,9 @@ final class TerrainClip {
             return true;
         }
         double travel = x * dx + y * dy;
+        if (changing != null) {
+            travel -= seconds * changing.normalSpeed(x, y);
+        }
         if (distance >= -TOUCH) {
             if (distance + travel >= -TOUCH) {
                 return false;

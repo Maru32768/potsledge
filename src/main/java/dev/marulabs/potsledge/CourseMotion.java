@@ -16,7 +16,7 @@ import static java.lang.Math.*;
 public sealed interface CourseMotion {
     boolean valid();
 
-    void sample(BlockState state, BlockPos pos, long startTick, long tick, double fraction, Consumer<MovingPart> parts);
+    void sweep(BlockState state, BlockPos pos, long startTick, long tick, double fraction, Consumer<MovingPart> parts);
 
     record Cleats(int spacing) implements CourseMotion {
         public static final Cleats DEFAULT = new Cleats(70);
@@ -29,28 +29,28 @@ public sealed interface CourseMotion {
         }
 
         @Override
-        public void sample(BlockState state,
-                           BlockPos pos,
-                           long startTick,
-                           long tick,
-                           double fraction,
-                           Consumer<MovingPart> parts) {
+        public void sweep(BlockState state,
+                          BlockPos pos,
+                          long startTick,
+                          long tick,
+                          double fraction,
+                          Consumer<MovingPart> parts) {
             var profile = state.getBlock() instanceof RampBlock ramp ? ramp.profile(state)
                     : new RampProfile(state.getValue(BlockStateProperties.HORIZONTAL_FACING),
                                       false,
                                       ConveyorBlock.THICKNESS,
                                       0);
             boolean wall = state.getBlock() instanceof ConveyorBlock conveyor && conveyor.wall();
-            sample(profile, wall, ConveyorBlock.speed(state), pos, tick, fraction, parts);
+            sweep(profile, wall, ConveyorBlock.speed(state), pos, tick, fraction, parts);
         }
 
-        void sample(RampProfile profile,
-                    boolean wall,
-                    int speed,
-                    BlockPos pos,
-                    long tick,
-                    double fraction,
-                    Consumer<MovingPart> parts) {
+        void sweep(RampProfile profile,
+                   boolean wall,
+                   int speed,
+                   BlockPos pos,
+                   long tick,
+                   double fraction,
+                   Consumer<MovingPart> parts) {
             if (!valid()) {
                 return;
             }
@@ -70,20 +70,43 @@ public sealed interface CourseMotion {
             var velocity = wall ? new Vec3(0, speed, 0)
                     : new Vec3(sx * speed / norm, g * speed / norm, sz * speed / norm);
             double length = (end - start) * norm;
-            for (double center = offset; center - WIDTH / 2 < length; center += spacing / 100.0) {
-                double a = start + max(0, center - WIDTH / 2) / norm;
-                double b = start + min(length, center + WIDTH / 2) / norm;
-                if (b - a < 1e-7) {
+            double half = WIDTH / 2, dt = HammerPhysics.STEP_DT;
+            for (double center = offset; center - half + min(0, speed * dt) < length; center += spacing / 100.0) {
+                double from = max(0, ((speed > 0 ? -half : length + half) - center) / speed);
+                double until = min(dt, ((speed > 0 ? length + half : -half) - center) / speed);
+                if (until - from < 1e-10) {
                     continue;
                 }
-                double from = wall ? ConveyorBlock.THICKNESS : a;
-                double to = wall ? from + HEIGHT : b;
-                double low = sx + sz > 0 ? from : 1 - to, high = sx + sz > 0 ? to : 1 - from;
-                double y = wall ? a : profile.height(sx + sz > 0 ? a : b) - (profile.ceiling() ? HEIGHT : 0);
-                double top = wall ? b : y + HEIGHT;
-                var box = sx != 0 ? new AABB(low, y, 0, high, top, 1) : new AABB(0, y, low, 1, top, high);
-                parts.accept(new MovingPart(box, sx * g, sz * g, velocity));
+                // A step advances at most 0.0125 blocks, so only one edge can cross a cell boundary.
+                double split = ((center < length / 2 ? half : length - half) - center) / speed;
+                var first = geometry(profile, wall, sx, sz, start, length, norm, center + speed * from);
+                var last = geometry(profile, wall, sx, sz, start, length, norm, center + speed * until);
+                if (split > from + 1e-10 && split < until - 1e-10) {
+                    var middle = geometry(profile, wall, sx, sz, start, length, norm, center + speed * split);
+                    parts.accept(new MovingPart(first, sx * g, sz * g, velocity, middle, from, split));
+                    first = middle;
+                    from = split;
+                }
+                parts.accept(new MovingPart(first, sx * g, sz * g, velocity, last, from, until));
             }
+        }
+
+        private static AABB geometry(RampProfile profile,
+                                     boolean wall,
+                                     int sx,
+                                     int sz,
+                                     double start,
+                                     double length,
+                                     double norm,
+                                     double center) {
+            double a = start + clamp(center - WIDTH / 2, 0, length) / norm;
+            double b = start + clamp(center + WIDTH / 2, 0, length) / norm;
+            double from = wall ? ConveyorBlock.THICKNESS : a;
+            double to = wall ? from + HEIGHT : b;
+            double low = sx + sz > 0 ? from : 1 - to, high = sx + sz > 0 ? to : 1 - from;
+            double y = wall ? a : profile.height(sx + sz > 0 ? a : b) - (profile.ceiling() ? HEIGHT : 0);
+            double top = wall ? b : y + HEIGHT;
+            return sx != 0 ? new AABB(low, y, 0, high, top, 1) : new AABB(0, y, low, 1, top, high);
         }
     }
 
@@ -113,12 +136,12 @@ public sealed interface CourseMotion {
         }
 
         @Override
-        public void sample(BlockState state,
-                           BlockPos pos,
-                           long startTick,
-                           long tick,
-                           double fraction,
-                           Consumer<MovingPart> parts) {
+        public void sweep(BlockState state,
+                          BlockPos pos,
+                          long startTick,
+                          long tick,
+                          double fraction,
+                          Consumer<MovingPart> parts) {
             parts.accept(plate(state.getValue(RotatedPillarBlock.AXIS), startTick, tick, fraction));
         }
     }

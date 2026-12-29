@@ -54,6 +54,7 @@ final class Solver {
     final double[] px = new double[2], py = new double[2], vx = new double[2], vy = new double[2];
     private final double[] startX = new double[2], startY = new double[2];
     private List<Box> terrain;
+    private final List<Box> traces;
     private final boolean moving;
     private final double dt;
     // inverse[a][b] is the speed point b gains from a unit impulse on point a.
@@ -89,12 +90,17 @@ final class Solver {
 
     // balance is how far along the shaft the hammer's unit mass sits: 1 puts all of it in the head.
     Solver(List<Box> terrain, double bodyMass, double balance, double shoulderX, double dt) {
-        this.terrain = terrain;
-        boolean translating = false, clipped = false;
+        traces = terrain;
+        boolean translating = false, clipped = false, delayed = false;
         for (Box box : terrain) {
             translating |= box.moving();
             clipped |= box.needsClip();
+            delayed |= !box.presentAtStart();
         }
+        this.terrain = delayed ? terrain.stream()
+                                        .filter(Box::presentAtStart)
+                                        .toList()
+                : terrain;
         moving = translating;
         slots = clipped ? 2 * AXES : AXES;
         normalX = slots == AXES ? FLAT_X : Arrays.copyOf(FLAT_X, slots);
@@ -310,8 +316,16 @@ final class Solver {
                 }
                 int mass = massOf(slot);
                 var face = contactBox[slot];
-                double along = (normalY[slot] == 0 ? vy[mass] - face.velocityV() : vx[mass] - face.velocityU()) * dt;
-                passing[slot] = passesEdge(slot, along);
+                boolean alongWall = normalY[slot] == 0;
+                if (face.sweep() != null) {
+                    double forward = alongWall ? vy[mass] - face.normalSpeed(0, 1) : vx[mass] - face.normalSpeed(1, 0);
+                    double back = alongWall ? vy[mass] + face.normalSpeed(0, -1) : vx[mass] + face.normalSpeed(-1, 0);
+                    passing[slot] = (forward > 0 && passesEdge(slot, forward * dt))
+                            || (back < 0 && passesEdge(slot, back * dt));
+                } else {
+                    double along = (alongWall ? vy[mass] - face.velocityV() : vx[mass] - face.velocityU()) * dt;
+                    passing[slot] = passesEdge(slot, along);
+                }
                 released |= passing[slot];
             }
             if (released) {
@@ -419,9 +433,12 @@ final class Solver {
         }
         if (moving) {
             // Both sweeps use the same time interval. Shaft fitting and support see the final positions once.
-            var end = new ArrayList<Box>(terrain.size());
-            for (var box : terrain) {
-                end.add(box.at(dt));
+            var end = new ArrayList<Box>(traces.size());
+            for (var box : traces) {
+                if (box.sweep() == null || box.sweep()
+                                              .until() >= dt) {
+                    end.add(box.at(dt));
+                }
             }
             terrain = end;
             for (int mass = BODY; mass <= HAMMER; mass++) {
@@ -948,7 +965,7 @@ final class Solver {
                 boolean fresh = distance + TOUCH < gap[slot] || (seen & (1 << slot)) == 0;
                 seen |= 1 << slot;
                 narrowed |= !fresh && distance < gap[slot];
-                double speed = moving ? box.normalSpeed(nx, ny) : 0;
+                double speed = moving ? min(box.normalSpeed(nx, ny), HammerPhysics.MAX_POT_SPEED) : 0;
                 if (fresh || speed > normalSpeed[slot] || (speed == normalSpeed[slot] && (rub > friction[slot]
                         || (rub == friction[slot] && preferContact(mass, box, slot, nx, ny))))) {
                     selectFace(slot, box, nx, ny, back, ahead);
@@ -1060,8 +1077,23 @@ final class Solver {
         }
         // Test the whole rectangle spanning both axis orders. A ramp elsewhere in the
         // terrain cache must not affect rounding or the way a flat corner is cleared.
-        for (Box box : terrain) {
+        for (Box box : seconds > 0 ? traces : terrain) {
             if (!box.needsClip()) {
+                continue;
+            }
+            if (box.sweep() != null && seconds > 0) {
+                for (double[] shape : SHAPES[mass]) {
+                    double left = px[mass] + shape[0], bottom = py[mass] + shape[1];
+                    double right = px[mass] + shape[2], top = py[mass] + shape[3];
+                    var end = box.sweep()
+                                 .end();
+                    if (left + min(0, dx) <= max(box.sideRight(), end.sideRight()) + TOUCH
+                            && right + max(0, dx) >= min(box.sideLeft(), end.sideLeft()) - TOUCH
+                            && bottom + min(0, dy) <= max(box.top(), end.top()) + TOUCH
+                            && top + max(0, dy) >= min(box.bottom(), end.bottom()) - TOUCH) {
+                        return true;
+                    }
+                }
                 continue;
             }
             double du = dx - seconds * box.velocityU(), dv = dy - seconds * box.velocityV();
@@ -1086,13 +1118,14 @@ final class Solver {
         sweptSource = null;
         double remaining = moving && resolve ? dt : 0;
         double elapsed = 0;
+        var obstacles = resolve ? traces : terrain;
         for (int pass = 0; pass < 6 && (dx != 0 || dy != 0 || remaining > 0); pass++) {
-            if (mass == BODY && !resolve) {
+            if (mass == BODY && (!resolve || moving)) {
                 double scale = reachableFraction(dx, dy);
                 dx *= scale;
                 dy *= scale;
             }
-            var block = clip.firstHit(terrain, SHAPES[mass], px[mass], py[mass], dx, dy, elapsed, remaining);
+            var block = clip.firstHit(obstacles, SHAPES[mass], px[mass], py[mass], dx, dy, elapsed, remaining);
             px[mass] += dx * clip.time;
             py[mass] += dy * clip.time;
             if (block == null) {
@@ -1104,6 +1137,18 @@ final class Solver {
             elapsed += remaining * clip.time;
             remaining *= 1 - clip.time;
             double surfaceNormalSpeed = block.normalSpeed(nx, ny);
+            // At a grazing angle the line of intersection can outrun either mass. It may
+            // overtake us, but it cannot grant extra travel or hide the next fixed obstacle.
+            if (resolve && surfaceNormalSpeed > 0) {
+                double outward = remaining * surfaceNormalSpeed - dx * nx - dy * ny;
+                if (surfaceNormalSpeed > HammerPhysics.MAX_POT_SPEED
+                        || (mass == BODY && reachableFraction(dx + nx * outward, dy + ny * outward) < 1)) {
+                    obstacles = obstacles.stream()
+                                         .filter(candidate -> candidate != block)
+                                         .toList();
+                    surfaceNormalSpeed = min(surfaceNormalSpeed, HammerPhysics.MAX_POT_SPEED);
+                }
+            }
             double inward = dx * nx + dy * ny - remaining * surfaceNormalSpeed;
             dx -= nx * inward;
             dy -= ny * inward;

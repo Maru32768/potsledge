@@ -80,7 +80,11 @@ public final class CourseMotionEntity extends BlockEntity {
     }
 
     public void sample(long tick, double fraction, Consumer<MovingPart> parts) {
-        motion.sample(getBlockState(), worldPosition, startTick, tick, fraction, parts);
+        sweep(tick, fraction, MovingPart.visible(parts));
+    }
+
+    void sweep(long tick, double fraction, Consumer<MovingPart> parts) {
+        motion.sweep(getBlockState(), worldPosition, startTick, tick, fraction, parts);
     }
 
     void update(CourseMotion next) {

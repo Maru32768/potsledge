@@ -46,7 +46,7 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
                     double originZ,
                     BiConsumer<AABB, Box> consumer) {
             var pos = entity.getBlockPos();
-            entity.sample(tick, fraction, part -> {
+            entity.sweep(tick, fraction, part -> {
                 var whole = part.bounds()
                                 .move(pos);
                 part.slice(pos, plane, originX, originZ, surface, block, cut -> consumer.accept(whole, cut));
@@ -215,12 +215,16 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
         if (blocks instanceof Level level
                 && (block.getBlock() instanceof CleatedBelt || block.getBlock() instanceof MovingPlatformBlock)
                 && level.getBlockEntity(pos) instanceof CourseMotionEntity entity && entity.getBlockState() == block) {
-            new Source(entity, surface, Block.getId(block)).sample(level.getGameTime(),
-                                                                   0,
-                                                                   plane,
-                                                                   originX,
-                                                                   originZ,
-                                                                   consumer);
+            int id = Block.getId(block);
+            entity.sample(level.getGameTime(), 0, part -> {
+                var whole = part.bounds()
+                                .move(pos);
+                part.slice(pos, plane, originX, originZ, surface, id, cut -> {
+                    if (cut.presentAtStart()) {
+                        consumer.accept(whole, cut);
+                    }
+                });
+            });
         }
     }
 
