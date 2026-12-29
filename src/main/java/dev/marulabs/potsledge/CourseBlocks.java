@@ -1,0 +1,56 @@
+package dev.marulabs.potsledge;
+
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
+
+public final class CourseBlocks {
+    public static final Block PLATFORM = new PlatformBlock(Properties.ofFullCopy(Blocks.POLISHED_ANDESITE)
+                                                                     .dynamicShape()
+                                                                     .forceSolidOn()
+                                                                     .noOcclusion());
+    public static final Block STEEP_STAIRS = new SteepStairsBlock(Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)
+                                                                            .noOcclusion());
+    public static final BlockEntityType<PlatformEntity> PLATFORM_ENTITY = BlockEntityType.Builder.of(PlatformEntity::new,
+                                                                                                     PLATFORM)
+                                                                                                 .build(null);
+
+    private CourseBlocks() {
+    }
+
+    static void register() {
+        register("adjustable_platform", PLATFORM);
+        register("steep_stairs", STEEP_STAIRS);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, PotSledge.id("adjustable_platform"), PLATFORM_ENTITY);
+        PayloadTypeRegistry.playC2S()
+                           .register(PlatformEdit.TYPE, PlatformEdit.CODEC);
+        PayloadTypeRegistry.playS2C()
+                           .register(PlatformEdit.TYPE, PlatformEdit.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(PlatformEdit.TYPE, (edit, context) -> edit.apply(context.player()));
+    }
+
+    private static void register(String name, Block block) {
+        var id = PotSledge.id(name);
+        Registry.register(BuiltInRegistries.BLOCK, id, block);
+        var item = Registry.register(BuiltInRegistries.ITEM, id, new BlockItem(block, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.BUILDING_BLOCKS)
+                       .register(entries -> entries.accept(item));
+    }
+
+    static boolean canEdit(ServerPlayer player, BlockPos pos) {
+        var level = player.serverLevel();
+        return player.isAlive() && player.isCreative() && player.mayBuild() && player.canInteractWithBlock(pos, 0)
+                && level.isLoaded(pos) && level.mayInteract(player, pos) && player.mayInteract(level, pos);
+    }
+}

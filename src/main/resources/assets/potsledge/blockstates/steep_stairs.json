@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,run=1": { "model": "potsledge:block/steep_stairs_1", "y": 0 },
+    "facing=east,run=1": { "model": "potsledge:block/steep_stairs_1", "y": 90 },
+    "facing=south,run=1": { "model": "potsledge:block/steep_stairs_1", "y": 180 },
+    "facing=west,run=1": { "model": "potsledge:block/steep_stairs_1", "y": 270 },
+    "facing=north,run=2": { "model": "potsledge:block/steep_stairs_2", "y": 0 },
+    "facing=east,run=2": { "model": "potsledge:block/steep_stairs_2", "y": 90 },
+    "facing=south,run=2": { "model": "potsledge:block/steep_stairs_2", "y": 180 },
+    "facing=west,run=2": { "model": "potsledge:block/steep_stairs_2", "y": 270 },
+    "facing=north,run=3": { "model": "potsledge:block/steep_stairs_3", "y": 0 },
+    "facing=east,run=3": { "model": "potsledge:block/steep_stairs_3", "y": 90 },
+    "facing=south,run=3": { "model": "potsledge:block/steep_stairs_3", "y": 180 },
+    "facing=west,run=3": { "model": "potsledge:block/steep_stairs_3", "y": 270 }
+  }
+}

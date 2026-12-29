@@ -17,6 +17,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
@@ -68,6 +69,14 @@ public final class ClientPotController implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        BlockEntityRenderers.register(CourseBlocks.PLATFORM_ENTITY, PlatformRenderer::new);
+        ClientPlayNetworking.registerGlobalReceiver(PlatformEdit.TYPE, (edit, context) -> {
+            if (edit.box()
+                    .valid()) {
+                context.client()
+                       .setScreen(new PlatformScreen(edit));
+            }
+        });
         PhysicsConfigStore.load();
         PhysicsConfigStore.patchSender = (id, patch) -> {
             if (Minecraft.getInstance()
