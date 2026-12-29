@@ -24,6 +24,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -129,6 +131,16 @@ public final class ConveyorGameTest implements FabricGameTest {
             for (var state : block.getStateDefinition()
                                   .getPossibleStates()) {
                 var facing = state.getValue(HORIZONTAL_FACING);
+                for (var mirror : Mirror.values()) {
+                    helper.assertValueEqual(state.mirror(mirror),
+                                            state.setValue(HORIZONTAL_FACING, mirror.mirror(facing)),
+                                            "mirrored belt");
+                }
+                for (var rotation : Rotation.values()) {
+                    helper.assertValueEqual(state.rotate(rotation),
+                                            state.setValue(HORIZONTAL_FACING, rotation.rotate(facing)),
+                                            "rotated belt");
+                }
                 var angle = toDegrees(atan2(facing.getStepZ(), facing.getStepX()));
                 for (int yaw : new int[]{0, 60, 85, 90, 120, 180}) {
                     var pieces = slice(helper, state, angle + yaw);
