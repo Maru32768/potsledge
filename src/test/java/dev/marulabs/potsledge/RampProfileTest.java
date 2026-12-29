@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge;
 
+import dev.marulabs.potsledge.physics.CollisionWorld.Belt;
 import dev.marulabs.potsledge.physics.CollisionWorld.Box;
 import dev.marulabs.potsledge.physics.HammerPhysics;
 import dev.marulabs.potsledge.physics.PhysicsParams;
@@ -150,6 +151,45 @@ class RampProfileTest {
             }
         }
         return boxes;
+    }
+
+    @Test
+    void skimmingAFlatCapOnAConveyorRampDoesNotInterruptTheRide() {
+        var rubber = new Surface(.6, 12);
+        for (int yaw : new int[]{2, 10, 15, 17, 23, 45, 74, 109, 163, 178}) {
+            double cosine = cos(toRadians(yaw));
+            for (double rise : new double[]{.25, .5, 1, 2}) {
+                double grade = rise * cosine;
+                var pieces = placedRun(rise, yaw, rubber);
+                var surface = new Box(-10,
+                                      -21,
+                                      10,
+                                      10 * abs(grade) + (rise - abs(grade)) * HALF,
+                                      .6,
+                                      12,
+                                      11).withRises(0, 20 * grade);
+                for (int sign : new int[]{-1, 1}) {
+                    var belt = new Belt(Belt.Face.TOP, sign * 4 * cosine * hypot(1, rise) / hypot(1, grade));
+                    var tiles = pieces.stream()
+                                      .map(box -> box.inclined() ? box.withBelt(belt) : box)
+                                      .toList();
+                    var continuous = List.of(surface.withBelt(belt));
+                    var pose = new PotPhysicsState(0, rise * HALF, .5, yaw);
+                    pose.setHeadOffset(grade < 0 ? 1 : -1, 1);
+                    pose.aim(pose.headRelU(), 1);
+                    var expected = pose.copy();
+                    String context = "yaw=" + yaw + " rise=" + rise + " sign=" + sign;
+                    for (int i = 0; i < 240; i++) {
+                        HammerPhysics.substep(expected, continuous, 0, 0, PhysicsParams.DEFAULT);
+                        HammerPhysics.substep(pose, tiles, 0, 0, PhysicsParams.DEFAULT);
+                        assertEquals(expected.u, pose.u, 1e-7, context);
+                        assertEquals(expected.v, pose.v, 1e-7, context);
+                        assertEquals(expected.vu, pose.vu, 1e-7, context);
+                        assertEquals(expected.vv, pose.vv, 1e-7, context);
+                    }
+                }
+            }
+        }
     }
 
     @Test

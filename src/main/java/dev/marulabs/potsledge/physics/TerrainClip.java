@@ -13,7 +13,7 @@ final class TerrainClip {
     static final double TOUCH = 1e-7;
     private static final double TIE = 1e-12;
     double nx, ny, gap, time;
-    private double dx, dy, exit;
+    private double dx, dy, inside, exit;
     private boolean moving;
 
     double separation(Box box, double left, double bottom, double right, double top) {
@@ -27,9 +27,9 @@ final class TerrainClip {
         moving = true;
         dx = du;
         dy = dv;
-        time = Double.NEGATIVE_INFINITY;
+        inside = time = Double.NEGATIVE_INFINITY;
         exit = 1;
-        return clip(box, left, bottom, right, top) && time >= 0 && time < exit - TIE;
+        return clip(box, left, bottom, right, top) && time >= 0 && inside < exit;
     }
 
     @Nullable
@@ -103,6 +103,9 @@ final class TerrainClip {
             if (distance + travel >= -TOUCH) {
                 return false;
             }
+            // An oblique belt can graze an end cap for a tiny fraction of a step. Require
+            // overlap beyond TOUCH on every axis at once, but stop at the true entry time.
+            inside = max(inside, (distance + TOUCH) / -travel);
             double entry = max(0, distance) / -travel;
             if (entry >= time - TIE) {
                 time = max(time, entry);
@@ -110,8 +113,8 @@ final class TerrainClip {
                 ny = y;
             }
         } else if (travel > 0) {
-            exit = min(exit, -distance / travel);
+            exit = min(exit, (-distance - TOUCH) / travel);
         }
-        return time < exit;
+        return inside < exit;
     }
 }
