@@ -6,6 +6,9 @@ import java.util.List;
 
 @FunctionalInterface
 public interface CollisionWorld {
+    record HeadContact(double nx, double ny, double gap) {
+    }
+
     record Span(double left, double right) {
     }
 
@@ -82,6 +85,13 @@ public interface CollisionWorld {
 
         public double lowerGrade() {
             return lowerRise == 0 ? 0 : lowerRise / (right - left);
+        }
+
+        public HeadContact headContact(double u, double v) {
+            double half = PotPhysicsState.HEAD;
+            var clip = new TerrainClip();
+            double gap = clip.separation(this, u - half, v - half, u + half, v + half);
+            return new HeadContact(clip.nx, clip.ny, gap);
         }
 
         public double topAt(double x) {

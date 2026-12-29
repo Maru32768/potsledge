@@ -78,6 +78,30 @@ class InclineTest {
         }
     }
 
+    private static PotPhysicsState pressDown(double grade) {
+        var floor = new Box(-3, -1, .6, 0, 0, P.gripSpeed(), 2);
+        var ramp = new Box(.75, -2, 2.25, .75 * grade, P.stoneFriction(), P.gripSpeed(), 1).withRises(0, 1.5 * grade);
+        var s = new PotPhysicsState(0, 0, 0, 0);
+        s.setHeadOffset(1.5 - HEAD, HEAD - SHOULDER);
+        s.aim(s.headRelU() + .5, s.headRelV() - .25);
+        HammerPhysics.substep(s, List.of(floor, ramp), 0, 0, P);
+        return s;
+    }
+
+    @Test
+    void aNearlySidewaysCrossingStillAllowsAPushOffTheFloor() {
+        var flat = pressDown(0);
+        assertTrue(flat.vv > .1);
+        assertTrue(pressDown(.25).vv > 0);
+        assertTrue(pressDown(.5).vv > 0);
+        assertEquals(0, pressDown(1).vv, 1e-8);
+        for (double grade : new double[]{1e-9, 1e-7, 1e-6}) {
+            var crossing = pressDown(grade);
+            assertEquals(flat.vu, crossing.vu, 1e-5);
+            assertEquals(flat.vv, crossing.vv, 1e-5);
+        }
+    }
+
     @Test
     void pressingAHammerAgainstASteepRampUsesTheGroundedWallResponse() {
         var floor = new Box(-9, -1, 9, 0, 0, P.gripSpeed(), 1);

@@ -42,6 +42,7 @@ final class Solver {
 
     // {left, bottom, right, top} of every shape, relative to its mass's position.
     private static final double[][][] SHAPES = {{{-WIDTH / 2, 0, WIDTH / 2, HEIGHT}, {-TORSO_WIDTH / 2, HEIGHT, TORSO_WIDTH / 2, TORSO_TOP}}, {{-HEAD, -HEAD, HEAD, HEAD}}};
+    // LEFT and RIGHT name the side of the mass where terrain lies, opposite its push.
     // The first eight slots are axis contacts. The next eight group incline normals by quadrant
     // so subdividing a ramp cannot multiply the forces acting on either mass.
     static final int LEFT = 0, RIGHT = 1, FLOOR = 2, CEILING = 3;
@@ -249,7 +250,8 @@ final class Solver {
             for (int slot = AXES; slot < slots; slot++) {
                 if (massOf(slot) == BODY) {
                     grounded |= normalY[slot] > 0 && normalImpulse[slot] > SETTLED;
-                } else {
+                } else if (abs(normalX[slot]) + TOUCH >= abs(normalY[slot])) {
+                    // A shallow incline under the head must still allow a downward launching stroke.
                     braced |= normalImpulse[slot] > SETTLED;
                     if (normalX[slot] * wallSpeed < 0 && gap[wall] > TOUCH && normalImpulse[wall] <= SETTLED
                             && (gap[slot] <= TOUCH || normalImpulse[slot] > SETTLED)) {
