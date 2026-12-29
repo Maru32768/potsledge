@@ -134,6 +134,29 @@ class InclineTest {
     }
 
     @Test
+    void downhillDragCannotReverseTheSupportAngleAtTheFootOfASteepRamp() {
+        var floor = new Box(-8, -2, 8, 0, P.stoneFriction(), P.gripSpeed(), 1);
+        for (int sign : new int[]{1, -1}) {
+            var ramp = new Box(-4, -10, 4, 8, P.stoneFriction(), P.gripSpeed(), 2).withRises(0, sign * 16);
+            var moving = new PotPhysicsState(0, 2 * HALF, 0, 0);
+            moving.vu = 5 * sign;
+            moving.vv = 10;
+            moving.setHeadOffset(-sign, 1);
+            moving.aim(-sign, 1);
+            var entering = moving.copy();
+            entering.u = -sign * (HALF + .002 * sqrt(5) / 2);
+            entering.v = entering.vv = 0;
+            entering.vu = sign * 10;
+            HammerPhysics.substep(entering, List.of(floor, ramp), 0, 0, P);
+            assertTrue(entering.load > 0);
+            assertEquals(0, entering.slopeAngle, 1e-10);
+            HammerPhysics.substep(moving, List.of(ramp), 0, 0, P);
+            assertTrue(moving.vv > 0);
+            assertEquals(0, moving.load, 1e-10);
+        }
+    }
+
+    @Test
     void aSidewaysSweepAlsoStopsAtAPlate() {
         for (double grade : GRADES) {
             var s = new PotPhysicsState(0, HALF * abs(grade) + .01, 0, 0);

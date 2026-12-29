@@ -813,6 +813,11 @@ final class Solver {
             if (normalY[slot] > 0 && normalImpulse[slot] > 0) {
                 // Static friction supplies the rest of the vertical reaction on a slope.
                 double force = (normalImpulse[slot] * normalY[slot] + tangentImpulse[slot] * normalX[slot]) / dt;
+                // Uphill sliding can make friction pull down harder than the normal pushes up.
+                // Such a face does not carry any weight and cannot reverse the supporting grade.
+                if (force <= 0) {
+                    continue;
+                }
                 load += force;
                 torque += force * atan2(-normalX[slot], normalY[slot]);
             }
