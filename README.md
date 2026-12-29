@@ -75,10 +75,11 @@ The top two rows above show all 16 dye colors. The bottom row shows the undecora
 
 ## Course blocks
 
-Find these in the Building Blocks tab in Creative mode. Use an empty main hand to edit a block within reach where you have permission to build.
+Find these in the Building Blocks tab in Creative mode. To edit an Adjustable Platform or Steep Stairs, stand within reach where you have permission to build and empty your main hand.
 
 - **Adjustable Platform.** Right-click to set the offset from the lower northwest corner of the cell and the size along X, Y and Z. Enter values in blocks. A pixel is `0.0625` and the minimum size is `0.01`. For a ledge `3.7` blocks up, place the platform three blocks up, then set its Y offset to `0.6` and its Y size to `0.1`. Keep the whole box inside the cell and clear of players.
 - **Steep Stairs.** The three thin treads leave room for the hammer head. The stairs rise in the direction you face when placing them. Right-click to cycle through three inclines (about `49°`, `60°` and `74°`).
+- **Crumbling Platform.** A hammer strike at or above the power threshold opens a gap for everyone. The rider who hit it sees it disappear immediately. Use a debug stick to set `threshold` from `1` to `15` (default `8`). The platform returns after `3` seconds (60 server ticks). If a player, mob or item is still in the gap, the platform waits until the space is clear.
 
 The mod registers course blocks on both sides. Older clients without these blocks cannot join a server running this version.
 

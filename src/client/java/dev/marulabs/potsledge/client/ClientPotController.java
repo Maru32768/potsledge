@@ -25,6 +25,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -69,7 +70,10 @@ public final class ClientPotController implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        BlockEntityRenderers.register(CourseBlocks.PLATFORM_ENTITY, PlatformRenderer::new);
+        BlockEntityRenderers.register(CourseBlocks.PLATFORM_ENTITY,
+                                      context -> new PlatformRenderer<>(context, Blocks.POLISHED_ANDESITE));
+        BlockEntityRenderers.register(CourseBlocks.CRUMBLING_PLATFORM_ENTITY,
+                                      context -> new PlatformRenderer<>(context, Blocks.CRACKED_STONE_BRICKS));
         ClientPlayNetworking.registerGlobalReceiver(PlatformEdit.TYPE, (edit, context) -> {
             if (edit.box()
                     .valid()) {
@@ -331,7 +335,7 @@ public final class ClientPotController implements ClientModInitializer {
                 smoothTurn += PotPhysicsState.MAX_SMOOTH_TURN_DEG_PER_SEC;
             }
         }
-        CollisionWorld world = collision(mc.level, pot).forFrame();
+        var world = collision(mc.level, pot).forFrame();
         if (active() && cardinal != 0) {
             drive.snapCardinal(cardinal, world);
             indicator = 20;
@@ -350,6 +354,7 @@ public final class ClientPotController implements ClientModInitializer {
 
             @Override
             public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact hit, int stepOfTick) {
+                world.predictBreak(stepped, hit, stepOfTick);
                 effects(mc, pot, stepped, hit, stepOfTick);
             }
 

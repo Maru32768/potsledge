@@ -1,5 +1,6 @@
 package dev.marulabs.potsledge.smoke;
 
+import dev.marulabs.potsledge.CrumbleSmoke;
 import dev.marulabs.potsledge.PotDecoration;
 import dev.marulabs.potsledge.PotDecorationRecipe;
 import dev.marulabs.potsledge.PotDismountC2SPayload;
@@ -51,6 +52,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
     private static final Path OUT_DIR = Path.of(System.getProperty("potsledge.smokeOut", "build/client-smoke"));
 
     private final DemoWorldSmoke demo = new DemoWorldSmoke();
+    private final CrumbleSmoke crumble = new CrumbleSmoke();
     private final AtomicBoolean finished = new AtomicBoolean();
     private volatile boolean setupDone;
     private volatile boolean serverVerified;
@@ -120,7 +122,7 @@ public final class ClientSmokeMod implements ClientModInitializer {
                 case 14 -> !setupDone || mc.player.getVehicle() == null;
                 case 71 -> mc.player.getVehicle() != null;
                 case 81 -> !(mc.screen instanceof PlatformScreen);
-                case 95 -> !CourseBlockSmoke.editReceived(mc);
+                case 95 -> !CourseBlockSmoke.editReceived(mc) || !serverVerified;
                 default -> false;
             };
             if (waiting && ++waitTicks <= 100) {
@@ -217,19 +219,31 @@ public final class ClientSmokeMod implements ClientModInitializer {
                                            .getPlayers()
                                            .getFirst();
                         CourseBlockSmoke.place(player);
+                        CrumbleSmoke.place(player.serverLevel());
                     } catch (Throwable t) {
                         serverError = t;
                     }
                 });
             } else if (tick == 82) {
                 CourseBlockSmoke.edit(mc);
-            } else if (tick >= 96 && serverVerified) {
+            } else if (tick == 96) {
+                require(serverVerified, "integrated server pose verification did not complete");
                 CourseBlockSmoke.verify(mc);
+                CrumbleSmoke.predict((PotEntity) mc.level.getEntity(potId));
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> {
+                    try {
+                        CrumbleSmoke.confirm(server.overworld());
+                    } catch (Throwable t) {
+                        serverError = t;
+                    }
+                });
+            } else if (tick > 96 && crumble.recovered(mc.level)) {
                 System.out.println("CLIENT SMOKE PASS");
                 finished.set(true);
                 mc.stop();
-            } else if (tick > 100 && !serverVerified) {
-                throw new AssertionError("integrated server pose verification did not complete");
+            } else if (tick > 240) {
+                throw new AssertionError("crumbling platform confirmation and recovery missing");
             }
         } catch (Throwable t) {
             finished.set(true);

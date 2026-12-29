@@ -1,6 +1,7 @@
 package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.physics.CollisionWorld;
+import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
@@ -28,26 +29,39 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
     // How far from the shoulder, along the plane and in height, the blocks of a slice are taken.
     public static final double REACH = 4.1;
 
-    public CollisionWorld forFrame() {
-        return new CollisionWorld() {
-            private @Nullable PlaneBasis plane;
-            private double shoulderU, baseV;
-            private List<Box> boxes = List.of();
+    public Frame forFrame() {
+        return new Frame();
+    }
 
-            @Override
-            public List<Box> slice(PotPhysicsState state) {
-                // REACH covers a full swing within one block of the original shoulder. A fast fall or
-                // lean can leave that range in a single frame. Turning also resets the origin of u.
-                double u = state.u + state.shoulderU();
-                if (plane != state.plane || Math.abs(u - shoulderU) > 1 || Math.abs(state.v - baseV) > 1) {
-                    boxes = LevelCollisionAdapter.this.slice(state);
-                    plane = state.plane;
-                    shoulderU = u;
-                    baseV = state.v;
-                }
-                return boxes;
+    public final class Frame implements CollisionWorld {
+        private @Nullable PlaneBasis plane;
+        private double shoulderU, baseV;
+        private List<Box> boxes = List.of();
+
+        private Frame() {
+        }
+
+        public boolean predictBreak(PotPhysicsState pose, Impact impact, int step) {
+            if (!CrumblingPlatformBlock.predict(pot, pose, impact, step)) {
+                return false;
             }
-        };
+            plane = null;
+            return true;
+        }
+
+        @Override
+        public List<Box> slice(PotPhysicsState state) {
+            // REACH covers a full swing within one block of the original shoulder. A fast fall or
+            // lean can leave that range in a single frame. Turning also resets the origin of u.
+            double u = state.u + state.shoulderU();
+            if (plane != state.plane || Math.abs(u - shoulderU) > 1 || Math.abs(state.v - baseV) > 1) {
+                boxes = LevelCollisionAdapter.this.slice(state);
+                plane = state.plane;
+                shoulderU = u;
+                baseV = state.v;
+            }
+            return boxes;
+        }
     }
 
     @Override

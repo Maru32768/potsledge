@@ -1,5 +1,8 @@
 package dev.marulabs.potsledge.gametest;
 
+import dev.marulabs.potsledge.CourseBlocks;
+import dev.marulabs.potsledge.CrumblingPlatformBlock;
+import dev.marulabs.potsledge.CrumblingPlatformEntity;
 import dev.marulabs.potsledge.LevelCollisionAdapter;
 import dev.marulabs.potsledge.PotEntity;
 import dev.marulabs.potsledge.PotSledge;
@@ -16,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -71,6 +75,131 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         helper.assertValueEqual(pot.generation(),
                                 genBefore,
                                 "Expected strike pose to be accepted by PacketValidation (len=" + len + ")");
+    }
+
+    private static void assertCollapsed(GameTestHelper helper, BlockPos target, boolean expected) {
+        var pos = helper.absolutePos(target);
+        var level = helper.getLevel();
+        var platform = (CrumblingPlatformEntity) level.getBlockEntity(pos);
+        helper.assertValueEqual(platform.collapsed(), expected, "collapse state");
+        helper.assertValueEqual(level.getBlockState(pos)
+                                     .getCollisionShape(level, pos)
+                                     .isEmpty(),
+                                expected,
+                                "live collision");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 100)
+    public void platformThresholdAndOccupiedRecovery(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        var block = CourseBlocks.CRUMBLING_PLATFORM.defaultBlockState()
+                                                   .setValue(CrumblingPlatformBlock.THRESHOLD, 8);
+        helper.setBlock(target, block);
+        var player = TestPlayers.spawn(helper);
+        var pot = spawnRider(helper, player, new Vec3(2.5, 1.44, 2.5));
+        var head = Vec3.atCenterOf(helper.absolutePos(target))
+                       .add(-.5 - PotPhysicsState.HEAD, 0, 0);
+        sendStrike(helper, pot, player, head, block, 20f);
+        assertCollapsed(helper, target, false);
+        sendStrike(helper, pot, player, head, block, 22f);
+        assertCollapsed(helper, target, true);
+        var pos = helper.absolutePos(target);
+        var level = helper.getLevel();
+        var gone = level.getBlockState(pos);
+        helper.assertTrue(gone.getCollisionShape(level, pos)
+                              .isEmpty()
+                && gone.getShape(level, pos)
+                       .isEmpty(), "broken platform still has a shape");
+        var platform = (CrumblingPlatformEntity) level.getBlockEntity(pos);
+        var copy = new CrumblingPlatformEntity(pos, gone);
+        copy.loadWithComponents(platform.getUpdateTag(level.registryAccess()), level.registryAccess());
+        helper.assertTrue(copy.collapsed(), "joining clients must see the hole");
+        var stand = helper.spawn(EntityType.ARMOR_STAND, Vec3.atBottomCenterOf(target));
+        stand.setNoGravity(true);
+        helper.runAfterDelay(59, () -> assertCollapsed(helper, target, true));
+        helper.runAfterDelay(62, () -> {
+            assertCollapsed(helper, target, true);
+            stand.discard();
+        });
+        helper.runAfterDelay(64, () -> {
+            assertCollapsed(helper, target, false);
+            helper.assertBlockProperty(target, CrumblingPlatformBlock.THRESHOLD, 8);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void onlyAValidatedBreakCanClearThePathOfThatPose(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        var block = CourseBlocks.CRUMBLING_PLATFORM.defaultBlockState()
+                                                   .setValue(CrumblingPlatformBlock.THRESHOLD, 15);
+        helper.setBlock(target, block);
+        var player = TestPlayers.spawn(helper);
+        var pot = spawnRider(helper, player, new Vec3(2.5, 1.44, 2.5));
+        var head = Vec3.atCenterOf(helper.absolutePos(target))
+                       .add(-.5 - PotPhysicsState.HEAD, 0, 0);
+        var strike = new Strike(head.x, head.y, head.z, 0f, 1);
+        helper.setBlock(target.east(), Blocks.STONE);
+        var behind = pot.position()
+                        .add(2.7, 0, 0);
+        var throughStone = new State(behind.x,
+                                     behind.y,
+                                     behind.z,
+                                     0f,
+                                     0f,
+                                     1f,
+                                     1f,
+                                     0f,
+                                     40f,
+                                     0f,
+                                     Block.getId(block),
+                                     0f,
+                                     0f,
+                                     strike);
+        int before = pot.generation();
+        pot.accept(player, before, throughStone);
+        pot.tick();
+        helper.assertTrue(pot.generation() != before, "approved break bypassed adjacent stone");
+        assertCollapsed(helper, target, false);
+        var end = pot.position()
+                     .add(1.8, 0, 0);
+        for (int id : new int[]{Block.getId(Blocks.STONE.defaultBlockState()), Block.getId(block)}) {
+            int generation = pot.generation();
+            var state = new State(end.x, end.y, end.z, 0f, 0f, 1f, 1f, 0f, 40f, 0f, id, 0f, 0f, strike);
+            pot.accept(player, generation, state);
+            pot.tick();
+            if (id != Block.getId(block)) {
+                helper.assertTrue(pot.generation() != generation, "wrong block id bypassed path checks");
+                assertCollapsed(helper, target, false);
+            } else {
+                helper.assertValueEqual(pot.generation(), generation, "legitimate break and entry rejected");
+                assertCollapsed(helper, target, true);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 90)
+    public void lightestStrikeBreaksOnlyTheLowestThresholdAndItWaitsThreeSeconds(GameTestHelper helper) {
+        var target = new BlockPos(4, 2, 2);
+        var state = CourseBlocks.CRUMBLING_PLATFORM.defaultBlockState()
+                                                   .setValue(CrumblingPlatformBlock.THRESHOLD, 1);
+        helper.setBlock(target, state);
+        var player = TestPlayers.spawn(helper);
+        var pot = spawnRider(helper, player, new Vec3(2.5, 1.44, 2.5));
+        var head = Vec3.atCenterOf(helper.absolutePos(target))
+                       .add(-.5 - PotPhysicsState.HEAD, 0, 0);
+        sendStrike(helper, pot, player, head, state, Math.nextDown(PotEntity.STRIKE));
+        assertCollapsed(helper, target, false);
+        sendStrike(helper, pot, player, head, state, PotEntity.STRIKE);
+        assertCollapsed(helper, target, true);
+        helper.runAfterDelay(59, () -> assertCollapsed(helper, target, true));
+        helper.runAfterDelay(61, () -> {
+            assertCollapsed(helper, target, false);
+            sendStrike(helper, pot, player, head, state, 40f);
+            assertCollapsed(helper, target, true);
+            helper.succeed();
+        });
     }
 
     private static Box findBoxForBlock(GameTestHelper helper, PotEntity pot, BlockState target, boolean lowest) {
