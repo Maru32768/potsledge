@@ -112,8 +112,14 @@ final class CourseBlockSmoke {
     }
 
     private static Vec3 vertex(int[] data, int offset) {
-        return new Vec3(Float.intBitsToFloat(data[offset]),
-                        Float.intBitsToFloat(data[offset + 1]),
-                        Float.intBitsToFloat(data[offset + 2]));
+        return new Vec3(coordinate(data[offset]), coordinate(data[offset + 1]), coordinate(data[offset + 2]));
+    }
+
+    private static double coordinate(int bits) {
+        // Baked quarter turns use a float quaternion, so an edge at zero can end up at 2.98e-8.
+        double value = Float.intBitsToFloat(bits);
+        double exact = Math.rint(value * 16) / 16;
+        require(Math.abs(value - exact) < 1e-6, "off-grid stair vertex " + value);
+        return exact;
     }
 }
