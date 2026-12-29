@@ -20,6 +20,9 @@ public final class PotDrive {
         default void onSubstep(PotPhysicsState state, Impact impact, int stepOfTick) {
         }
 
+        default void onStrikeCandidate(PotPhysicsState state, Impact impact, Strike strike) {
+        }
+
         default void onSyncTick(State synced) {
         }
     }
@@ -152,6 +155,7 @@ public final class PotDrive {
                 syncStrikeBlock = hit.strikeBlock();
                 if (syncImpact >= PacketValidation.STRIKE_THRESHOLD) {
                     syncStrike = Strike.at(state, stepOfTick);
+                    events.onStrikeCandidate(state, hit, syncStrike);
                 }
             }
             if (hit.scrape() > syncScrape) {

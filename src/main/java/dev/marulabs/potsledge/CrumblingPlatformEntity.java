@@ -26,9 +26,13 @@ public final class CrumblingPlatformEntity extends BlockEntity {
 
     void predict() {
         if (level != null && level.isClientSide) {
-            // Only the strongest blow per tick reaches the server. A superseded blow must expire locally.
+            // A server that rejects an interaction can leave the block untouched without sending an update.
             predictedUntil = level.getGameTime() + 20;
         }
+    }
+
+    public void cancelPrediction() {
+        predictedUntil = 0;
     }
 
     void collapse(ServerLevel server) {

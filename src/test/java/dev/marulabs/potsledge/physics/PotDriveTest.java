@@ -282,6 +282,35 @@ class PotDriveTest {
     }
 
     @Test
+    void onlyStrongerStrikesReplaceThePredictedBlockAcrossFrames() {
+        for (float speed : new float[]{4, 5, 6}) {
+            var drive = approachLedge(speed);
+            drive.state().vv = -5;
+            var predicted = new ArrayList<Integer>();
+            var synced = new ArrayList<Integer>();
+            var events = new PotDrive.Events() {
+                @Override
+                public void onStrikeCandidate(PotPhysicsState state,
+                                              HammerPhysics.Impact impact,
+                                              PacketValidation.Strike strike) {
+                    predicted.add(impact.strikeBlock());
+                    assertEquals(PacketValidation.Strike.at(state, strike.step()), strike);
+                }
+
+                @Override
+                public void onSyncTick(State state) {
+                    synced.add(state.block());
+                }
+            };
+            drive.advance(STEP_DT, true, 0, LEDGE_AND_WALL, COAST, events);
+            assertEquals(List.of(7), predicted);
+            drive.advance((STEPS - 1) * STEP_DT, true, 0, LEDGE_AND_WALL, COAST, events);
+            assertEquals(speed > 5 ? List.of(7, 11) : List.of(7), predicted);
+            assertEquals(List.of(predicted.getLast()), synced);
+        }
+    }
+
+    @Test
     void equallyStrongContactsKeepTheFirstStrikeAndScrapeInATick() {
         var drive = approachLedge(4);
         drive.state().vv = -4;

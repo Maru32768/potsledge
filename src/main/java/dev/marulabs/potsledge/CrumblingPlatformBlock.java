@@ -70,28 +70,30 @@ public final class CrumblingPlatformBlock extends BaseEntityBlock {
                 : createTickerHelper(type, CourseBlocks.CRUMBLING_PLATFORM_ENTITY, CrumblingPlatformEntity::tick);
     }
 
-    static boolean predict(PotEntity pot, PotPhysicsState pose, Impact impact, int step) {
+    static @Nullable CrumblingPlatformEntity predict(PotEntity pot,
+                                                     PotPhysicsState pose,
+                                                     Impact impact,
+                                                     Strike strike) {
         var level = pot.level();
         if (!level.isClientSide || impact.speed() < PotEntity.STRIKE) {
-            return false;
+            return null;
         }
-        var strike = Strike.at(pose, step);
         var head = new Vec3(strike.x(), strike.y(), strike.z());
         var context = CollisionContext.of(pot);
         var hit = HammerStrike.find(level, level::isLoaded, context, pose.plane, head, impact.strikeBlock());
         if (hit == null || !breaks(hit.block(), impact.speed())) {
-            return false;
+            return null;
         }
         var shoulder = new Vec3(pose.x() + pose.shoulderU() * pose.plane.ux(),
                                 pose.v + PotPhysicsState.SHOULDER,
                                 pose.z() + pose.shoulderU() * pose.plane.uz());
         if (!HammerStrike.unobstructed(level, shoulder, head, context)) {
-            return false;
+            return null;
         }
         if (level.getBlockEntity(hit.pos()) instanceof CrumblingPlatformEntity platform) {
             platform.predict();
-            return true;
+            return platform;
         }
-        return false;
+        return null;
     }
 }

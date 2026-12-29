@@ -1,6 +1,7 @@
 package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
+import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
 import dev.marulabs.potsledge.physics.Surface;
@@ -35,14 +36,23 @@ public final class CrumbleSmoke {
             if (world.slice(pose)
                      .stream()
                      .noneMatch(box -> box.block() == id)
-                    || world.predictBreak(pose, new Impact(20, 0, id, 0, 0), 1)
-                    || !world.predictBreak(pose, new Impact(22, 0, id, 0, 0), 1)) {
+                    || world.predictBreak(null, pose, new Impact(20, 0, id, 0, 0), Strike.at(pose, 1)) != null) {
                 throw new AssertionError("prediction threshold at " + pos);
             }
+            var first = world.predictBreak(null, pose, new Impact(22, 0, id, 0, 0), Strike.at(pose, 2));
             if (!collapsed(level, pos) || world.slice(pose)
                                                .stream()
                                                .anyMatch(box -> box.block() == id)) {
                 throw new AssertionError("predicted block still solid in same frame at " + pos);
+            }
+            if (world.predictBreak(first, pose, new Impact(25, 0, 0, 0, 0), Strike.at(pose, 3)) != null
+                    || collapsed(level, pos) || world.slice(pose)
+                                                     .stream()
+                                                     .noneMatch(box -> box.block() == id)) {
+                throw new AssertionError("superseded prediction remained hidden at " + pos);
+            }
+            if (world.predictBreak(null, pose, new Impact(30, 0, id, 0, 0), Strike.at(pose, 4)) == null) {
+                throw new AssertionError("winning prediction missing at " + pos);
             }
         }
     }

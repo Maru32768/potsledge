@@ -161,6 +161,27 @@ public final class HammerStrikeGameTest implements FabricGameTest {
         pot.tick();
         helper.assertTrue(pot.generation() != before, "approved break bypassed adjacent stone");
         assertCollapsed(helper, target, false);
+        var pastStone = pot.position()
+                           .add(4, 0, 0);
+        var pastBoth = new State(pastStone.x,
+                                 pastStone.y,
+                                 pastStone.z,
+                                 0f,
+                                 0f,
+                                 1f,
+                                 1f,
+                                 0f,
+                                 40f,
+                                 0f,
+                                 Block.getId(block),
+                                 0f,
+                                 0f,
+                                 strike);
+        int outside = pot.generation();
+        pot.accept(player, outside, pastBoth);
+        pot.tick();
+        helper.assertTrue(pot.generation() != outside, "approved break bypassed stone along a clear-ended path");
+        assertCollapsed(helper, target, false);
         var end = pot.position()
                      .add(1.8, 0, 0);
         for (int id : new int[]{Block.getId(Blocks.STONE.defaultBlockState()), Block.getId(block)}) {

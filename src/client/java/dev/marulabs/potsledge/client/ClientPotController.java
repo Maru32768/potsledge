@@ -53,6 +53,7 @@ public final class ClientPotController implements ClientModInitializer {
     private static final DismountHoldTracker hold = new DismountHoldTracker();
 
     private static @Nullable PotEntity driven;
+    private static @Nullable CrumblingPlatformEntity unsentBreak;
     // Holds a pot's physics only while driven is set; reset() starts it again for each pot mounted.
     private static final PotDrive drive = new PotDrive(new PotPhysicsState(0, 0, 0, 0));
     private static @Nullable KeyMapping left, right, tune, blockSurfaces;
@@ -154,6 +155,7 @@ public final class ClientPotController implements ClientModInitializer {
     }
 
     private static State reset(PotEntity pot, State data) {
+        cancelUnsentBreak();
         turn = 0;
         State pose = drive.reset(data, collision(pot.level(), pot));
         viewYaw = (float) drive.state().plane.yawDeg();
@@ -258,7 +260,15 @@ public final class ClientPotController implements ClientModInitializer {
                                  false);
     }
 
+    private static void cancelUnsentBreak() {
+        if (unsentBreak != null) {
+            unsentBreak.cancelPrediction();
+            unsentBreak = null;
+        }
+    }
+
     private static void detach(Minecraft mc) {
+        cancelUnsentBreak();
         if (driven != null && previousCamera != null) {
             mc.options.setCameraType(previousCamera);
         }
@@ -354,12 +364,17 @@ public final class ClientPotController implements ClientModInitializer {
 
             @Override
             public void onSubstep(PotPhysicsState stepped, HammerPhysics.Impact hit, int stepOfTick) {
-                world.predictBreak(stepped, hit, stepOfTick);
                 effects(mc, pot, stepped, hit, stepOfTick);
             }
 
             @Override
+            public void onStrikeCandidate(PotPhysicsState stepped, HammerPhysics.Impact hit, Strike strike) {
+                unsentBreak = world.predictBreak(unsentBreak, stepped, hit, strike);
+            }
+
+            @Override
             public void onSyncTick(State synced) {
+                unsentBreak = null;
                 var layout = PotStateSyncC2SPayload.Layout.selectNewest(ClientPlayNetworking::canSend);
                 ClientPlayNetworking.send(new PotStateSyncC2SPayload(pot.getId(),
                                                                      syncSession.generation(),

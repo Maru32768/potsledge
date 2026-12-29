@@ -2,6 +2,7 @@ package dev.marulabs.potsledge;
 
 import dev.marulabs.potsledge.physics.CollisionWorld;
 import dev.marulabs.potsledge.physics.HammerPhysics.Impact;
+import dev.marulabs.potsledge.physics.PacketValidation.Strike;
 import dev.marulabs.potsledge.physics.PhysicsParams;
 import dev.marulabs.potsledge.physics.PlaneBasis;
 import dev.marulabs.potsledge.physics.PotPhysicsState;
@@ -41,12 +42,18 @@ public record LevelCollisionAdapter(Level level, PotEntity pot, PhysicsParams pa
         private Frame() {
         }
 
-        public boolean predictBreak(PotPhysicsState pose, Impact impact, int step) {
-            if (!CrumblingPlatformBlock.predict(pot, pose, impact, step)) {
-                return false;
+        public @Nullable CrumblingPlatformEntity predictBreak(@Nullable CrumblingPlatformEntity previous,
+                                                              PotPhysicsState pose,
+                                                              Impact impact,
+                                                              Strike strike) {
+            if (previous != null) {
+                previous.cancelPrediction();
             }
-            plane = null;
-            return true;
+            var next = CrumblingPlatformBlock.predict(pot, pose, impact, strike);
+            if (previous != null || next != null) {
+                plane = null;
+            }
+            return next;
         }
 
         @Override
