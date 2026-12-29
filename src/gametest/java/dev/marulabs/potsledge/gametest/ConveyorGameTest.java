@@ -19,6 +19,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
@@ -221,6 +222,34 @@ public final class ConveyorGameTest implements FabricGameTest {
                                    .isAir(),
                               "orphaned belt");
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void onlyTheClickedHalfOfASteepBeltNeedsToBeWithinReach(GameTestHelper helper) {
+        var block = CourseBlocks.CONVEYOR_RAMPS.get(RampBlock.Grade.DOUBLE);
+        var player = TestPlayers.spawn(helper, GameType.CREATIVE);
+        var level = player.serverLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        player.setPos(Vec3.atCenterOf(pos.south(2)));
+        helper.assertTrue(RampGameTest.place(player, block, pos, Direction.UP), "placement");
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+        var state = level.getBlockState(pos);
+        player.setGameMode(GameType.SURVIVAL);
+        for (var item : List.of(new ItemStack(Blocks.STONE), ItemStack.EMPTY)) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, item);
+            helper.assertValueEqual(state.useWithoutItem(level, player, hit), InteractionResult.PASS, "item fallback");
+            helper.assertValueEqual(state, level.getBlockState(pos), "unprivileged edit");
+        }
+        player.setGameMode(GameType.CREATIVE);
+        player.setPos(pos.getX() + .5,
+                      pos.getY() + .25 - player.blockInteractionRange() - player.getEyeHeight(),
+                      pos.getZ() + .5);
+        helper.assertTrue(player.canInteractWithBlock(pos, 0) && !player.canInteractWithBlock(pos.above(), 0),
+                          "reach boundary");
+        use(player, pos, true);
+        helper.assertValueEqual(speed(level.getBlockState(pos)), -2, "bottom was not updated");
+        helper.assertValueEqual(speed(level.getBlockState(pos.above())), -2, "upper half was not updated");
         helper.succeed();
     }
 

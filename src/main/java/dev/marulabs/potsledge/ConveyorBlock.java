@@ -27,6 +27,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 public final class ConveyorBlock extends HorizontalDirectionalBlock {
     public static final IntegerProperty SPEED = IntegerProperty.create("speed", 1, 4);
@@ -129,15 +130,20 @@ public final class ConveyorBlock extends HorizontalDirectionalBlock {
                                                BlockPos pos,
                                                Player player,
                                                BlockHitResult hit) {
-        return configure(state, level, pos, player);
+        return configure(state, level, pos, player, null);
     }
 
-    static InteractionResult configure(BlockState state, Level level, BlockPos pos, Player player) {
+    static InteractionResult configure(BlockState state,
+                                       Level level,
+                                       BlockPos pos,
+                                       Player player,
+                                       @Nullable BlockPos partner) {
         if (!player.isCreative() || !player.getMainHandItem()
                                            .isEmpty()) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer server && CourseBlocks.canEdit(server, pos)) {
+        if (player instanceof ServerPlayer server && CourseBlocks.canEdit(server, pos)
+                && (partner == null || CourseBlocks.mayInteract(server, partner))) {
             var next = player.isShiftKeyDown() ? state.cycle(REVERSED) : state.cycle(SPEED);
             if (level.setBlockAndUpdate(pos, next)) {
                 int speed = next.getValue(SPEED);

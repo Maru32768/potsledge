@@ -237,11 +237,8 @@ public class RampBlock extends HorizontalDirectionalBlock {
                                                Player player,
                                                BlockHitResult hit) {
         if (conveyor()) {
-            if (grade == Grade.DOUBLE && player instanceof ServerPlayer server
-                    && !CourseBlocks.canEdit(server, pos.relative(partner(state)))) {
-                return InteractionResult.FAIL;
-            }
-            return ConveyorBlock.configure(state, level, pos, player);
+            var other = grade == Grade.DOUBLE ? pos.relative(partner(state)) : null;
+            return ConveyorBlock.configure(state, level, pos, player, other);
         }
         if (grade.rise >= 1 || !player.isCreative() || !player.getMainHandItem()
                                                               .isEmpty()) {

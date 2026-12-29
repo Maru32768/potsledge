@@ -95,8 +95,12 @@ public final class CourseBlocks {
     }
 
     static boolean canEdit(ServerPlayer player, BlockPos pos) {
-        var level = player.serverLevel();
         return player.isAlive() && player.isCreative() && player.mayBuild() && player.canInteractWithBlock(pos, 0)
-                && level.isLoaded(pos) && level.mayInteract(player, pos) && player.mayInteract(level, pos);
+                && mayInteract(player, pos);
+    }
+
+    static boolean mayInteract(ServerPlayer player, BlockPos pos) {
+        var level = player.serverLevel();
+        return level.isLoaded(pos) && level.mayInteract(player, pos) && player.mayInteract(level, pos);
     }
 }
